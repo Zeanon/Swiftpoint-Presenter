@@ -112,7 +112,9 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
     emitBatteryPropertiesChanged();
   };
   connect(m_spotlight, &Spotlight::deviceConnected, this, updateConnectedDevices);
-  connect(m_spotlight, &Spotlight::deviceDisconnected, this, updateConnectedDevices);
+  // deviceDisconnected is emitted before the device is removed from the list, so defer the update.
+  connect(m_spotlight, &Spotlight::deviceDisconnected, this,
+          [this, updateConnectedDevices]() { QTimer::singleShot(0, this, updateConnectedDevices); });
   const auto updatePresets = [this]() {
     if (!m_currentPreset.isEmpty() && !m_settings->presetModel()->hasPreset(m_currentPreset)) {
       clearCurrentPreset();

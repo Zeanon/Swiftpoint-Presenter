@@ -48,6 +48,9 @@ PlasmoidItem {
         if (backend.timerAvailable && backend.timerEnabled
                 && backend.timerState === "completed")
             return PlasmaCore.Types.NeedsAttentionStatus;
+        // Only "relevant" (always shown in the tray) while a presenter is connected.
+        if (backend.connectedDevices.length === 0)
+            return PlasmaCore.Types.PassiveStatus;
         return PlasmaCore.Types.ActiveStatus;
     }
     toolTipMainText: i18n("Swiftpoint Presenter")
