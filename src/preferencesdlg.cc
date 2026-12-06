@@ -21,14 +21,17 @@
 #include <QDoubleSpinBox>
 #include <QGroupBox>
 #include <QIcon>
+#include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QQmlPropertyMap>
 #include <QSpinBox>
+#include <QToolButton>
 #include <QStyle>
 
 #include <map>
@@ -183,10 +186,11 @@ QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
   const auto deleteBtn = new IconButton(Font::Icon::trash_can_1, widget);
   deleteBtn->setToolTip(i18n("Delete currently selected preset."));
   deleteBtn->setEnabled(m_presetCombo->currentIndex() > 0);
-  const auto newBtn = new IconButton(Font::Icon::plus_5, widget);
-  newBtn->setToolTip(i18n("Create new preset from current spotlight settings."));
+  const auto saveBtn = new QToolButton(widget);
+  saveBtn->setIcon(QIcon::fromTheme(QStringLiteral("document-save")));
+  saveBtn->setToolTip(i18n("Save the current spotlight settings as a preset (asks for a name)."));
 
-  const std::vector<QWidget*> widgets{m_presetCombo, deleteBtn, newBtn};
+  const std::vector<QWidget*> widgets{m_presetCombo, saveBtn, deleteBtn};
   for (const auto w : widgets) {
     w->setSizePolicy(w->sizePolicy().horizontalPolicy(), QSizePolicy::Minimum);
     hbox->addWidget(w);
@@ -205,40 +209,21 @@ QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
     }
   });
 
-  connect(newBtn, &QPushButton::clicked, this, [newBtn, settings, this]()
+  // Ask for a name and store the current settings under it (overwrites an existing preset).
+  connect(saveBtn, &QToolButton::clicked, this, [this, settings]()
   {
-    newBtn->setEnabled(false);
-    m_presetCombo->setEditable(true);
-    const auto le = m_presetCombo->lineEdit();
-    le->setMaxLength(35);
-    le->setCompleter(nullptr);
+    bool ok = false;
+    auto name = QInputDialog::getText(this, i18n("Save Preset"), i18n("Preset name:"),
+                                      QLineEdit::Normal, QString(), &ok).trimmed();
+    if (!ok || name.isEmpty()) { return; }
 
-    connect(le, &QLineEdit::editingFinished, this, [le, settings, newBtn, this]()
+    if (settings->presetModel()->hasPreset(name)
+        && QMessageBox::question(this, i18n("Save Preset"),
+             i18n("A preset named \"%1\" already exists. Overwrite it?", name)) != QMessageBox::Yes)
     {
-      auto text = le->text().trimmed();
-      m_presetCombo->setEditable(false);
-
-      if (text.isEmpty()) {
-        text = m_presetCombo->currentText().trimmed();
-      }
-
-      if (m_presetCombo->findText(text) >= 0) { // Item with same name already exists
-        text.append(" (%1)");
-        for (int i = 2; i < 1000; ++i) {
-          if (m_presetCombo->findText(text.arg(i)) < 0) {
-            text = text.arg(i);
-            break;
-          }
-        }
-      }
-
-      newBtn->setEnabled(true);
-      settings->savePreset(text);
-    });
-
-    le->setText(i18n("New Preset"));
-    le->setFocus();
-    le->selectAll();
+      return;
+    }
+    settings->savePreset(name);
   });
 
   connect(deleteBtn, &QPushButton::clicked, this, [this, settings]()
