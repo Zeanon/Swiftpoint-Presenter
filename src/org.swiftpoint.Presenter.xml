@@ -5,6 +5,9 @@
     <property name="OverlayEnabled" type="b" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
+    <property name="OverlayToggleNotification" type="b" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+    </property>
     <property name="SpotlightActive" type="b" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
@@ -41,6 +44,9 @@
     <method name="SetOverlayEnabled">
       <arg name="enabled" type="b" direction="in"/>
     </method>
+    <method name="SetOverlayToggleNotification">
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
     <method name="SetSpotlightActive">
       <arg name="active" type="b" direction="in"/>
     </method>
@@ -65,6 +71,9 @@
     <method name="Quit"/>
 
     <signal name="overlayEnabledChanged">
+      <arg name="enabled" type="b"/>
+    </signal>
+    <signal name="overlayToggleNotificationChanged">
       <arg name="enabled" type="b"/>
     </signal>
     <signal name="spotlightActiveChanged">

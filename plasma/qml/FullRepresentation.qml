@@ -403,6 +403,19 @@ PlasmaExtras.Representation {
                 Layout.fillWidth: true
             }
 
+            PlasmaComponents3.ToolButton {
+                icon.name: checked ? "notification-active" : "notification-disabled"
+                checkable: true
+                checked: root.backend ? root.backend.overlayToggleNotification : true
+                enabled: root.backend && root.backend.serviceAvailable
+                display: PlasmaComponents3.AbstractButton.IconOnly
+                text: i18n("Notify when the overlay is switched on or off")
+                onToggled: root.backend.setOverlayToggleNotification(checked)
+
+                PlasmaComponents3.ToolTip.text: text
+                PlasmaComponents3.ToolTip.visible: hovered
+            }
+
         }
 
     }

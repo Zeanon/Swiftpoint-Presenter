@@ -81,6 +81,10 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
     emit overlayEnabledChanged(enabled);
     emitPropertiesChanged({{QStringLiteral("OverlayEnabled"), enabled}});
   });
+  connect(m_settings, &Settings::overlayToggleNotificationChanged, this, [this](bool enabled) {
+    emit overlayToggleNotificationChanged(enabled);
+    emitPropertiesChanged({{QStringLiteral("OverlayToggleNotification"), enabled}});
+  });
   connect(m_spotlight, &Spotlight::spotActiveChanged, this, [this](bool active) {
     emit spotlightActiveChanged(active);
     emitPropertiesChanged({{QStringLiteral("SpotlightActive"), active}});
@@ -245,6 +249,16 @@ int ProjecteurControl::timerDurationSeconds() const
 int ProjecteurControl::timerRemainingSeconds() const
 {
   return m_presentationTimer->remainingSeconds();
+}
+
+bool ProjecteurControl::overlayToggleNotification() const
+{
+  return m_settings->overlayToggleNotification();
+}
+
+void ProjecteurControl::SetOverlayToggleNotification(bool enabled)
+{
+  m_settings->setOverlayToggleNotification(enabled);
 }
 
 void ProjecteurControl::SetOverlayEnabled(bool enabled)

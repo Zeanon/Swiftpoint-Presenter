@@ -37,6 +37,11 @@ ProjecteurApplet::ProjecteurApplet(QObject* parent, const KPluginMetaData& data,
   }
 }
 
+void ProjecteurApplet::setOverlayToggleNotification(bool enabled)
+{
+  if (m_interface) { m_interface->SetOverlayToggleNotification(enabled); }
+}
+
 void ProjecteurApplet::setOverlayEnabled(bool enabled)
 {
   if (m_interface) { m_interface->SetOverlayEnabled(enabled); }
@@ -113,6 +118,13 @@ void ProjecteurApplet::serviceUnregistered(const QString& service)
     emit serviceAvailableChanged();
   }
   resetState();
+}
+
+void ProjecteurApplet::remoteOverlayToggleNotificationChanged(bool enabled)
+{
+  if (m_overlayToggleNotification == enabled) { return; }
+  m_overlayToggleNotification = enabled;
+  emit overlayToggleNotificationChanged();
 }
 
 void ProjecteurApplet::remoteOverlayEnabledChanged(bool enabled)
@@ -199,6 +211,8 @@ void ProjecteurApplet::createInterface()
     QString::fromLatin1(serviceName), QString::fromLatin1(objectPath),
     QDBusConnection::sessionBus(), this);
 
+  connect(m_interface, &OrgSwiftpointPresenterInterface::overlayToggleNotificationChanged,
+          this, &ProjecteurApplet::remoteOverlayToggleNotificationChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::overlayEnabledChanged,
           this, &ProjecteurApplet::remoteOverlayEnabledChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::spotlightActiveChanged,
@@ -235,6 +249,7 @@ void ProjecteurApplet::refresh()
     emit trayVisibleChanged();
   }
   remoteOverlayEnabledChanged(m_interface->overlayEnabled());
+  remoteOverlayToggleNotificationChanged(m_interface->overlayToggleNotification());
   remoteSpotlightActiveChanged(m_interface->spotlightActive());
   remoteConnectedDevicesChanged(m_interface->connectedDevices());
   remoteConnectedDeviceBatteryLevelsChanged(m_interface->connectedDeviceBatteryLevels());
@@ -258,6 +273,7 @@ void ProjecteurApplet::resetState()
     emit trayVisibleChanged();
   }
   remoteOverlayEnabledChanged(true);
+  remoteOverlayToggleNotificationChanged(true);
   remoteSpotlightActiveChanged(false);
   remoteConnectedDevicesChanged({});
   remoteConnectedDeviceBatteryLevelsChanged({});

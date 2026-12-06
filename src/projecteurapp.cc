@@ -112,7 +112,8 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   m_presentationTimer =
     new PresentationTimer(m_settings, m_spotlight, this);
 
-  m_settings->setOverlayDisabled(options.disableOverlay);
+  // The overlay state is restored from the settings; --disable-overlay overrides it.
+  if (options.disableOverlay) { m_settings->setOverlayDisabled(true); }
   setupControlService(options);
   setupGlobalShortcuts();
 
@@ -358,6 +359,7 @@ void ProjecteurApplication::setupNotifications()
   const auto overlayNotification = std::make_shared<QPointer<KNotification>>();
   connect(m_settings, &Settings::overlayDisabledChanged, this,
           [this, overlayNotification](bool disabled) {
+    if (!m_settings->overlayToggleNotification()) { return; }
     const auto title = disabled ? i18n("Overlay disabled") : i18n("Overlay enabled");
     const auto text = disabled ? i18n("The spotlight overlay is switched off.")
                                : i18n("The spotlight overlay is switched on.");

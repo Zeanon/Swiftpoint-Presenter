@@ -74,7 +74,28 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   const auto spotlightLayout = new QVBoxLayout(spotlightPage);
   const auto overlayCheckBox = new QCheckBox(i18n("Enable"), spotlightPage);
   overlayCheckBox->setChecked(!settings->overlayDisabled());
-  spotlightLayout->addWidget(overlayCheckBox);
+  const auto notifyButton = new QToolButton(spotlightPage);
+  notifyButton->setCheckable(true);
+  notifyButton->setAutoRaise(true);
+  notifyButton->setIconSize(QSize(24, 24));
+  notifyButton->setToolTip(i18n("Show a notification when the overlay is switched on or off"));
+  const auto updateNotifyIcon = [notifyButton](bool enabled) {
+    notifyButton->setIcon(QIcon::fromTheme(enabled ? QStringLiteral("notification-active")
+                                                   : QStringLiteral("notification-disabled")));
+  };
+  notifyButton->setChecked(settings->overlayToggleNotification());
+  updateNotifyIcon(notifyButton->isChecked());
+  connect(notifyButton, &QToolButton::toggled, settings, &Settings::setOverlayToggleNotification);
+  connect(settings, &Settings::overlayToggleNotificationChanged, notifyButton,
+          [notifyButton, updateNotifyIcon](bool enabled) {
+    notifyButton->setChecked(enabled);
+    updateNotifyIcon(enabled);
+  });
+  const auto overlayRow = new QHBoxLayout();
+  overlayRow->addWidget(overlayCheckBox);
+  overlayRow->addStretch();
+  overlayRow->addWidget(notifyButton);
+  spotlightLayout->addLayout(overlayRow);
   spotlightLayout->addWidget(settingsWidget);
 
   addPage(spotlightPage, i18n("Overlay"), QStringLiteral("preferences-desktop-display"),

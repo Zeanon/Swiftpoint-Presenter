@@ -99,7 +99,9 @@ public:
   bool multiScreenOverlayEnabled() const { return m_multiScreenOverlayEnabled; }
   void setMultiScreenOverlayEnabled(bool enabled);
   bool overlayDisabled() const { return m_overlayDisabled; }
-  void setOverlayDisabled(bool disabled);
+  void setOverlayDisabled(bool disabled); // persisted, restored on the next start
+  bool overlayToggleNotification() const { return m_overlayToggleNotification; }
+  void setOverlayToggleNotification(bool enabled);
 
   template <typename T> struct SettingRange {
     const T min;
@@ -225,6 +227,7 @@ signals:
   void zoomModeChanged(const QString& mode);
   void multiScreenOverlayEnabledChanged(bool enabled);
   void overlayDisabledChanged(bool disabled);
+  void overlayToggleNotificationChanged(bool enabled);
 
   void presetLoaded(const QString& preset);
 
@@ -258,6 +261,7 @@ private:
   bool m_showBorder = false;
   bool m_multiScreenOverlayEnabled = false;
   bool m_overlayDisabled = false;
+  bool m_overlayToggleNotification = true;
 
   std::vector<std::pair<QString, StringProperty>> m_stringPropertyMap;
 

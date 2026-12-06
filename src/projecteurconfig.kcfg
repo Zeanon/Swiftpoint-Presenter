@@ -84,6 +84,12 @@
     <entry name="MultiScreenOverlay" key="multiScreenOverlay" type="Bool">
       <default>false</default>
     </entry>
+    <entry name="OverlayDisabled" key="overlayDisabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="OverlayToggleNotification" key="overlayToggleNotification" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="PresentationTimerEnabled" key="presentationTimerEnabled" type="Bool">
       <default>false</default>
     </entry>

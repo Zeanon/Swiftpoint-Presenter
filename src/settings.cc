@@ -304,6 +304,8 @@ void Settings::init()
 
   shapeSettingsInitialize();
   load();
+  m_overlayDisabled = m_config->overlayDisabled();
+  m_overlayToggleNotification = m_config->overlayToggleNotification();
   initializeStringProperties();
 }
 
@@ -1128,7 +1130,19 @@ void Settings::setOverlayDisabled(bool disabled)
 {
   if (m_overlayDisabled == disabled) { return; }
   m_overlayDisabled = disabled;
+  m_config->setOverlayDisabled(m_overlayDisabled);
+  save();
   emit overlayDisabledChanged(m_overlayDisabled);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setOverlayToggleNotification(bool enabled)
+{
+  if (m_overlayToggleNotification == enabled) { return; }
+  m_overlayToggleNotification = enabled;
+  m_config->setOverlayToggleNotification(m_overlayToggleNotification);
+  save();
+  emit overlayToggleNotificationChanged(m_overlayToggleNotification);
 }
 
 // -------------------------------------------------------------------------------------------------
