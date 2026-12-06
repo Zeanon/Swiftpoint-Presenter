@@ -44,22 +44,13 @@ qt6_add_resources(RESOURCES qml/qml.qrc resources.qrc)
 
 add_executable(projecteur
   src/main.cc                  src/enum-helper.h
-  src/actiondelegate.cc        src/actiondelegate.h
   src/device.cc                src/device.h
-  src/device-command-helper.cc src/device-command-helper.h
-  src/device-hidpp.cc          src/device-hidpp.h
-  src/device-key-lookup.cc     src/device-key-lookup.h
-  src/deviceinput.cc           src/deviceinput.h
   src/devicescan.cc            src/devicescan.h
   src/deviceswidget.cc         src/deviceswidget.h
-  src/hidpp.cc                 src/hidpp.h
   src/linuxdesktop.cc          src/linuxdesktop.h
   src/kwinscreencast.cc        src/kwinscreencast.h
   src/iconwidgets.cc           src/iconwidgets.h
   src/imageitem.cc             src/imageitem.h
-  src/inputmapconfig.cc        src/inputmapconfig.h
-  src/inputseqedit.cc          src/inputseqedit.h
-  src/nativekeyseqedit.cc      src/nativekeyseqedit.h
   src/preferencesdlg.cc        src/preferencesdlg.h
   src/presentationtimer.cc     src/presentationtimer.h
   src/projecteurapp.cc         src/projecteurapp.h
@@ -391,10 +382,10 @@ if(PACKAGE_TARGETS)
   add_dist_package_target(
     PROJECT "${CMAKE_PROJECT_NAME}"
     TARGET projecteur
-    DESCRIPTION_BRIEF "Wayland application for the Logitech Spotlight device."
+    DESCRIPTION_BRIEF "Wayland application for the Swiftpoint ProPoint."
     DESCRIPTION_FULL
 "Projecteur is a virtual laser pointer for use with inertial pointers such as
- the Logitech Spotlight. Projecteur can show a colored dot, a highlighted
+ the Swiftpoint ProPoint. Projecteur can show a colored dot, a highlighted
  circle or a zoom effect to act as a pointer. The location of the pointer
  moves in response to moving the handheld pointer device. The effect is much
  like that of a traditional laser pointer, except that it is captured by

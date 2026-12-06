@@ -3,7 +3,7 @@
 
 #include "projecteurcontrol.h"
 
-#include "device-hidpp.h"
+#include "device.h"
 #include "presentationtimer.h"
 #include "projecteurapp.h"
 #include "projecteurcontroladaptor.h"
@@ -56,22 +56,6 @@ int bluezBatteryLevel(const std::shared_ptr<DeviceConnection>& connection)
   return -1;
 }
 
-QString batteryStatusName(HIDPP::BatteryStatus status)
-{
-  using BatteryStatus = HIDPP::BatteryStatus;
-  switch (status) {
-    case BatteryStatus::Discharging: return QStringLiteral("discharging");
-    case BatteryStatus::Charging: return QStringLiteral("charging");
-    case BatteryStatus::AlmostFull: return QStringLiteral("almost-full");
-    case BatteryStatus::Full: return QStringLiteral("full");
-    case BatteryStatus::SlowCharging: return QStringLiteral("slow-charging");
-    case BatteryStatus::InvalidBattery: return QStringLiteral("invalid-battery");
-    case BatteryStatus::ThermalError: return QStringLiteral("thermal-error");
-    case BatteryStatus::ChargingError: return QStringLiteral("charging-error");
-    case BatteryStatus::Uninitialized: return {};
-  }
-  return {};
-}
 }
 
 ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Settings* settings,
@@ -129,27 +113,6 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
   };
   connect(m_spotlight, &Spotlight::deviceConnected, this, updateConnectedDevices);
   connect(m_spotlight, &Spotlight::deviceDisconnected, this, updateConnectedDevices);
-  connect(m_spotlight, &Spotlight::subDeviceConnected, this,
-  [this](const DeviceId& id, const QString& /* name */, const QString& path) {
-    watchBatteryConnection(id, path);
-  });
-
-  for (const auto& device : m_spotlight->connectedDevices())
-  {
-    const auto connection = m_spotlight->deviceConnection(device.id);
-    if (!connection) { continue; }
-    for (const auto& subDevice : connection->subDevices()) {
-      watchBatteryConnection(device.id, subDevice.first);
-    }
-  }
-  requestBatteryUpdates();
-
-  auto* batteryTimer = new QTimer(this);
-  batteryTimer->setTimerType(Qt::VeryCoarseTimer);
-  batteryTimer->setInterval(5 * 60 * 1000);
-  connect(batteryTimer, &QTimer::timeout, this, &ProjecteurControl::requestBatteryUpdates);
-  batteryTimer->start();
-
   const auto updatePresets = [this]() {
     if (!m_currentPreset.isEmpty() && !m_settings->presetModel()->hasPreset(m_currentPreset)) {
       clearCurrentPreset();
@@ -241,49 +204,16 @@ QList<int> ProjecteurControl::connectedDeviceBatteryLevels() const
   QList<int> result;
   for (const auto& device : m_spotlight->connectedDevices())
   {
-    int level = -1;
     const auto connection = m_spotlight->deviceConnection(device.id);
-    if (connection)
-    {
-      for (const auto& subDevice : connection->subDevices())
-      {
-        const auto hidpp = qobject_cast<SubHidppConnection*>(subDevice.second.get());
-        if (hidpp && hidpp->hasFlags(DeviceFlag::ReportBattery)
-            && hidpp->batteryInfo().status != HIDPP::BatteryStatus::Uninitialized)
-        {
-          level = hidpp->batteryInfo().currentLevel;
-          break;
-        }
-      }
-    }
-    if (level < 0 && connection) { level = bluezBatteryLevel(connection); }
-    result.push_back(level);
+    result.push_back(connection ? bluezBatteryLevel(connection) : -1);
   }
   return result;
 }
 
 QStringList ProjecteurControl::connectedDeviceBatteryStatuses() const
 {
-  QStringList result;
-  for (const auto& device : m_spotlight->connectedDevices())
-  {
-    QString status;
-    const auto connection = m_spotlight->deviceConnection(device.id);
-    if (connection)
-    {
-      for (const auto& subDevice : connection->subDevices())
-      {
-        const auto hidpp = qobject_cast<SubHidppConnection*>(subDevice.second.get());
-        if (hidpp && hidpp->hasFlags(DeviceFlag::ReportBattery))
-        {
-          status = batteryStatusName(hidpp->batteryInfo().status);
-          if (!status.isEmpty()) { break; }
-        }
-      }
-    }
-    result.push_back(status);
-  }
-  return result;
+  // The battery status (charging etc.) is not reported by BlueZ, only the level.
+  return QStringList(static_cast<qsizetype>(m_spotlight->connectedDevices().size()));
 }
 
 QStringList ProjecteurControl::presets() const
@@ -428,59 +358,6 @@ void ProjecteurControl::emitBatteryPropertiesChanged()
     {QStringLiteral("ConnectedDeviceBatteryLevels"), QVariant::fromValue(levels)},
     {QStringLiteral("ConnectedDeviceBatteryStatuses"), statuses}
   });
-}
-
-void ProjecteurControl::requestBatteryUpdates()
-{
-  for (const auto& device : m_spotlight->connectedDevices())
-  {
-    const auto connection = m_spotlight->deviceConnection(device.id);
-    if (!connection) { continue; }
-    for (const auto& subDevice : connection->subDevices())
-    {
-      const auto hidpp = qobject_cast<SubHidppConnection*>(subDevice.second.get());
-      if (hidpp && hidpp->hasFlags(DeviceFlag::ReportBattery)) {
-        hidpp->triggerBattyerInfoUpdate();
-      }
-    }
-  }
-}
-
-void ProjecteurControl::watchBatteryConnection(const DeviceId& id, const QString& path)
-{
-  const auto connection = m_spotlight->deviceConnection(id);
-  if (!connection) { return; }
-  const auto deviceName = connection->deviceName();
-  const auto subDevice = connection->subDevice(path);
-  const auto hidpp = qobject_cast<SubHidppConnection*>(subDevice.get());
-  if (!hidpp) { return; }
-  if (m_watchedBatteryConnections.contains(hidpp)) { return; }
-
-  m_watchedBatteryConnections.insert(hidpp);
-  connect(hidpp, &QObject::destroyed, this, [this, hidpp]() {
-    m_watchedBatteryConnections.remove(hidpp);
-  });
-
-  connect(hidpp, &SubHidppConnection::batteryInfoChanged, this,
-          [this, deviceName](const HIDPP::BatteryInfo& info) {
-    emitBatteryPropertiesChanged();
-    emit batteryStateChanged(deviceName, info.currentLevel, batteryStatusName(info.status));
-  });
-  connect(hidpp, &SubHidppConnection::featureSetInitialized, this,
-          [this, hidpp, deviceName]() {
-    emitBatteryPropertiesChanged();
-    const auto& info = hidpp->batteryInfo();
-    if (info.status != HIDPP::BatteryStatus::Uninitialized) {
-      emit batteryStateChanged(deviceName, info.currentLevel, batteryStatusName(info.status));
-    }
-    if (hidpp->hasFlags(DeviceFlag::ReportBattery)) {
-      hidpp->triggerBattyerInfoUpdate();
-    }
-  });
-
-  if (hidpp->hasFlags(DeviceFlag::ReportBattery)) {
-    hidpp->triggerBattyerInfoUpdate();
-  }
 }
 
 void ProjecteurControl::emitPropertiesChanged(const QVariantMap& changedProperties)

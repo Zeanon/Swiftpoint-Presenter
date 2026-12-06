@@ -2,7 +2,7 @@
 // - See LICENSE.md and README.md
 
 // Virtual Device to emit custom events from Projecteur.
-// The spotlight.cc grabs mouse inputs from Logitech Spotlight device.
+// The spotlight.cc grabs mouse inputs from the supported device.
 // This module is used when the input events are supposed to be forwarded to the system.
 
 # pragma once

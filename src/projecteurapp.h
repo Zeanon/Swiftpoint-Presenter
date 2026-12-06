@@ -10,7 +10,6 @@
 #include <map>
 #include <memory>
 
-class DeviceCommandHelper;
 class KAboutApplicationDialog;
 class KActionCollection;
 class KDBusService;
@@ -93,7 +92,6 @@ private:
   ProjecteurControl* m_control = nullptr;
   Settings* m_settings = nullptr;
   Spotlight* m_spotlight = nullptr;
-  DeviceCommandHelper* m_deviceCommandHelper = nullptr;
   PresentationTimer* m_presentationTimer = nullptr;
   LinuxDesktop* m_linuxDesktop = nullptr;
   QQmlApplicationEngine* m_qmlEngine = nullptr;

@@ -7,7 +7,7 @@
 ![Wayland only](https://img.shields.io/badge/display-Wayland_only-5c6bc0)
 [![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](./LICENSE.md)
 
-Projecteur turns a Logitech Spotlight 1/2 and another supported presenter into an
+Projecteur turns a Swiftpoint ProPoint into an
 on-screen spotlight your audience can see in the room, in a screen share, and in
 the recording. Point, magnify, change slides, run a timer, and keep everything
 close at hand in Plasma.
@@ -28,8 +28,8 @@ close at hand in Plasma.
   content moving inside the zoom area.
 - **Made for Plasma.** Native system tray controls, global shortcuts,
   notifications, and multi-screen support feel at home on KDE.
-- **Designed for presenting.** Save spotlight presets, remap presenter buttons,
-  control volume or scrolling, and use haptic timer alerts on compatible devices.
+- **Designed for presenting.** Save spotlight presets and assign one to each button of the
+  ProPoint, for example laser pointer, spotlight and magnifier.
 - **Useful without hardware.** Trigger the spotlight from a global shortcut for
   online demos and video calls.
 
@@ -106,51 +106,43 @@ application menu.
 1. Open the Projecteur applet in the Plasma system tray.
 2. Confirm that your presenter appears under **Connected presenters**.
 3. Select **Test Spotlight** to try the current look.
-4. Open **Preferences** to adjust the spotlight or map presenter buttons.
+4. Open **Preferences** to adjust the spotlight or assign presets to the buttons.
 5. Optionally assign **Toggle Spotlight** under **Preferences → Shortcuts** for
    keyboard-only use.
 
 The applet can also start a presentation timer immediately or on the next button
-press. While it runs, the panel badge shows the remaining minutes; compatible
-presenters vibrate when time expires. The battery level of Bluetooth presenters is
+press. While it runs, the panel badge shows the remaining minutes. The battery level of Bluetooth presenters is
 read from the standard Bluetooth battery service.
 
 ### Presets on buttons
 
-Under **Preferences → Devices** every presenter button can load a saved preset
-(**Load Preset** action), for example the laser pointer on one button, the
-spotlight on another and the magnifier on a third. Per device you can also choose
-a **Default Preset**: it is loaded when the device moves without a button that has
-its own preset, and again after the spotlight ends. This is useful for buttons that
-only enable motion and send no event, like the front button of the Swiftpoint
-ProPoint. The timeout after which the spotlight ends is configurable there too.
+Under **Preferences → Devices** every button of the ProPoint gets a saved preset,
+for example the laser pointer on the front button, the spotlight on the middle
+button and the magnifier on the back button. The preset is applied as soon as the
+button is held. The preset of the **front button is also the default preset**: it
+is loaded when the ProPoint moves without holding another button, and again when a
+held button is released. The timeout after which the spotlight ends while the
+default preset is active is configurable there too.
 
 ### Swiftpoint ProPoint
 
-The ProPoint works over Bluetooth and with its USB dongle. It has a mouse mode and
-a presenter mode (in the air), but the device does not report its mode, so
-Projecteur cannot tell them apart: the overlay also appears when you move the
-ProPoint as a mouse. Assign **Toggle Spotlight** to a shortcut to switch the
-overlay off while using it as a mouse.
+The ProPoint works over Bluetooth and with its USB dongle. In presenter mode (in
+the air) a held middle button sends Ctrl+P, a held back button Ctrl+L, and releasing
+a held button sends Ctrl+A; Projecteur uses these keys for the presets and does not
+forward them. The front button only enables motion and sends no event. The device
+does not report whether it is in mouse or presenter mode, so the overlay also
+appears when you move the ProPoint as a mouse. Assign **Toggle Spotlight** to a
+shortcut to switch the overlay off while using it as a mouse.
 
-## Supported presenters
+## Supported device
 
-| Presenter | Connection | Device ID |
+| Device | Connection | Device ID |
 | --- | --- | --- |
-| Logitech Spotlight | USB receiver / Bluetooth | `046d:c53e` / `046d:b503` |
-| Logitech Spotlight 2 | Logi Bolt USB-C receiver / Bluetooth | `046d:c548` / `046d:b506` |
-| Lenovo ThinkPad X1 Presenter Mouse | USB / Bluetooth | `17ef:60d9` / `17ef:60db` |
-| AVATTO H100 / August WP200 | USB | `0c45:8101` |
-| August LP315 | USB | `2312:863d` |
-| AVATTO i10 Pro | USB | `2571:4109` |
-| August LP310 | USB | `69a7:9803` |
-| Norwii Wireless Presenter | USB | `3243:0122` |
-| Norwii N95s BLE Presenter | USB receiver / Bluetooth | `3243:0382` / `3243:03a2` |
-| Kensington PowerPointer | USB | `1ea7:0002` |
 | Swiftpoint ProPoint | USB dongle / Bluetooth | `214e:0004` / `214e:0010` |
 
 Projecteur can also accept an additional device at runtime with
-`--additional-device VENDOR:PRODUCT`. See `projecteur --help` for details.
+`--additional-device VENDOR:PRODUCT`; it is then handled like the ProPoint without
+its button presets. See `projecteur --help` for details.
 
 ## Need help?
 
@@ -169,7 +161,7 @@ with the output of `projecteur --fullversion` and `projecteur --device-scan`.
 
 ## Documentation
 
-- [User guide](./doc/USER-GUIDE.md) — presets, zoom modes, button mapping,
+- [User guide](./doc/USER-GUIDE.md) — presets, zoom modes, button presets,
   shortcuts, timers, and device-free use
 - [Troubleshooting](./doc/TROUBLESHOOTING.md) — display, zoom, device access, and
   system tray diagnostics
@@ -181,7 +173,7 @@ with the output of `projecteur --fullversion` and `projecteur --device-scan`.
 
 Projecteur was created by Jahn Fuchs and transferred to Guillaume Binet in 2026.
 The current development line adds a native Plasma 6 experience, a
-Wayland-native overlay and live zoom pipeline, and Logitech Spotlight 2 support.
+Wayland-native overlay and live zoom pipeline.
 Please report problems in the [Projecteur issue tracker](https://github.com/gbin/Projecteur/issues).
 
 ## License

@@ -40,10 +40,10 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-You can also confirm that Linux sees a Logitech input device:
+You can also confirm that Linux sees the ProPoint input device:
 
 ```sh
-grep -A 5 "Vendor=046d" /proc/bus/input/devices
+grep -A 5 "Vendor=214e" /proc/bus/input/devices
 ```
 
 For the relevant `/dev/input/eventN` path, check access:

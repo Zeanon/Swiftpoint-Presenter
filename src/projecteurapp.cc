@@ -3,7 +3,6 @@
 
 #include "projecteurapp.h"
 
-#include "device-command-helper.h"
 #include "imageitem.h"
 #include "linuxdesktop.h"
 #include "preferencesdlg.h"
@@ -98,9 +97,8 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   m_spotlight = new Spotlight(this, Spotlight::Options{options.enableUInput, options.additionalDevices},
                               m_settings);
 
-  m_deviceCommandHelper = new DeviceCommandHelper(this, m_spotlight);
   m_presentationTimer =
-    new PresentationTimer(m_settings, m_spotlight, m_deviceCommandHelper, this);
+    new PresentationTimer(m_settings, m_spotlight, this);
 
   m_settings->setOverlayDisabled(options.disableOverlay);
   setupControlService(options);
@@ -380,44 +378,6 @@ void ProjecteurApplication::setupNotifications()
           [inaccessiblePaths](const DeviceId&, const QString&, const QString& path) {
     inaccessiblePaths->remove(path);
   });
-
-  const auto batteryWarnings = std::make_shared<QHash<QString, QString>>();
-  connect(m_control, &ProjecteurControl::batteryStateChanged, this,
-          [this, batteryWarnings](const QString& name, int level, const QString& status) {
-    QString warningKey;
-    QString eventId;
-    QString title;
-    QString text;
-    QString iconName;
-
-    if (status == QStringLiteral("invalid-battery")
-        || status == QStringLiteral("thermal-error")
-        || status == QStringLiteral("charging-error")) {
-      warningKey = QStringLiteral("error:") + status;
-      eventId = QStringLiteral("presenterBatteryError");
-      title = i18n("Presenter battery problem");
-      text = i18n("%1 reported a battery error: %2.", name, status);
-      iconName = QStringLiteral("dialog-warning");
-    } else if (level >= 0 && level <= 20 && status == QStringLiteral("discharging")) {
-      warningKey = QStringLiteral("low");
-      eventId = QStringLiteral("presenterBatteryLow");
-      title = i18n("Presenter battery low");
-      text = i18n("%1 has %2% battery remaining.", name, level);
-      iconName = QStringLiteral("battery-low");
-    }
-
-    if (warningKey.isEmpty()) {
-      batteryWarnings->remove(name);
-      return;
-    }
-    if (batteryWarnings->value(name) == warningKey) { return; }
-    batteryWarnings->insert(name, warningKey);
-    sendNotification(eventId, title, text, iconName);
-  });
-  connect(m_spotlight, &Spotlight::deviceDisconnected, this,
-          [batteryWarnings](const DeviceId&, const QString& name) {
-    batteryWarnings->remove(name);
-  });
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -668,36 +628,6 @@ void ProjecteurApplication::applyCommand(const QString& command)
   {
     qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received quit command.");
     this->quit();
-  }
-  else if (cmdKey == "vibrate") // with args intensity (0-255), length (0-10)
-  {
-    auto const args = cmdValue.split(QLatin1Char(','), Qt::SkipEmptyParts);
-
-    std::uint8_t const intensity = [&args]{
-      if (args.size() >= 1) {
-        bool ok = false;
-        auto intensity = args[0].toInt(&ok);
-        if (ok) {
-          return static_cast<std::uint8_t>(qMin(255, qMax(0, intensity)));
-        }
-      }
-      return std::uint8_t{128};
-    }();
-
-    std::uint8_t const length = [&args]{
-      if (args.size() >= 2) {
-        bool ok = false;
-        auto intensity = args[1].toInt(&ok);
-        if (ok) {
-          return static_cast<std::uint8_t>(qMin(10, qMax(0, intensity)));
-        }
-      }
-      return std::uint8_t{0};
-    }();
-
-    qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received command vibrate = intensity:%1, length:%2").arg(intensity).arg(length);
-
-    m_deviceCommandHelper->sendVibrateCommand(intensity, length);
   }
   else if (cmdKey == "spot.size.adjust")
   {

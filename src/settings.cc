@@ -4,7 +4,6 @@
 #include "settings.h"
 
 #include "device.h"
-#include "deviceinput.h"
 #include "projecteurconfig.h"
 #include "projecteur_settings_debug.h"
 
@@ -58,10 +57,10 @@ namespace {
     constexpr char presentationTimerDurationSeconds[] = "presentationTimerDurationSeconds";
 
     // -- device specific
-    constexpr char inputSequenceInterval[] = "inputSequenceInterval";
-    constexpr char movePreset[] = "movePreset";
+    constexpr char movePreset[] = "movePreset"; // front button preset (= default preset)
+    constexpr char middlePreset[] = "middlePreset";
+    constexpr char backPreset[] = "backPreset";
     constexpr char movePresetTimeout[] = "movePresetTimeout";
-    constexpr char presentationTimerHapticStrength[] = "presentationTimerHapticStrength";
 
     namespace defaultValue {
       constexpr bool showSpotShade = true;
@@ -89,9 +88,7 @@ namespace {
       constexpr int presentationTimerDurationSeconds = 15 * 60;
 
       // -- device specific defaults
-      constexpr int inputSequenceInterval = 250;
       constexpr int movePresetTimeout = 150;
-      constexpr int presentationTimerHapticStrength = 50;
     } // end namespace defaultValue
 
     namespace ranges {
@@ -104,7 +101,6 @@ namespace {
       constexpr Settings::SettingRange<double> borderOpacity{ 0.0, 1.0 };
       constexpr Settings::SettingRange<double> zoomFactor{ 1.5, 20.0 };
 
-      constexpr Settings::SettingRange<int> inputSequenceInterval{ 100, 950 };
       constexpr Settings::SettingRange<int> movePresetTimeout{ 50, 1000 };
     } // end namespace ranges
   } // end namespace settings
@@ -167,8 +163,16 @@ namespace {
     }
   }
 
-  constexpr quint32 inputMapFormatVersion = 1;
-  constexpr auto inputMapConfigDataKey = "inputMapConfigData";
+
+  const char* buttonPresetKey(DeviceButton button)
+  {
+    switch (button) {
+      case DeviceButton::Front: return ::settings::movePreset;
+      case DeviceButton::Middle: return ::settings::middlePreset;
+      case DeviceButton::Back: return ::settings::backPreset;
+    }
+    return ::settings::movePreset;
+  }
 
   std::unique_ptr<KConfig> createConfig(const QString& configFile)
   {
@@ -403,7 +407,6 @@ const Settings::SettingRange<double>& Settings::spotRotationRange() { return ::s
 const Settings::SettingRange<int>& Settings::borderSizeRange() { return settings::ranges::borderSize; }
 const Settings::SettingRange<double>& Settings::borderOpacityRange() { return settings::ranges::borderOpacity; }
 const Settings::SettingRange<double>& Settings::zoomFactorRange() { return settings::ranges::zoomFactor; }
-const Settings::SettingRange<int>& Settings::inputSequenceIntervalRange() { return settings::ranges::inputSequenceInterval; }
 const Settings::SettingRange<int>& Settings::movePresetTimeoutRange() { return settings::ranges::movePresetTimeout; }
 
 // -------------------------------------------------------------------------------------------------
@@ -1132,32 +1135,15 @@ QString Settings::StringProperty::typeToString(Type type)
 }
 
 // -------------------------------------------------------------------------------------------------
-void Settings::setDeviceInputSeqInterval(const DeviceId& dId, int intervalMs)
+void Settings::setDeviceButtonPreset(const DeviceId& dId, DeviceButton button, const QString& preset)
 {
-  const auto v = qMin(qMax(::settings::ranges::inputSequenceInterval.min, intervalMs),
-                           ::settings::ranges::inputSequenceInterval.max);
-  writeValue(settingsKey(dId, ::settings::inputSequenceInterval), v);
+  writeValue(settingsKey(dId, buttonPresetKey(button)), preset);
 }
 
 // -------------------------------------------------------------------------------------------------
-int Settings::deviceInputSeqInterval(const DeviceId& dId) const
+QString Settings::deviceButtonPreset(const DeviceId& dId, DeviceButton button) const
 {
-  const auto value = readValue(settingsKey(dId, ::settings::inputSequenceInterval),
-                                       ::settings::defaultValue::inputSequenceInterval).toInt();
-  return qMin(qMax(::settings::ranges::inputSequenceInterval.min, value),
-                   ::settings::ranges::inputSequenceInterval.max);
-}
-
-// -------------------------------------------------------------------------------------------------
-void Settings::setDeviceMovePreset(const DeviceId& dId, const QString& preset)
-{
-  writeValue(settingsKey(dId, ::settings::movePreset), preset);
-}
-
-// -------------------------------------------------------------------------------------------------
-QString Settings::deviceMovePreset(const DeviceId& dId) const
-{
-  return readValue(settingsKey(dId, ::settings::movePreset), QString()).toString();
+  return readValue(settingsKey(dId, buttonPresetKey(button)), QString()).toString();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1175,82 +1161,6 @@ int Settings::deviceMovePresetTimeout(const DeviceId& dId) const
                                ::settings::defaultValue::movePresetTimeout).toInt();
   return qMin(qMax(::settings::ranges::movePresetTimeout.min, value),
               ::settings::ranges::movePresetTimeout.max);
-}
-
-// -------------------------------------------------------------------------------------------------
-void Settings::setDeviceInputMapConfig(const DeviceId& dId, const InputMapConfig& imc)
-{
-  QByteArray serialized;
-  QDataStream stream(&serialized, QIODevice::WriteOnly);
-  stream.setVersion(QDataStream::Qt_6_0);
-  stream << inputMapFormatVersion << quint32(imc.size());
-  for (const auto& item : imc)
-  {
-    stream << item.first << item.second;
-  }
-  writeValue(settingsKey(dId, inputMapConfigDataKey), serialized);
-}
-
-// -------------------------------------------------------------------------------------------------
-InputMapConfig Settings::getDeviceInputMapConfig(const DeviceId& dId)
-{
-  InputMapConfig cfg;
-
-  const auto serialized =
-    readValue(settingsKey(dId, inputMapConfigDataKey), QByteArray()).toByteArray();
-  if (serialized.isEmpty()) {
-    return cfg;
-  }
-
-  QDataStream stream(serialized);
-  stream.setVersion(QDataStream::Qt_6_0);
-  quint32 version = 0;
-  quint32 size = 0;
-  stream >> version >> size;
-  if (version != inputMapFormatVersion || size > 1024) {
-    qCWarning(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Ignoring unsupported device input mapping data.");
-    return cfg;
-  }
-
-  for (quint32 i = 0; i < size; ++i)
-  {
-    KeyEventSequence sequence;
-    MappedAction mappedAction;
-    stream >> sequence >> mappedAction;
-    if (stream.status() != QDataStream::Ok || !mappedAction.action) {
-      qCWarning(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Ignoring invalid device input mapping data.");
-      return {};
-    }
-    if (mappedAction.action->type() == Action::Type::ScrollHorizontal) {
-      mappedAction.action = GlobalActions::scrollHorizontal();
-    } else if (mappedAction.action->type() == Action::Type::ScrollVertical) {
-      mappedAction.action = GlobalActions::scrollVertical();
-    } else if (mappedAction.action->type() == Action::Type::VolumeControl) {
-      mappedAction.action = GlobalActions::volumeControl();
-    }
-    cfg.emplace(std::move(sequence), std::move(mappedAction));
-  }
-
-  return cfg;
-}
-
-// -------------------------------------------------------------------------------------------------
-void Settings::setDevicePresentationTimerHapticStrength(const DeviceId& dId, int strength)
-{
-  writeValue(
-    settingsKey(dId, ::settings::presentationTimerHapticStrength),
-    std::clamp(strength, 0, 100));
-}
-
-// -------------------------------------------------------------------------------------------------
-int Settings::devicePresentationTimerHapticStrength(const DeviceId& dId) const
-{
-  const auto deviceKey = settingsKey(dId, ::settings::presentationTimerHapticStrength);
-  if (contains(deviceKey)) {
-    return std::clamp(readValue(deviceKey).toInt(), 0, 100);
-  }
-
-  return ::settings::defaultValue::presentationTimerHapticStrength;
 }
 
 // -------------------------------------------------------------------------------------------------

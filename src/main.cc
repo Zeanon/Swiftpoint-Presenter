@@ -35,7 +35,7 @@ namespace {
       QStringLiteral("Projecteur"),
       QStringLiteral("Projecteur"),
       QString::fromUtf8(projecteur::version_string()),
-      i18n("A KDE Plasma spotlight for Logitech presenter devices."),
+      i18n("A KDE Plasma spotlight for the Swiftpoint ProPoint."),
       KAboutLicense::MIT,
       i18n("Copyright 2018–2021 Jahn Fuchs\n"
                "Current development copyright 2026 Guillaume Binet"),
@@ -271,7 +271,7 @@ namespace {
     // ---------------------------------------------------------------------------------------------
     ProjecteurCmdLineParser()
     {
-      parser.setApplicationDescription(i18n("Wayland application for the Logitech Spotlight device."));
+      parser.setApplicationDescription(i18n("Wayland application for the Swiftpoint ProPoint."));
       parser.addOptions({versionOption_, helpOption_, fullHelpOption_, commandOption_,
                         cfgFileOption_, fullVersionOption_, deviceInfoOption_,
                         disableUInputOption_, showDlgOnStartOption_, dialogMinOnlyOption_,
@@ -348,7 +348,6 @@ namespace {
       print() << "  spot=[on|off|toggle]     " << i18n("Turn spotlight on/off or toggle.");
       if (fullHelp) {
         print() << "  preset=NAME              " << i18n("Set a preset.");
-        print() << "  vibrate[=I[,L]]          " << i18n("Send vibrate command to device with intensity,length.");
         print() << "  spot.size.adjust=[+|-]N  " << i18n("Increase or decrease spot size by N.");
       }
       print() << "  settings=[show|hide]     " << i18n("Show/hide preferences dialog.");

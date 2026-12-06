@@ -12,7 +12,6 @@ class ProjecteurApplication;
 class PresentationTimer;
 class Settings;
 class Spotlight;
-class SubHidppConnection;
 struct DeviceId;
 
 class ProjecteurControl : public QObject
@@ -86,7 +85,6 @@ signals:
   void timerStateChanged(const QString& state);
   void timerDurationSecondsChanged(int seconds);
   void timerRemainingSecondsChanged(int seconds);
-  void batteryStateChanged(const QString& deviceName, int level, const QString& status);
 
 private slots:
   void onBluezPropertiesChanged(const QString& interface, const QVariantMap& changed,
@@ -96,8 +94,6 @@ private:
   void loadRelativePreset(int offset);
   void clearCurrentPreset();
   void emitBatteryPropertiesChanged();
-  void requestBatteryUpdates();
-  void watchBatteryConnection(const DeviceId& id, const QString& path);
   void emitPropertiesChanged(const QVariantMap& changedProperties);
 
   ProjecteurApplication* const m_application;
@@ -106,6 +102,5 @@ private:
   PresentationTimer* const m_presentationTimer;
   const bool m_trayVisible;
   QString m_currentPreset;
-  QSet<SubHidppConnection*> m_watchedBatteryConnections;
   bool m_objectRegistered = false;
 };

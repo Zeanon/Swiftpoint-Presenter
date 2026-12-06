@@ -80,54 +80,26 @@ The system tray applet can start the timer immediately or arm it for the next
 presenter button press. While it runs, the panel icon shows the remaining
 minutes and its tooltip shows the precise countdown.
 
-When time expires, compatible presenters—including Logitech Spotlight models—
-can provide configurable haptic feedback.
+## Button presets
 
-## Button mapping
+Under **Preferences → Devices** you assign a saved preset to each button of the
+Swiftpoint ProPoint:
 
-Projecteur can map device input to:
+| Button | Behavior |
+| --- | --- |
+| Front | Default preset: used when the pointer moves without holding another button, and again after a held button is released. |
+| Middle | Preset is applied while the button is held (the ProPoint sends Ctrl+P). |
+| Back | Preset is applied while the button is held (the ProPoint sends Ctrl+L). |
 
-- a keyboard sequence;
-- the next or previous spotlight preset;
-- a specific, saved preset (**Load Preset**), for example the laser pointer on one
-  button, the spotlight on another and the magnifier on a third;
-- vertical or horizontal scrolling;
-- volume control;
-- other built-in presentation actions.
+Projecteur grabs the ProPoint events and forwards everything it does not use
+through a virtual uinput device. Starting with `--disable-uinput` disables event
+grabbing and with it the button presets.
 
-Keyboard sequences are especially useful for presentation software shortcuts.
-Projecteur grabs presenter events and forwards unmapped input through a virtual
-uinput device. Starting with `--disable-uinput` disables both event grabbing and
-button mapping.
-
-### Default preset and presenter mode
-
-For each device you can choose a **Default Preset** and a **Timeout** on the
-Devices page. The default preset is loaded when the device moves without a button
-that has its own preset mapped (e.g. a button that only enables motion and sends no
-event), and again when the spotlight ends. The timeout is the time without movement
-after which the spotlight ends while the default preset is active.
-
-Swiftpoint ProPoint: When a button is released in presenter mode (in the air), the
-device sends Ctrl+A; Projecteur uses this to switch back to the default preset right
-away and does not forward it. The device does not report whether it is in mouse or
-presenter mode, so the overlay also appears in mouse mode.
-
-### Logitech hold gestures
-
-Logitech Spotlight devices distinguish three interactions for the Next and Back
-buttons:
-
-1. tap;
-2. long press;
-3. hold while moving the presenter.
-
-On the Devices page in Preferences, record taps and long presses directly. To
-map hold-and-move, wake the presenter with any button, right-click the input
-sequence column, and choose the relevant hold-and-move input.
-
-Avoid mapping both long press and hold-and-move on the same button unless you
-want both actions to run when the button is held during movement.
+The **timeout** is the time without movement after which the spotlight ends while
+the default preset is active. When a held button is released in presenter mode the
+ProPoint sends Ctrl+A; Projecteur uses it to return to the default preset right
+away and does not forward it. The device does not report whether it is in mouse
+or presenter mode, so the overlay also appears in mouse mode.
 
 ## Command-line control
 

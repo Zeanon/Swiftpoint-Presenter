@@ -3,11 +3,8 @@
 
 #include "spotlight.h"
 
-#include "device-hidpp.h"
-#include "deviceinput.h"
+#include "device.h"
 #include "projecteur_device_debug.h"
-#include "projecteur_hid_debug.h"
-#include "projecteur_input_debug.h"
 #include "settings.h"
 #include "virtualdevice.h"
 
@@ -27,74 +24,26 @@ namespace {
 
   constexpr int spotlightActiveTimeoutMs = 600;
 
-  QElapsedTimer lastLogitechSlideNavigation;
-  QElapsedTimer lastLoadPresetAction; // last time a mapped "Load Preset" action was executed
-  QString currentPreset;              // last loaded preset (empty if unknown)
-  DeviceId lastMovingDevice;          // device that last activated the spot
+  QElapsedTimer lastPresetAction; // last time a button preset was loaded
+  QString currentPreset;          // last loaded preset (empty if unknown)
+  DeviceId lastMovingDevice;      // device that last activated the spot
 
-  bool isLogitechSpotlight(const DeviceId& id)
+  // The Swiftpoint ProPoint sends Ctrl+P (middle) / Ctrl+L (back) when a button is pressed and
+  // held, and Ctrl+A when a held button is released again. The front button only moves the
+  // pointer and sends no key event.
+  bool isCtrlKeyPress(const input_event* ev, size_t num, uint16_t key)
   {
-    return id.vendorId == 0x46d
-      && (id.productId == 0xc53e
-          || id.productId == 0xb503
-          || id.productId == 0xc548
-          || id.productId == 0xb506);
-  }
-
-  bool isSwiftpoint(const DeviceId& id) { return id.vendorId == 0x214e; }
-
-  // The Swiftpoint ProPoint sends Ctrl+A when a held button (middle/back) is released.
-  bool isCtrlAPress(const input_event* ev, size_t num)
-  {
-    bool ctrl = false, a = false;
+    bool ctrl = false, other = false;
     for (size_t i = 0; i < num; ++i) {
       if (ev[i].type != EV_KEY || ev[i].value != 1) { continue; }
       if (ev[i].code == KEY_LEFTCTRL || ev[i].code == KEY_RIGHTCTRL) { ctrl = true; }
-      if (ev[i].code == KEY_A) { a = true; }
+      if (ev[i].code == key) { other = true; }
     }
-    return ctrl && a;
+    return ctrl && other;
   }
 
 } // end anonymous namespace
 
-
-// -------------------------------------------------------------------------------------------------
-// Hold button state. Very much Logitech Spotlight specific.
-struct HoldButtonStatus
-{
-  void setButtonsPressed(bool nextPressed, bool backPressed)
-  {
-    if (!m_nextPressed && nextPressed) {
-      m_moveKeyEvSeq = SpecialKeys::eventSequenceInfo(SpecialKeys::Key::NextHoldMove).keyEventSeq;
-    } else if (!m_backPressed && backPressed) {
-      m_moveKeyEvSeq = SpecialKeys::eventSequenceInfo(SpecialKeys::Key::BackHoldMove).keyEventSeq;
-    } else if (m_nextPressed && !nextPressed && backPressed) {
-      m_moveKeyEvSeq = SpecialKeys::eventSequenceInfo(SpecialKeys::Key::BackHoldMove).keyEventSeq;
-    } else if (m_backPressed && !backPressed && nextPressed) {
-      m_moveKeyEvSeq = SpecialKeys::eventSequenceInfo(SpecialKeys::Key::NextHoldMove).keyEventSeq;
-    }
-
-    m_nextPressed = nextPressed;
-    m_backPressed = backPressed;
-
-    if (!nextPressed && !backPressed) { m_moveKeyEvSeq.clear(); }
-  }
-
-  bool nextPressed() const { return m_nextPressed; }
-  bool backPressed() const { return m_backPressed; }
-
-  void reset() { m_nextPressed = m_backPressed = false; m_moveKeyEvSeq.clear(); };
-
-  const KeyEventSequence& moveKeyEventSeq() const {
-    return m_moveKeyEvSeq;
-  };
-
-private:
-  bool m_nextPressed = false;
-  bool m_backPressed = false;
-
-  KeyEventSequence m_moveKeyEvSeq;
-};
 
 // -------------------------------------------------------------------------------------------------
 Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
@@ -102,9 +51,7 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
   , m_options(std::move(options))
   , m_activeTimer(new QTimer(this))
   , m_connectionTimer(new QTimer(this))
-  , m_holdMoveEventTimer(new QTimer(this))
   , m_settings(settings)
-  , m_holdButtonStatus(std::make_unique<HoldButtonStatus>())
 {
   m_activeTimer->setSingleShot(true);
   m_activeTimer->setInterval(spotlightActiveTimeoutMs);
@@ -120,7 +67,7 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
   // When the spot gets inactive (e.g. button released), switch back to the device's default preset.
   connect(this, &Spotlight::spotActiveChanged, this, [this](bool active) {
     if (active) { return; }
-    const auto defaultPreset = m_settings->deviceMovePreset(lastMovingDevice);
+    const auto defaultPreset = m_settings->deviceDefaultPreset(lastMovingDevice);
     if (defaultPreset.isEmpty() || defaultPreset == currentPreset) { return; }
     if (m_settings->presetModel()->hasPreset(defaultPreset)) { m_settings->loadPreset(defaultPreset); }
   });
@@ -146,9 +93,6 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
     qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("New connection check triggered");
     connectDevices();
   });
-
-  m_holdMoveEventTimer->setSingleShot(true);
-  m_holdMoveEventTimer->setInterval(30);
 
   // Try to find already attached device(s) and connect to it.
   connectDevices();
@@ -220,10 +164,10 @@ int Spotlight::connectDevices()
     const bool anyConnectedBefore = anySpotlightDeviceConnected();
     for (const auto& scanSubDevice : dev.subDevices)
     {
-      const bool requiresWriteAccess =
-        scanSubDevice.type == DeviceScan::SubDevice::Type::Hidraw;
-      if (!scanSubDevice.deviceReadable
-          || (requiresWriteAccess && !scanSubDevice.deviceWritable))
+      // Only input event devices are used, hidraw devices are not needed.
+      if (scanSubDevice.type != DeviceScan::SubDevice::Type::Event) { continue; }
+
+      if (!scanSubDevice.deviceReadable)
       {
         qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Sub-device not accessible: %1 (%2:%3) %4").arg(dc->deviceName()).arg(hexId(dev.id.vendorId)).arg(hexId(dev.id.productId)).arg(scanSubDevice.deviceFile);
         QTimer::singleShot(
@@ -235,150 +179,8 @@ int Spotlight::connectDevices()
       }
       if (dc->hasSubDevice(scanSubDevice.deviceFile)) { continue; }
 
-      std::shared_ptr<SubDeviceConnection> subDeviceConnection =
-      [&scanSubDevice, &dc, this]() -> std::shared_ptr<SubDeviceConnection>
-      { // Input event sub devices
-        if (scanSubDevice.type == DeviceScan::SubDevice::Type::Event) {
-          auto devCon = SubEventConnection::create(scanSubDevice, *dc);
-          if (addInputEventHandler(devCon)) { return devCon; }
-        } // Hidraw sub devices
-        else if (scanSubDevice.type == DeviceScan::SubDevice::Type::Hidraw)
-        {
-          if (dc->hasHidppSupport())
-          {
-            if (auto hidppCon = SubHidppConnection::create(scanSubDevice, *dc))
-            {
-              QPointer<SubHidppConnection> connPtr(hidppCon.get());
-
-              connect(&*hidppCon, &SubHidppConnection::featureSetInitialized, this,
-              [this, connPtr](){
-                if (!connPtr) { return; }
-                this->registerForNotifications(connPtr.data());
-              });
-
-              // Remove device on socketReadError
-              connect(&*hidppCon, &SubHidppConnection::socketReadError, this, [this, connPtr](){
-                if (!connPtr) { return; }
-                const bool anyConnectedBefore = anySpotlightDeviceConnected();
-                connPtr->disconnect();
-                QTimer::singleShot(0, this, [this, devicePath=connPtr->path(), anyConnectedBefore](){
-                  removeDeviceConnection(devicePath);
-                  if (!anySpotlightDeviceConnected() && anyConnectedBefore) {
-                    emit anySpotlightDeviceConnectedChanged(false);
-                  }
-                });
-              });
-
-              return hidppCon;
-            }
-          }
-          else if (auto hidrawConn = SubHidrawConnection::create(scanSubDevice, *dc))
-          {
-            QPointer<SubHidrawConnection> connPtr(hidrawConn.get());
-            // Remove device on socketReadError
-            connect(&*hidrawConn, &SubHidrawConnection::socketReadError, this, [this, connPtr](){
-              if (!connPtr) { return; }
-              const bool anyConnectedBefore = anySpotlightDeviceConnected();
-              connPtr->disconnect();
-              QTimer::singleShot(0, this, [this, devicePath=connPtr->path(), anyConnectedBefore](){
-                removeDeviceConnection(devicePath);
-                if (!anySpotlightDeviceConnected() && anyConnectedBefore) {
-                  emit anySpotlightDeviceConnectedChanged(false);
-                }
-              });
-            });
-
-            return hidrawConn;
-          }
-        }
-        return std::shared_ptr<SubDeviceConnection>();
-      }();
-
-      if (!subDeviceConnection) { continue; }
-
-      if (dc->subDeviceCount() == 0) {
-        // Load Input mapping settings when first sub-device gets added.
-        const auto im = dc->inputMapper().get();
-
-        im->setKeyEventInterval(m_settings->deviceInputSeqInterval(dev.id));
-        im->setConfiguration(m_settings->getDeviceInputMapConfig(dev.id));
-
-        connect(im, &InputMapper::configurationChanged, this, [this, id=dev.id, im]() {
-          m_settings->setDeviceInputMapConfig(id, im->configuration());
-        });
-
-        static QString lastPreset;
-
-        connect(im, &InputMapper::actionMapped, this, [this](const std::shared_ptr<Action>& action)
-        {
-          if (action->type() == Action::Type::CyclePresets)
-          {
-            auto it = std::find(m_settings->presets().cbegin(), m_settings->presets().cend(), lastPreset);
-            if ((it == m_settings->presets().cend()) || (++it == m_settings->presets().cend())) {
-              it = m_settings->presets().cbegin();
-            }
-
-            if (it != m_settings->presets().cend())
-            {
-              lastPreset = *it;
-              m_settings->loadPreset(lastPreset);
-            }
-          }
-          else if (action->type() == Action::Type::LoadPreset)
-          {
-            const auto& preset = static_cast<LoadPresetAction*>(action.get())->preset;
-            if (!preset.isEmpty() && m_settings->presetModel()->hasPreset(preset))
-            {
-              lastLoadPresetAction.restart();
-              // Presets do not store the overlay state; make sure the overlay is visible.
-              m_settings->setOverlayDisabled(false);
-              m_settings->loadPreset(preset);
-
-              // The overlay (e.g. the zoom screen stream) is set up when the spot gets active.
-              // If the spot is already active, because the device started moving while the
-              // button was pressed, set the overlay up again with the new preset settings.
-              if (spotActive()) {
-                QTimer::singleShot(0, this, [this]() {
-                  if (spotActive()) { emit spotActiveChanged(true); }
-                });
-              }
-            }
-          }
-          else if (action->type() == Action::Type::ToggleSpotlight)
-          {
-            m_settings->setOverlayDisabled(!m_settings->overlayDisabled());
-          }
-          else if (action->type() == Action::Type::ScrollHorizontal || action->type() == Action::Type::ScrollVertical)
-          {
-            if (!m_virtualMouseDevice) { return; }
-
-            const int param = (action->type() == Action::Type::ScrollHorizontal)
-              ? static_cast<ScrollHorizontalAction*>(action.get())->param
-              : static_cast<ScrollVerticalAction*>(action.get())->param;
-
-            if (param)
-            {
-              const uint16_t wheelCode = (action->type() == Action::Type::ScrollHorizontal) ? REL_HWHEEL : REL_WHEEL;
-              const std::vector<input_event> scrollInputEvents = {{{}, EV_REL, wheelCode, param}, {{}, EV_SYN, SYN_REPORT, 0},};
-              m_virtualMouseDevice->emitEvents(scrollInputEvents);
-            }
-          }
-          else if (action->type() == Action::Type::VolumeControl)
-          {
-            if (!m_virtualMouseDevice) { return; }
-
-            auto param = static_cast<VolumeControlAction*>(action.get())->param;
-            uint16_t keyCode = (param > 0)? KEY_VOLUMEUP: KEY_VOLUMEDOWN;
-            const std::vector<input_event> curVolInputEvents = {{{}, EV_KEY, keyCode, 1}, {{}, EV_SYN, SYN_REPORT, 0},
-                                                                {{}, EV_KEY, keyCode, 0}, {{}, EV_SYN, SYN_REPORT, 0},};
-            if (param) { m_virtualMouseDevice->emitEvents(curVolInputEvents); }
-          }
-        });
-
-        connect(m_settings, &Settings::presetLoaded, this, [](const QString& preset){
-          lastPreset = preset;
-        });
-      }
+      auto subDeviceConnection = SubEventConnection::create(scanSubDevice, *dc);
+      if (!subDeviceConnection || !addInputEventHandler(subDeviceConnection)) { continue; }
 
       dc->addSubDevice(std::move(subDeviceConnection));
       if (dc->subDeviceCount() == 1)
@@ -430,6 +232,24 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
 }
 
 // -------------------------------------------------------------------------------------------------
+void Spotlight::applyPreset(const QString& preset)
+{
+  if (preset.isEmpty() || !m_settings->presetModel()->hasPreset(preset)) { return; }
+
+  // Presets do not store the overlay state; make sure the overlay is visible.
+  m_settings->setOverlayDisabled(false);
+  m_settings->loadPreset(preset);
+
+  // The overlay (e.g. the zoom screen stream) is set up when the spot gets active. If the
+  // spot is already active, set the overlay up again with the new preset settings.
+  if (spotActive()) {
+    QTimer::singleShot(0, this, [this]() {
+      if (spotActive()) { emit spotActiveChanged(true); }
+    });
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
 void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
 {
   const bool isNonBlocking = connection.hasFlags(DeviceFlag::NonBlocking);
@@ -454,91 +274,84 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
     }
     ++buf;
 
-    const bool isSlideNavigationKey =
-      ev.type == EV_KEY
-      && (ev.code == KEY_RIGHT || ev.code == KEY_LEFT
-          || ev.code == KEY_PAGEDOWN || ev.code == KEY_PAGEUP);
-    if (isSlideNavigationKey) {
-      if (isLogitechSpotlight(connection.deviceId())) {
-        lastLogitechSlideNavigation.restart();
-      }
-      if (ev.value == 1) {
-        emit slideNavigationPressed();
-      }
+    if (ev.type == EV_KEY && ev.value == 1
+        && (ev.code == KEY_RIGHT || ev.code == KEY_LEFT
+            || ev.code == KEY_PAGEDOWN || ev.code == KEY_PAGEUP)) {
+      emit slideNavigationPressed();
     }
 
     if (ev.type == EV_SYN)
     {
-      // Check for relative events -> set Spotlight active
+      const auto& deviceId = connection.deviceId();
       const auto &first_ev = buf[0];
       const bool isMouseMoveEvent = first_ev.type == EV_REL
                                     && (first_ev.code == REL_X || first_ev.code == REL_Y);
 
       if (isMouseMoveEvent)
-      { // Skip input mapping for mouse move events completely
-        // Note: During a Next or Back button press the Logitech Spotlight device can send
-        // move events via hid++ notifications. It seems that just when releasing the
-        // next or back button sometimes a mouse move event 'leaks' through here as
-        // relative input event causing the spotlight to be activated.
-        // Suppress only moves immediately adjacent to slide navigation; skipping the
-        // first move after every idle period makes genuine activation feel delayed.
-        constexpr qint64 leakedMoveSuppressionMs = 250;
-        const bool suppressLeakedMove =
-          isLogitechSpotlight(connection.deviceId())
-          && lastLogitechSlideNavigation.isValid()
-          && lastLogitechSlideNavigation.elapsed() < leakedMoveSuppressionMs;
-
-        if (!suppressLeakedMove && !spotActive())
+      { // Movement activates the spotlight.
+        if (!spotActive())
         {
           setSpotActive(true);
 
-          // Device movement without a preset action from a button press: Load the device's
-          // configured 'movement preset'. Wait briefly, buttons that map to a preset
-          // action send their key event at the same time as the movement starts.
-          lastMovingDevice = connection.deviceId();
-          const auto movePreset = m_settings->deviceMovePreset(connection.deviceId());
-          if (!movePreset.isEmpty() && movePreset != currentPreset)
+          // Movement without a preset from a button press (front button): load the device's
+          // default preset. Wait briefly, the middle and back button send their key event at
+          // the same time as the movement starts.
+          lastMovingDevice = deviceId;
+          const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
+          if (!defaultPreset.isEmpty() && defaultPreset != currentPreset)
           {
-            constexpr int movePresetDelayMs = 80;
+            constexpr int defaultPresetDelayMs = 80;
             constexpr qint64 presetActionGraceMs = 250;
-            QTimer::singleShot(movePresetDelayMs, this, [this, movePreset]() {
-              const bool presetActionRecent = lastLoadPresetAction.isValid()
-                && lastLoadPresetAction.elapsed() < presetActionGraceMs;
+            QTimer::singleShot(defaultPresetDelayMs, this, [this, defaultPreset]() {
+              const bool presetActionRecent = lastPresetAction.isValid()
+                && lastPresetAction.elapsed() < presetActionGraceMs;
               if (!spotActive() || presetActionRecent) { return; }
-              if (!m_settings->presetModel()->hasPreset(movePreset)) { return; }
-
-              m_settings->setOverlayDisabled(false);
-              m_settings->loadPreset(movePreset);
-              emit spotActiveChanged(true); // set up overlay (e.g. zoom) with the new preset
+              applyPreset(defaultPreset);
             });
           }
         }
 
-        // While the device's default preset is active (e.g. laser pointer on the front button,
-        // which sends no release event) use a short timeout, so that the overlay disappears
-        // soon after the movement stops. With another preset active (button with explicit
-        // release event) keep the long timeout to survive short pauses while holding.
-        const auto defaultPreset = m_settings->deviceMovePreset(connection.deviceId());
+        // While the default preset is active (front button, which sends no release event)
+        // use a short timeout, so that the overlay disappears soon after the movement stops.
+        // With another preset active (button with explicit release event) keep the long
+        // timeout to survive short pauses while holding.
+        const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
         m_activeTimer->start((!defaultPreset.isEmpty() && defaultPreset == currentPreset)
-                             ? m_settings->deviceMovePresetTimeout(connection.deviceId())
+                             ? m_settings->deviceMovePresetTimeout(deviceId)
                              : spotlightActiveTimeoutMs);
         if (m_virtualMouseDevice) {
-          // forward events to virtual mouse device
           m_virtualMouseDevice->emitEvents(buf.data(), buf.pos());
         }
       }
-      else if (isSwiftpoint(connection.deviceId()) && isCtrlAPress(buf.data(), buf.pos())
-               && !m_settings->deviceMovePreset(connection.deviceId()).isEmpty())
-      { // Button release on the Swiftpoint: switch back to the default preset right away
-        // (the Ctrl+A is consumed and not forwarded).
-        const auto defaultPreset = m_settings->deviceMovePreset(connection.deviceId());
-        if (m_settings->presetModel()->hasPreset(defaultPreset)) {
-          if (defaultPreset != currentPreset) { m_settings->loadPreset(defaultPreset); }
-        }
-      }
       else
-      { // Forward events to input mapper for the device
-        connection.inputMapper()->addEvents(buf.data(), buf.pos());
+      {
+        struct ButtonKey { uint16_t key; DeviceButton button; };
+        static constexpr ButtonKey buttonKeys[] = {
+          { KEY_P, DeviceButton::Middle }, { KEY_L, DeviceButton::Back }, { KEY_A, DeviceButton::Front },
+        };
+
+        bool consumed = false;
+        for (const auto& bk : buttonKeys)
+        {
+          if (!isCtrlKeyPress(buf.data(), buf.pos(), bk.key)) { continue; }
+          const auto preset = m_settings->deviceButtonPreset(deviceId, bk.button);
+          if (preset.isEmpty() || !m_settings->presetModel()->hasPreset(preset)) { break; }
+
+          // Ctrl+A is sent on release of a held button: back to the default preset.
+          if (bk.button == DeviceButton::Front) {
+            if (preset != currentPreset) { m_settings->loadPreset(preset); }
+          } else {
+            lastPresetAction.restart();
+            applyPreset(preset);
+          }
+          consumed = true;
+          break;
+        }
+
+        if (!consumed)
+        { // Forward all other events unchanged to the virtual devices.
+          if (const auto dc = deviceConnection(deviceId)) { dc->forwardEvents(buf.data(), buf.pos()); }
+        }
       }
       buf.reset();
     }
@@ -546,105 +359,11 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
     { // No idea if this will ever happen, but log it to make sure we get notified.
       qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << "Discarded" << buf.size()
                                       << "input events without EV_SYN.";
-      connection.inputMapper()->resetState();
       buf.reset();
     }
 
     if (!isNonBlocking) { break; }
   } // end while loop
-}
-
-// -------------------------------------------------------------------------------------------------
-void Spotlight::registerForNotifications(SubHidppConnection* connection)
-{
-  using namespace HIDPP;
-
-  // Logitech button next and back press and hold + movement
-  if (const auto rcIndex = connection->featureSet().featureIndex(FeatureCode::ReprogramControlsV4))
-  {
-    connection->registerNotificationCallback(this, rcIndex, makeSafeCallback(
-    [this, connection](Message&& msg)
-    {
-      // Logitech Spotlight:
-      //   * Next Button = 0xda
-      //   * Back Button = 0xdc
-      // Byte 5 and 7 indicate pressed buttons
-      // Back and next can be pressed at the same time
-
-      constexpr uint8_t ButtonNext = 0xda;
-      constexpr uint8_t ButtonBack = 0xdc;
-      const auto isNextPressed = msg[5] == ButtonNext || msg[7] == ButtonNext;
-      const auto isBackPressed = msg[5] == ButtonBack || msg[7] == ButtonBack;
-
-      if (!m_holdButtonStatus->nextPressed() && isNextPressed)
-      {
-        const auto& nextHold = SpecialKeys::eventSequenceInfo(SpecialKeys::Key::NextHold);
-        for (const auto& ke: nextHold.keyEventSeq) {
-          connection->inputMapper()->addEvents(ke);
-        }
-      }
-
-      if (!m_holdButtonStatus->backPressed() && isBackPressed)
-      {
-        const auto& backHold = SpecialKeys::eventSequenceInfo(SpecialKeys::Key::BackHold);
-        for (const auto& ke: backHold.keyEventSeq) {
-          connection->inputMapper()->addEvents(ke);
-        }
-      }
-
-      m_holdButtonStatus->setButtonsPressed(isNextPressed, isBackPressed);
-    }), 0 /* function 0 */);
-
-    connection->registerNotificationCallback(this, rcIndex,
-    makeSafeCallback([this, connection](Message&& msg)
-    {
-      // Block some of the move events
-      // TODO This works quiet okay in combination with adjusting x and y values,
-      // but needs to be a more solid option to accumulate the mass of move events
-      // and consolidate them to a number of meaningful action special key events.
-      if (m_holdMoveEventTimer->isActive()) { return; }
-      m_holdMoveEventTimer->start();
-
-      // byte 4 : -1 for left movement, 0 for right movement
-      // byte 5 : horizontal movement speed -128 to 127
-      // byte 6 : -1 for up movement, 0 for down movement
-      // byte 7 : vertical movement speed -128 to 127
-
-      static const auto intcast = [](uint8_t v) -> int{ return static_cast<int8_t>(v); };
-
-      const int x = intcast(msg[5]);
-      const int y = intcast(msg[7]);
-
-      static const auto getReducedParam = [](int param) -> int {
-        constexpr int divider = 5;
-        constexpr int minimum = 5;
-        constexpr int maximum = 10;
-        if (std::abs(param) < minimum) { return 0; }
-        const auto sign = (param == 0) ? 0 : ((param > 0) ? 1 : -1);
-        return std::floor(1.0 * ((abs(param) > maximum)? sign * maximum : param) / divider);
-      };
-
-      const int adjustedX = getReducedParam(x);
-      const int adjustedY = getReducedParam(y);
-
-      if (adjustedX == 0 && adjustedY == 0) { return; }
-      static const auto scrollHAction = GlobalActions::scrollHorizontal();
-      scrollHAction->param = -adjustedX;
-
-      static const auto scrollVAction = GlobalActions::scrollVertical();
-      scrollVAction->param = adjustedY;
-
-      static const auto volumeControlAction = GlobalActions::volumeControl();
-      volumeControlAction->param = -adjustedY;
-
-      if (!connection->inputMapper()->recordingMode())
-      {
-          for (const auto& key_event : m_holdButtonStatus->moveKeyEventSeq()) {
-            connection->inputMapper()->addEvents(key_event);
-          }
-      }
-    }), 1 /* function 1 */);
-  }
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -3,7 +3,6 @@
 
 #include "presentationtimer.h"
 
-#include "device-command-helper.h"
 #include "settings.h"
 #include "spotlight.h"
 
@@ -18,12 +17,10 @@ constexpr int MaximumDurationSeconds = 180 * 60;
 constexpr int TimerUpdateIntervalMs = 250;
 }
 
-PresentationTimer::PresentationTimer(Settings* settings, Spotlight* spotlight,
-                                     DeviceCommandHelper* deviceCommandHelper, QObject* parent)
+PresentationTimer::PresentationTimer(Settings* settings, Spotlight* spotlight, QObject* parent)
   : QObject(parent)
   , m_settings(settings)
   , m_spotlight(spotlight)
-  , m_deviceCommandHelper(deviceCommandHelper)
   , m_updateTimer(new QTimer(this))
   , m_enabled(settings->presentationTimerEnabled())
   , m_durationSeconds(std::clamp(settings->presentationTimerDurationSeconds(),
@@ -99,20 +96,6 @@ void PresentationTimer::updateRemaining()
   m_updateTimer->stop();
   setRemainingSeconds(0);
   setState(State::Completed);
-
-  if (m_deviceCommandHelper && m_spotlight)
-  {
-    for (const auto& device : m_spotlight->connectedDevices())
-    {
-      const int strength = std::clamp(
-        m_settings->devicePresentationTimerHapticStrength(device.id), 0, 100);
-      if (strength == 0) { continue; }
-
-      const auto intensity = static_cast<uint8_t>(
-        std::lround(static_cast<double>(strength) * 255.0 / 100.0));
-      m_deviceCommandHelper->sendVibrateCommand(device.id, intensity, 0);
-    }
-  }
 }
 
 void PresentationTimer::beginCountdown()

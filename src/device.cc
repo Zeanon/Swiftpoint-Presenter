@@ -3,18 +3,15 @@
 
 #include "device.h"
 
-#include "deviceinput.h"
 #include "devicescan.h"
 #include "enum-helper.h"
-#include "hidpp.h"
 #include "projecteur_device_debug.h"
-#include "projecteur_hid_debug.h"
+#include "virtualdevice.h"
 
 #include <QSocketNotifier>
 #include <QTimer>
 
 #include <fcntl.h>
-#include <linux/hidraw.h>
 #include <unistd.h>
 
 namespace  {
@@ -59,8 +56,21 @@ DeviceConnection::DeviceConnection(const DeviceId& id, const QString& name,
                                    std::shared_ptr<VirtualDevice> vkeyboard)
   : m_deviceId(id)
   , m_deviceName(name)
-  , m_inputMapper(std::make_shared<InputMapper>(std::move(vmouse), std::move(vkeyboard)))
+  , m_vmouse(std::move(vmouse))
+  , m_vkeyboard(std::move(vkeyboard))
 {
+}
+
+// -------------------------------------------------------------------------------------------------
+void DeviceConnection::forwardEvents(const struct input_event events[], size_t num)
+{
+  if (num < 2) { return; } // nothing or just a SYN event
+
+  // Button events go to the virtual mouse, key events to the virtual keyboard.
+  const auto& ev = (events[0].type == EV_MSC) ? events[1] : events[0];
+  const bool isMouseEvent = ev.type == EV_KEY && ev.code >= BTN_MISC && ev.code < KEY_OK;
+  const auto& dev = isMouseEvent ? m_vmouse : m_vkeyboard;
+  if (dev) { dev->emitEvents(events, num); }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -114,12 +124,6 @@ std::shared_ptr<SubDeviceConnection> DeviceConnection::subDevice(const QString& 
 }
 
 // -------------------------------------------------------------------------------------------------
-bool DeviceConnection::hasHidppSupport() const {
-  // HID++ only for Logitech devices
-  return m_deviceId.vendorId == 0x046d;
-}
-
-// -------------------------------------------------------------------------------------------------
 SubDeviceConnectionDetails::SubDeviceConnectionDetails(const DeviceId& dId, const DeviceScan::SubDevice& sd,
                                                        ConnectionType type, ConnectionMode mode)
   : deviceId(dId), type(type), mode(mode), devicePath(sd.deviceFile)
@@ -160,11 +164,6 @@ void SubDeviceConnection::disconnect() {
     m_readNotifier->setEnabled(false);
     m_readNotifier.reset();
   }
-}
-
-// -------------------------------------------------------------------------------------------------
-const std::shared_ptr<InputMapper>& SubDeviceConnection::inputMapper() const  {
-  return m_inputMapper;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -234,7 +233,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
   connection->m_details.grabbed = [&dc, evfd, &sd]()
   {
     // Grab device inputs if a virtual device exists.
-    if (dc.inputMapper()->hasVirtualDevice())
+    if (dc.hasVirtualDevices())
     {
       const int res = ioctl(evfd, EVIOCGRAB, 1);
       if (res == 0) { return true; }
@@ -264,176 +263,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
     ::close(evfd);
   });
 
-  connection->m_inputMapper = dc.inputMapper();
   return connection;
-}
-
-// -------------------------------------------------------------------------------------------------
-SubHidrawConnection::SubHidrawConnection(Token /* token */,
-                                         const DeviceId& dId, const DeviceScan::SubDevice& sd)
-  : SubDeviceConnection(dId, sd, ConnectionType::Hidraw, ConnectionMode::ReadWrite) {}
-
-// -------------------------------------------------------------------------------------------------
-SubHidrawConnection::~SubHidrawConnection() = default;
-
-// -------------------------------------------------------------------------------------------------
-bool SubHidrawConnection::isConnected() const {
-  return (m_readNotifier && m_readNotifier->isEnabled()) && (m_writeNotifier);
-}
-
-// -------------------------------------------------------------------------------------------------
-void SubHidrawConnection::disconnect() {
-  SubDeviceConnection::disconnect();
-  if (m_writeNotifier) {
-    m_writeNotifier->setEnabled(false);
-    m_writeNotifier.reset();
-  }
-}
-
-// -------------------------------------------------------------------------------------------------
-std::shared_ptr<SubHidrawConnection> SubHidrawConnection::create(const DeviceScan::SubDevice& sd,
-                                                                 const DeviceConnection& dc)
-{
-  const int devfd = openHidrawSubDevice(sd, dc.deviceId());
-  if (devfd == -1) { return std::shared_ptr<SubHidrawConnection>(); }
-
-  auto connection = std::make_shared<SubHidrawConnection>(Token{}, dc.deviceId(), sd);
-  connection->createSocketNotifiers(devfd, sd.deviceFile);
-
-  connect(connection->socketReadNotifier(), &QSocketNotifier::activated,
-          &*connection, &SubHidrawConnection::onHidrawDataAvailable);
-
-  return connection;
-}
-
-// -----------------------------------------------------------------------------------------------
-int SubHidrawConnection::openHidrawSubDevice(const DeviceScan::SubDevice& sd, const DeviceId& devId)
-{
-  constexpr int errorResult = -1;
-  const int devfd = ::open(sd.deviceFile.toLocal8Bit().constData(), O_RDWR|O_NONBLOCK , 0);
-
-  if (devfd == errorResult) {
-    qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Cannot open hidraw device '%1' for read/write.").arg(sd.deviceFile);
-    return errorResult;
-  }
-
-  { // Get Report Descriptor Size and Descriptor -- currently unused, but if it fails
-    // we don't use the device
-    int descriptorSize = 0;
-    if (ioctl(devfd, HIDIOCGRDESCSIZE, &descriptorSize) < 0)
-    {
-      qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Cannot retrieve report descriptor size of hidraw device '%1'.").arg(sd.deviceFile);
-      ::close(devfd);
-      return errorResult;
-    }
-
-    struct hidraw_report_descriptor reportDescriptor {};
-    reportDescriptor.size = descriptorSize;
-    if (ioctl(devfd, HIDIOCGRDESC, &reportDescriptor) < 0)
-    {
-      qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Cannot retrieve report descriptor of hidraw device '%1'.").arg(sd.deviceFile);
-      ::close(devfd);
-      return errorResult;
-    }
-  }
-
-  struct hidraw_devinfo devinfo {};
-  // get the hidraw sub-device id info
-  if (ioctl(devfd, HIDIOCGRAWINFO, &devinfo) < 0)
-  {
-    qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Cannot get info from hidraw device '%1'.").arg(sd.deviceFile);
-    ::close(devfd);
-    return errorResult;
-  };
-
-  // Check against given device id
-  if (static_cast<uint16_t>(devinfo.vendor) != devId.vendorId
-      || static_cast<uint16_t>(devinfo.product) != devId.productId)
-  {
-    qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Device id mismatch: %1 (%2:%3)").arg(sd.deviceFile).arg(hexId(devinfo.vendor)).arg(hexId(devinfo.product));
-    ::close(devfd);
-    return errorResult;
-  }
-
-  return devfd;
-}
-
-// -------------------------------------------------------------------------------------------------
-ssize_t SubHidrawConnection::sendData(const QByteArray& msg)
-{
-  return sendData(msg.data(), msg.size());
-}
-
-// -------------------------------------------------------------------------------------------------
-ssize_t SubHidrawConnection::sendData(const void* msg, size_t msgLen)
-{
-  constexpr ssize_t errorResult = -1;
-
-  if (mode() != ConnectionMode::ReadWrite || !m_writeNotifier) { return errorResult; }
-  const auto res = ::write(m_writeNotifier->socket(), msg, msgLen);
-
-  if (static_cast<size_t>(res) == msgLen) {
-    qCDebug(PROJECTEUR_HID_LOG).noquote() << res << "bytes written to" << path() << "("
-                  << QByteArray::fromRawData(static_cast<const char*>(msg), msgLen).toHex() << ")";
-  } else {
-    qCWarning(PROJECTEUR_HID_LOG).noquote() << QStringLiteral("Writing to '%1' failed. (%2)").arg(path()).arg(res);
-  }
-
-  return res;
-}
-
-// -------------------------------------------------------------------------------------------------
-void SubHidrawConnection::createSocketNotifiers(int fd, const QString& path)
-{
-  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
-  if ((fcntl(fd, F_GETFL, 0) & O_NONBLOCK) == O_NONBLOCK) {
-    m_details.deviceFlags |= DeviceFlag::NonBlocking;
-  }
-
-  // Create read and write socket notifiers
-  m_readNotifier = std::make_unique<QSocketNotifier>(fd, QSocketNotifier::Read);
-  QSocketNotifier *const readNotifier = m_readNotifier.get();
-  auto fdPtr = std::make_shared<int>(fd);
-
-  // Auto clean up and close descriptor on destruction of notifier
-  connect(readNotifier, &QSocketNotifier::destroyed, [fdPtr, path]()
-  {
-    if (fdPtr && *fdPtr != -1) {
-      qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Closing file descriptor for '%1'").arg(path);
-      ::close(*fdPtr);
-      *fdPtr = -1;
-    }
-  });
-
-  m_writeNotifier = std::make_unique<QSocketNotifier>(fd, QSocketNotifier::Write);
-  QSocketNotifier *const writeNotifier = m_writeNotifier.get();
-  writeNotifier->setEnabled(false); // Disable write notifier by default
-  // Auto clean up and close descriptor on destruction of notifier
-  connect(writeNotifier, &QSocketNotifier::destroyed, [fdPtr, path]()
-  {
-    if (fdPtr && *fdPtr != -1) {
-      qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Closing file descriptor for '%1'").arg(path);
-      ::close(*fdPtr);
-      *fdPtr = -1;
-    }
-  });
-}
-
-// -------------------------------------------------------------------------------------------------
-void SubHidrawConnection::onHidrawDataAvailable(int fd)
-{
-  QByteArray readVal(20, 0);
-  const auto res = ::read(fd, readVal.data(), readVal.size());
-  if (res < 0) {
-    if (errno != EAGAIN) {
-      emit socketReadError(errno);
-    }
-    return;
-  }
-
-  // For generic hidraw devices without known protocols, just print out the
-  // received data into the debug log
-  qCDebug(PROJECTEUR_HID_LOG).noquote() << "Received" << readVal.toHex() << "from" << path();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -446,12 +276,6 @@ const char* toString(DeviceFlag f, bool withClass)
     ENUM_CASE_STRINGIFY3(DeviceFlag, RepEvents, withClass);
     ENUM_CASE_STRINGIFY3(DeviceFlag, RelativeEvents, withClass);
     ENUM_CASE_STRINGIFY3(DeviceFlag, KeyEvents, withClass);
-    ENUM_CASE_STRINGIFY3(DeviceFlag, Hidpp, withClass);
-    ENUM_CASE_STRINGIFY3(DeviceFlag, Vibrate, withClass);
-    ENUM_CASE_STRINGIFY3(DeviceFlag, ReportBattery, withClass);
-    ENUM_CASE_STRINGIFY3(DeviceFlag, NextHold, withClass);
-    ENUM_CASE_STRINGIFY3(DeviceFlag, BackHold, withClass);
-    ENUM_CASE_STRINGIFY3(DeviceFlag, PointerSpeed, withClass);
   }
   return withClass ? "DeviceFlag::(unknown)" : "(unknown)";
 }

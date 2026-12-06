@@ -20,21 +20,10 @@ QString getExtraDeviceName(quint16 vendorId, quint16 productId);
 namespace {
   // -----------------------------------------------------------------------------------------------
   // List of supported devices
-  const std::array<SupportedDevice, 4> supportedDefaultDevices {{
-    {0x46d, 0xc53e, false, "Logitech Spotlight (USB)"},
-    {0x46d, 0xb503, true, "Logitech Spotlight (Bluetooth)"},
-    {0x46d, 0xc548, false, "Logitech Spotlight 2 (USB-C receiver)"},
-    {0x46d, 0xb506, true, "Logitech Spotlight 2 (Bluetooth)"},
-  }};
-
   // -----------------------------------------------------------------------------------------------
   bool isDeviceSupported(quint16 vendorId, quint16 productId)
   {
-    const auto it = std::find_if(supportedDefaultDevices.cbegin(), supportedDefaultDevices.cend(),
-    [vendorId, productId](const SupportedDevice& d) {
-      return (vendorId == d.vendorId) && (productId == d.productId);
-    });
-    return (it != supportedDefaultDevices.cend()) || isExtraDeviceSupported(vendorId, productId);
+    return isExtraDeviceSupported(vendorId, productId);
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -54,12 +43,6 @@ namespace {
   QString getUserDeviceName(quint16 vendorId, quint16 productId,
                             const std::vector<SupportedDevice>& additionalDevices)
   {
-    const auto it = std::find_if(supportedDefaultDevices.cbegin(), supportedDefaultDevices.cend(),
-    [vendorId, productId](const SupportedDevice& d) {
-      return (vendorId == d.vendorId) && (productId == d.productId);
-    });
-    if (it != supportedDefaultDevices.cend() && it->name.size()) { return it->name; }
-
     auto extraName = getExtraDeviceName(vendorId, productId);
     if (!extraName.isEmpty()) { return  extraName; }
 

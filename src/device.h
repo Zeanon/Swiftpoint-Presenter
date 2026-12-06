@@ -17,7 +17,6 @@
 
 
 // -------------------------------------------------------------------------------------------------
-class InputMapper;
 class QSocketNotifier;
 class SubDeviceConnection;
 class VirtualDevice;
@@ -36,8 +35,9 @@ public:
 
   const auto& deviceName() const { return m_deviceName; }
   const auto& deviceId() const { return m_deviceId; }
-  const auto& inputMapper() const { return m_inputMapper; }
-  bool hasHidppSupport() const;
+  bool hasVirtualDevices() const { return m_vmouse || m_vkeyboard; }
+  /// Forward events to the virtual mouse (button events) or keyboard (everything else).
+  void forwardEvents(const struct input_event events[], size_t num);
 
   auto subDeviceCount() const { return m_subDeviceConnections.size(); }
   bool hasSubDevice(const QString& path) const;
@@ -57,7 +57,8 @@ protected:
 
   DeviceId m_deviceId;
   QString m_deviceName;
-  std::shared_ptr<InputMapper> m_inputMapper;
+  std::shared_ptr<VirtualDevice> m_vmouse;
+  std::shared_ptr<VirtualDevice> m_vkeyboard;
   ConnectionMap m_subDeviceConnections;
 };
 
@@ -70,12 +71,6 @@ enum class DeviceFlag : uint32_t {
   RelativeEvents = 1 << 3,
   KeyEvents      = 1 << 4,
 
-  Hidpp          = 1 << 15, ///< Device supports hidpp requests
-  Vibrate        = 1 << 16, ///< Device supports vibrate commands
-  ReportBattery  = 1 << 17, ///< Device can report battery status
-  NextHold       = 1 << 18, ///< Device can be configured to send 'Next Hold' event.
-  BackHold       = 1 << 19, ///< Device can be configured to send 'Back Hold' event.
-  PointerSpeed   = 1 << 20, ///< Device allows changing pointer speed.
 };
 ENUM(DeviceFlag, DeviceFlags)
 
@@ -132,7 +127,6 @@ public:
 
   inline bool hasFlags(DeviceFlags f) const { return ((flags() & f) == f); }
 
-  const std::shared_ptr<InputMapper>& inputMapper() const;
   QSocketNotifier* socketReadNotifier();   // Read notifier for Hidraw and Event connections for receiving data from device
 
 signals:
@@ -144,7 +138,6 @@ protected:
   DeviceFlags setFlags(DeviceFlags f, bool set = true);
 
   SubDeviceConnectionDetails m_details;
-  std::shared_ptr<InputMapper> m_inputMapper; ///< Shared input mapper from parent device.
   std::unique_ptr<QSocketNotifier> m_readNotifier;
 };
 
@@ -165,42 +158,4 @@ public:
 
 protected:
   InputBuffer<12> m_inputEventBuffer;
-};
-
-// -------------------------------------------------------------------------------------------------
-class HidrawConnectionInterface
-{
-  // Generic plain, synchronous sendData interface
-  virtual ssize_t sendData(const QByteArray& msg) = 0;
-  virtual ssize_t sendData(const void* msg, size_t msgLen) = 0;
-};
-
-// -------------------------------------------------------------------------------------------------
-class SubHidrawConnection : public SubDeviceConnection, public HidrawConnectionInterface
-{
-  Q_OBJECT
-
-protected:
-  class Token{};
-
-public:
-  static std::shared_ptr<SubHidrawConnection> create(const DeviceScan::SubDevice& sd,
-                                                     const DeviceConnection& dc);
-
-  SubHidrawConnection(Token, const DeviceId&, const DeviceScan::SubDevice&);
-  virtual ~SubHidrawConnection();
-  virtual bool isConnected() const override;
-  virtual void disconnect() override;
-
-  // Generic plain, synchronous sendData implementation for hidraw devices.
-  ssize_t sendData(const QByteArray& msg) override;
-  ssize_t sendData(const void* msg, size_t msgLen) override;
-
-protected:
-  void createSocketNotifiers(int fd, const QString& path);
-  static int openHidrawSubDevice(const DeviceScan::SubDevice& sd, const DeviceId& devId);
-  std::unique_ptr<QSocketNotifier> m_writeNotifier;
-
-private:
-  void onHidrawDataAvailable(int fd);
 };

@@ -6,7 +6,6 @@
 
 #include <QObject>
 
-class DeviceCommandHelper;
 class QTimer;
 class Settings;
 class Spotlight;
@@ -20,7 +19,7 @@ public:
   Q_ENUM(State)
 
   PresentationTimer(Settings* settings, Spotlight* spotlight,
-                    DeviceCommandHelper* deviceCommandHelper, QObject* parent = nullptr);
+                    QObject* parent = nullptr);
 
   State state() const { return m_state; }
   QString stateName() const;
@@ -53,7 +52,6 @@ private:
 
   Settings* const m_settings;
   Spotlight* const m_spotlight;
-  DeviceCommandHelper* const m_deviceCommandHelper;
   QTimer* const m_updateTimer;
   Clock::time_point m_deadline;
   bool m_enabled = false;

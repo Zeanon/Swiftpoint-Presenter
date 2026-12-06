@@ -16,9 +16,6 @@ class Settings;
 class VirtualDevice;
 class DeviceConnection;
 class SubEventConnection;
-class SubHidppConnection;
-
-struct HoldButtonStatus;
 
 /// Class handling spotlight device connections and indicating if a device is sending
 /// sending mouse move events.
@@ -63,7 +60,7 @@ private:
   ConnectionResult connectSpotlightDevice(const QString& devicePath, bool verbose = false);
 
   bool addInputEventHandler(std::shared_ptr<SubEventConnection> connection);
-  void registerForNotifications(SubHidppConnection* connection);
+  void applyPreset(const QString& preset);
 
   bool setupDevEventInotify();
   int connectDevices();
@@ -76,10 +73,8 @@ private:
 
   QTimer* m_activeTimer = nullptr;
   QTimer* m_connectionTimer = nullptr;
-  QTimer* m_holdMoveEventTimer = nullptr;
   bool m_spotActive = false;
   std::shared_ptr<VirtualDevice> m_virtualMouseDevice;
   std::shared_ptr<VirtualDevice> m_virtualKeyDevice;
   Settings* m_settings = nullptr;
-  std::unique_ptr<HoldButtonStatus> m_holdButtonStatus;
 };

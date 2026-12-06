@@ -2,7 +2,7 @@
 Type=Application
 Exec=@PROJECTEUR_INSTALL_PATH@ --show-dialog
 Name=Projecteur
-GenericName=Wayland spotlight for Logitech presenter devices
+GenericName=Wayland spotlight for the Swiftpoint ProPoint
 Icon=projecteur
 Terminal=false
 StartupNotify=false
