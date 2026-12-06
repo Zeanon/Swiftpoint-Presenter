@@ -80,23 +80,28 @@ PlasmoidItem {
         plasmoidItem: root
     }
 
-    PlasmaCore.Action {
-        id: preferencesAction
-        text: i18n("Swiftpoint Presenter Preferences…")
-        icon.name: "configure-symbolic"
-        enabled: backend && backend.serviceAvailable
-        onTriggered: {
-            root.expanded = false;
-            backend.showPreferences();
-        }
-    }
-
     Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            id: preferencesAction
+            text: i18n("Swiftpoint Presenter Preferences")
+            icon.name: "configure-symbolic"
+            enabled: backend && backend.serviceAvailable
+            onTriggered: {
+                root.expanded = false;
+                backend.showPreferences();
+            }
+        },
+        PlasmaCore.Action {
+            isSeparator: true
+        },
         PlasmaCore.Action {
             text: i18n("About Swiftpoint Presenter")
             icon.name: "help-about-symbolic"
             enabled: backend && backend.serviceAvailable
             onTriggered: backend.showAbout()
+        },
+        PlasmaCore.Action {
+            isSeparator: true
         },
         PlasmaCore.Action {
             text: i18n("Quit Swiftpoint Presenter")
@@ -112,7 +117,8 @@ PlasmoidItem {
     }
 
     Component.onCompleted: {
-        Plasmoid.setInternalAction("configure", preferencesAction);
+        // The preferences entry is part of the contextual actions (first entry).
+        Plasmoid.removeInternalAction("configure");
     }
 
 }
