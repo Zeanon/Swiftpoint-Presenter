@@ -97,6 +97,10 @@ Swiftpoint Presenter grabs the ProPoint events and forwards everything it does n
 through a virtual uinput device. Starting with `--disable-uinput` disables event
 grabbing and with it the button presets.
 
+The **cursor speed** scales the pointer movement of the ProPoint while the overlay is
+enabled (100 % = unchanged, below 100 % slower, above 100 % faster). With the overlay
+disabled the movement is passed on unchanged.
+
 The **timeout** is the time without movement after which the spotlight ends while
 the default preset is active. When a held button is released in presenter mode the
 ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default preset right

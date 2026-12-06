@@ -63,6 +63,7 @@ namespace {
     constexpr char middlePreset[] = "middlePreset";
     constexpr char backPreset[] = "backPreset";
     constexpr char movePresetTimeout[] = "movePresetTimeout";
+    constexpr char cursorSpeed[] = "cursorSpeed";
 
     namespace defaultValue {
       constexpr bool showSpotShade = true;
@@ -91,6 +92,7 @@ namespace {
 
       // -- device specific defaults
       constexpr int movePresetTimeout = 150;
+      constexpr int cursorSpeed = 100;
     } // end namespace defaultValue
 
     namespace ranges {
@@ -104,6 +106,7 @@ namespace {
       constexpr Settings::SettingRange<double> zoomFactor{ 1.5, 20.0 };
 
       constexpr Settings::SettingRange<int> movePresetTimeout{ 50, 1000 };
+      constexpr Settings::SettingRange<int> cursorSpeed{ 10, 300 };
     } // end namespace ranges
   } // end namespace settings
 
@@ -419,6 +422,7 @@ const Settings::SettingRange<double>& Settings::spotRotationRange() { return ::s
 const Settings::SettingRange<int>& Settings::borderSizeRange() { return settings::ranges::borderSize; }
 const Settings::SettingRange<double>& Settings::borderOpacityRange() { return settings::ranges::borderOpacity; }
 const Settings::SettingRange<double>& Settings::zoomFactorRange() { return settings::ranges::zoomFactor; }
+const Settings::SettingRange<int>& Settings::cursorSpeedRange() { return settings::ranges::cursorSpeed; }
 const Settings::SettingRange<int>& Settings::movePresetTimeoutRange() { return settings::ranges::movePresetTimeout; }
 
 // -------------------------------------------------------------------------------------------------
@@ -1168,6 +1172,23 @@ void Settings::setDeviceButtonPreset(const DeviceId& dId, DeviceButton button, c
 QString Settings::deviceButtonPreset(const DeviceId& dId, DeviceButton button) const
 {
   return readValue(settingsKey(dId, buttonPresetKey(button)), QString()).toString();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceCursorSpeed(const DeviceId& dId, int percent)
+{
+  const auto v = qMin(qMax(::settings::ranges::cursorSpeed.min, percent),
+                      ::settings::ranges::cursorSpeed.max);
+  writeValue(settingsKey(dId, ::settings::cursorSpeed), v);
+}
+
+// -------------------------------------------------------------------------------------------------
+int Settings::deviceCursorSpeed(const DeviceId& dId) const
+{
+  const auto value = readValue(settingsKey(dId, ::settings::cursorSpeed),
+                               ::settings::defaultValue::cursorSpeed).toInt();
+  return qMin(qMax(::settings::ranges::cursorSpeed.min, value),
+              ::settings::ranges::cursorSpeed.max);
 }
 
 // -------------------------------------------------------------------------------------------------

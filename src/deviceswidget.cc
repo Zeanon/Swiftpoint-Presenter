@@ -107,7 +107,17 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   connect(timeoutSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
   [this, settings](int ms) { settings->setDeviceMovePresetTimeout(currentDeviceId(), ms); });
 
-  const auto refill = [this, settings, combos, timeoutSb]() {
+  const auto speedSb = new QSpinBox(dw);
+  speedSb->setRange(settings->cursorSpeedRange().min, settings->cursorSpeedRange().max);
+  speedSb->setSingleStep(10);
+  speedSb->setSuffix(QStringLiteral(" %"));
+  speedSb->setToolTip(i18n("Speed of the cursor while the overlay is enabled. "
+                           "100 % leaves the movement unchanged."));
+  form->addRow(i18n("Cursor speed"), speedSb);
+  connect(speedSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
+  [this, settings](int percent) { settings->setDeviceCursorSpeed(currentDeviceId(), percent); });
+
+  const auto refill = [this, settings, combos, timeoutSb, speedSb]() {
     for (const auto& c : combos)
     {
       const QSignalBlocker blocker(c.second);
@@ -119,6 +129,8 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     }
     const QSignalBlocker blocker(timeoutSb);
     timeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
+    const QSignalBlocker speedBlocker(speedSb);
+    speedSb->setValue(settings->deviceCursorSpeed(currentDeviceId()));
   };
   refill();
 

@@ -117,6 +117,7 @@ public:
   static const SettingRange<double>& borderOpacityRange();
   static const SettingRange<double>& zoomFactorRange();
   static const SettingRange<int>& movePresetTimeoutRange();
+  static const SettingRange<int>& cursorSpeedRange();
 
   class SpotShapeSetting {
   public:
@@ -195,6 +196,9 @@ public:
   QString deviceDefaultPreset(const DeviceId& dId) const { return deviceButtonPreset(dId, DeviceButton::Front); }
   /// Time without movement (ms) after which the spot gets inactive while the default preset
   /// of the device is active.
+  /// Cursor speed in percent while the overlay is enabled (100 = unchanged).
+  void setDeviceCursorSpeed(const DeviceId& dId, int percent);
+  int deviceCursorSpeed(const DeviceId& dId) const;
   void setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs);
   int deviceMovePresetTimeout(const DeviceId& dId) const;
 

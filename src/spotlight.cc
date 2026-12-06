@@ -335,6 +335,23 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         m_activeTimer->start((!defaultPreset.isEmpty() && defaultPreset == currentPreset)
                              ? m_settings->deviceMovePresetTimeout(deviceId)
                              : spotlightActiveTimeoutMs);
+        // Scale the pointer movement (cursor speed while the overlay is enabled). The fractional
+        // part is carried over to the next event, so slow movements are not lost.
+        const int speed = m_settings->overlayDisabled() ? 100 : m_settings->deviceCursorSpeed(deviceId);
+        if (speed != 100)
+        {
+          static double remainderX = 0.0, remainderY = 0.0;
+          for (size_t i = 0; i < buf.pos(); ++i)
+          {
+            auto& e = buf[i];
+            if (e.type != EV_REL || (e.code != REL_X && e.code != REL_Y)) { continue; }
+            auto& remainder = (e.code == REL_X) ? remainderX : remainderY;
+            const double scaled = e.value * (speed / 100.0) + remainder;
+            const int whole = static_cast<int>(scaled);
+            remainder = scaled - whole;
+            e.value = whole;
+          }
+        }
         if (m_virtualMouseDevice) {
           m_virtualMouseDevice->emitEvents(buf.data(), buf.pos());
         }
