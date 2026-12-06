@@ -14,11 +14,48 @@
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusVariant>
+#include <QFile>
 #include <QQmlPropertyMap>
 #include <QTimer>
 #include <QVariantMap>
 
 namespace {
+// Battery level in percent of a Bluetooth device as exposed by BlueZ (org.bluez.Battery1, fed by
+// the GATT Battery Service). Returns -1 if not available. The Bluetooth address is read from the
+// 'uniq' attribute of the device's input sub-devices.
+int bluezBatteryLevel(const std::shared_ptr<DeviceConnection>& connection)
+{
+  for (const auto& subDevice : connection->subDevices())
+  {
+    const auto devicePath = subDevice.second->path();
+    if (!devicePath.startsWith(QLatin1String("/dev/input/event"))) { continue; }
+
+    QFile uniqFile(QStringLiteral("/sys/class/input/%1/device/uniq")
+                   .arg(devicePath.mid(devicePath.lastIndexOf(QLatin1Char('/')) + 1)));
+    if (!uniqFile.open(QIODevice::ReadOnly)) { continue; }
+    const auto address = QString::fromLatin1(uniqFile.readAll()).trimmed();
+    if (address.count(QLatin1Char(':')) != 5) { continue; } // not a Bluetooth address
+
+    const auto bluezName = QStringLiteral("dev_") + address.toUpper().replace(QLatin1Char(':'), QLatin1Char('_'));
+    for (int adapter = 0; adapter < 4; ++adapter)
+    {
+      auto msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.bluez"), QStringLiteral("/org/bluez/hci%1/%2").arg(adapter).arg(bluezName),
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+      msg << QStringLiteral("org.bluez.Battery1") << QStringLiteral("Percentage");
+      const auto reply = QDBusConnection::systemBus().call(msg, QDBus::Block, 500);
+      if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty())
+      {
+        bool ok = false;
+        const int level = reply.arguments().first().value<QDBusVariant>().variant().toInt(&ok);
+        if (ok) { return level; }
+      }
+    }
+  }
+  return -1;
+}
+
 QString batteryStatusName(HIDPP::BatteryStatus status)
 {
   using BatteryStatus = HIDPP::BatteryStatus;
@@ -48,6 +85,12 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
   , m_trayVisible(trayVisible)
 {
   new ProjecteurControlAdaptor(this);
+
+  // Battery level changes of Bluetooth devices (BlueZ Battery1 interface).
+  QDBusConnection::systemBus().connect(
+    QStringLiteral("org.bluez"), QString(), QStringLiteral("org.freedesktop.DBus.Properties"),
+    QStringLiteral("PropertiesChanged"), this,
+    SLOT(onBluezPropertiesChanged(QString,QVariantMap,QStringList)));
 
   connect(m_settings, &Settings::overlayDisabledChanged, this, [this](bool disabled) {
     const bool enabled = !disabled;
@@ -213,6 +256,7 @@ QList<int> ProjecteurControl::connectedDeviceBatteryLevels() const
         }
       }
     }
+    if (level < 0 && connection) { level = bluezBatteryLevel(connection); }
     result.push_back(level);
   }
   return result;
@@ -366,6 +410,12 @@ void ProjecteurControl::clearCurrentPreset()
   m_currentPreset.clear();
   emit currentPresetChanged(m_currentPreset);
   emitPropertiesChanged({{QStringLiteral("CurrentPreset"), m_currentPreset}});
+}
+
+void ProjecteurControl::onBluezPropertiesChanged(const QString& interface, const QVariantMap&,
+                                                 const QStringList&)
+{
+  if (interface == QLatin1String("org.bluez.Battery1")) { emitBatteryPropertiesChanged(); }
 }
 
 void ProjecteurControl::emitBatteryPropertiesChanged()

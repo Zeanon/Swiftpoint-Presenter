@@ -88,6 +88,10 @@ signals:
   void timerRemainingSecondsChanged(int seconds);
   void batteryStateChanged(const QString& deviceName, int level, const QString& status);
 
+private slots:
+  void onBluezPropertiesChanged(const QString& interface, const QVariantMap& changed,
+                                const QStringList& invalidated);
+
 private:
   void loadRelativePreset(int offset);
   void clearCurrentPreset();
