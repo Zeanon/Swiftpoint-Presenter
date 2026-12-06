@@ -357,11 +357,16 @@ PlasmaExtras.Representation {
                     spacing: Kirigami.Units.smallSpacing
 
                     PlasmaComponents3.Button {
+                        // The spotlight is only visible while the overlay is enabled, even though
+                        // the application also tracks the active state while it is disabled.
+                        readonly property bool spotVisible: root.backend
+                            && root.backend.overlayEnabled && root.backend.spotlightActive
+
                         Layout.fillWidth: true
                         enabled: root.backend && root.backend.serviceAvailable
-                        text: root.backend && root.backend.spotlightActive ? i18n("Hide Spotlight") : i18n("Test Spotlight")
-                        icon.name: root.backend && root.backend.spotlightActive ? "visibility-hidden-symbolic" : "visibility-symbolic"
-                        onClicked: root.backend.setSpotlightActive(!root.backend.spotlightActive)
+                        text: spotVisible ? i18n("Hide Spotlight") : i18n("Test Spotlight")
+                        icon.name: spotVisible ? "visibility-hidden-symbolic" : "visibility-symbolic"
+                        onClicked: root.backend.setSpotlightActive(!spotVisible)
                     }
 
                     PlasmaComponents3.Button {
