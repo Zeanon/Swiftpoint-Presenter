@@ -63,6 +63,7 @@ only from the build directory cannot use the normal zoom path.
 Swiftpoint Presenter registers native KDE global actions for:
 
 - toggling the spotlight;
+- enabling or disabling the overlay (no spotlight appears while it is disabled);
 - opening preferences;
 - starting or resetting the presentation timer;
 - selecting the next or previous preset.

@@ -131,8 +131,8 @@ the air) a held middle button sends Ctrl+P, a held back button Ctrl+L, and relea
 a held button sends Ctrl+A; Swiftpoint Presenter uses these keys for the presets and does not
 forward them. The front button only enables motion and sends no event. The device
 does not report whether it is in mouse or presenter mode, so the overlay also
-appears when you move the ProPoint as a mouse. Assign **Toggle Spotlight** to a
-shortcut to switch the overlay off while using it as a mouse.
+appears when you move the ProPoint as a mouse. Assign **Enable/Disable Overlay** to a
+global shortcut to switch the overlay off while using it as a mouse.
 
 ## Supported device
 

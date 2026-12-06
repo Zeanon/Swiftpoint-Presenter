@@ -321,6 +321,14 @@ void ProjecteurApplication::setupGlobalShortcuts()
       }
     });
   addAction(
+    QStringLiteral("toggle_overlay"), i18n("Enable/Disable Overlay"),
+    QStringLiteral("view-hidden"),
+    [this]() {
+      const bool disable = !m_settings->overlayDisabled();
+      m_settings->setOverlayDisabled(disable);
+      if (disable) { m_spotlight->setSpotActive(false); }
+    });
+  addAction(
     QStringLiteral("show_preferences"), i18n("Show Preferences"),
     QStringLiteral("configure"),
     [this]() { m_control->ShowPreferences(); });
