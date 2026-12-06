@@ -465,9 +465,12 @@ int main(int argc, char *argv[])
   }
 
   QObject::connect(app.dbusService(), &KDBusService::activateRequested, &app,
-    [&app](const QStringList& arguments, const QString& /*workingDirectory*/) {
+    [&app, firstActivation = true](const QStringList& arguments, const QString& /*workingDirectory*/) mutable {
+      // KDBusService also emits this signal for the very first start of the application.
+      // That one must not open the preferences (see --show-dialog for that).
+      if (firstActivation) { firstActivation = false; return; }
+
       QStringList commands;
-      bool showPreferences = false;
       for (qsizetype i = 1; i < arguments.size(); ++i) {
         const auto& argument = arguments[i];
         if ((argument == QStringLiteral("-c") || argument == QStringLiteral("--command"))
@@ -475,14 +478,13 @@ int main(int argc, char *argv[])
           commands.push_back(arguments[++i].trimmed());
         } else if (argument.startsWith(QStringLiteral("--command="))) {
           commands.push_back(argument.mid(QStringLiteral("--command=").size()).trimmed());
-        } else if (argument == QStringLiteral("--show-dialog")) {
-          showPreferences = true;
         }
       }
       commands.removeAll(QString());
       if (!commands.isEmpty()) {
         app.applyCommands(commands);
-      } else if (showPreferences) {
+      } else {
+        // Starting the application again while it is running opens the preferences.
         app.activate();
       }
     });

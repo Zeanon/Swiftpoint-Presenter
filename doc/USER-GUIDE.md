@@ -6,7 +6,8 @@ every presentation. For installation and the product overview, start with the
 
 ## Everyday workflow
 
-Launch Swiftpoint Presenter from the application menu to open its preferences. During
+Launch Swiftpoint Presenter from the application menu. It starts without a window; starting it
+again while it is running opens its preferences. During
 normal use, its Plasma system tray applet shows connected presenters, including
 their battery level, and provides quick access to:
 

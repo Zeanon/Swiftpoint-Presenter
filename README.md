@@ -101,7 +101,8 @@ sudo udevadm trigger
 Or run `./install.sh` from the source tree, which does the same steps.
 
 Reconnect the presenter after installing, then launch **Swiftpoint Presenter** from the
-application menu.
+application menu. It starts without a window and shows up in the system tray;
+starting it again while it is running opens the preferences.
 
 ## Your first minute
 
