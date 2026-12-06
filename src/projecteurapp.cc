@@ -38,6 +38,7 @@
 #include <QTimer>
 #include <QWindow>
 
+#include <memory>
 #include <utility>
 
 namespace {
@@ -74,7 +75,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   }
   m_primaryInstance = true;
   setWindowIcon(QIcon::fromTheme(
-    QStringLiteral("projecteur"), QIcon(QStringLiteral(":/icons/projecteur-tray.svg"))));
+    QStringLiteral("swiftpoint-presenter"), QIcon(QStringLiteral(":/icons/projecteur-tray.svg"))));
 
   if (!options.commands.isEmpty()) {
     const auto commands = options.commands.join(QStringLiteral("; "));
@@ -353,6 +354,24 @@ void ProjecteurApplication::setupGlobalShortcuts()
 // -------------------------------------------------------------------------------------------------
 void ProjecteurApplication::setupNotifications()
 {
+  // While the notification is still visible it is updated instead of showing a new one.
+  const auto overlayNotification = std::make_shared<QPointer<KNotification>>();
+  connect(m_settings, &Settings::overlayDisabledChanged, this,
+          [this, overlayNotification](bool disabled) {
+    const auto title = disabled ? i18n("Overlay disabled") : i18n("Overlay enabled");
+    const auto text = disabled ? i18n("The spotlight overlay is switched off.")
+                               : i18n("The spotlight overlay is switched on.");
+    if (!*overlayNotification) {
+      *overlayNotification = new KNotification(
+        QStringLiteral("overlayToggled"), KNotification::CloseOnTimeout, this);
+      (*overlayNotification)->setComponentName(QString::fromLatin1(notificationComponent));
+      (*overlayNotification)->setIconName(QStringLiteral("swiftpoint-presenter"));
+    }
+    (*overlayNotification)->setTitle(title);
+    (*overlayNotification)->setText(text);
+    (*overlayNotification)->sendEvent();
+  });
+
   connect(m_presentationTimer, &PresentationTimer::stateChanged, this,
           [this](PresentationTimer::State state) {
     if (state == PresentationTimer::State::Completed) {

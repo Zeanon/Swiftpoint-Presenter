@@ -19,6 +19,11 @@ Name=Presenter disconnected
 Comment=A connected presenter became unavailable
 Action=Popup
 
+[Event/overlayToggled]
+Name=Overlay enabled or disabled
+Comment=The overlay was switched on or off
+Action=Popup
+
 [Event/presenterBatteryLow]
 Name=Presenter battery low
 Comment=A presenter battery has reached a low level
