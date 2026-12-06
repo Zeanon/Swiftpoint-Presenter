@@ -327,7 +327,7 @@ install(FILES src/org.swiftpoint.Presenter.xml DESTINATION ${KDE_INSTALL_DBUSINT
 # Set variables for file configurations
 get_target_property(VERSION_STRING projecteur VERSION_STRING)
 get_target_property(VERSION_DATE_MONTH_YEAR projecteur VERSION_DATE_MONTH_YEAR)
-set(HOMEPAGE "https://github.com/gbin/Projecteur")
+set(HOMEPAGE "https://github.com/Zeanon/Swiftpoint-Presenter")
 
 set(PROJECTEUR_APPLICATION_ID "org.swiftpoint.Presenter")
 configure_file("${TMPLDIR}/swiftpoint-presenter.desktop.in"

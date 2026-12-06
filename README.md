@@ -1,8 +1,10 @@
 # Swiftpoint Presenter
 
+## This Project is a fork of [Projecteur](https://github.com/gbin/Projecteur), aimed at the Swiftpoint Pen Grip mice. <br> This software is not official and I am in no way affiliated with SwiftPoint.
+
 **A virtual laser pointer and live magnifier built for KDE Plasma presentations.**
 
-[![Build status](https://github.com/gbin/Projecteur/actions/workflows/ci-build.yml/badge.svg?branch=develop)](https://github.com/gbin/Projecteur/actions/workflows/ci-build.yml?query=branch%3Adevelop)
+[![Build status](https://github.com/Zeanon/Swiftpoint-Presenter/actions/workflows/ci-build.yml/badge.svg?branch=develop)](https://github.com/Zeanon/Swiftpoint-Presenter/actions/workflows/ci-build.yml?query=branch%3Adevelop)
 ![KDE Plasma 6.7+](https://img.shields.io/badge/KDE_Plasma-6.7%2B-1d99f3?logo=kde&logoColor=white)
 ![Wayland only](https://img.shields.io/badge/display-Wayland_only-5c6bc0)
 [![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](./LICENSE.md)
@@ -18,7 +20,7 @@ close at hand in Plasma.
 > The current development line requires **KDE Plasma 6.7 or newer**, **Qt 6.10
 > or newer**, and a **Wayland session**. The previous Qt 5, X11, and
 > cross-desktop codebase is maintained for critical fixes on the
-> [`legacy/qt5`](https://github.com/gbin/Projecteur/tree/legacy/qt5) branch.
+> [`legacy/qt5`](https://github.com/Zeanon/Swiftpoint-Presenter/tree/legacy/qt5) branch.
 
 ## Why Swiftpoint Presenter?
 
@@ -62,7 +64,7 @@ with native KDE controls.
 
 Stable releases provide source, Arch Linux, Fedora, openSUSE Tumbleweed,
 Debian testing, and Ubuntu packages on the
-[GitHub Releases page](https://github.com/gbin/Projecteur/releases). The install
+[GitHub Releases page](https://github.com/Zeanon/Swiftpoint-Presenter/releases). The install
 step is important: KWin grants zoom access using Swiftpoint Presenter's installed desktop
 metadata, and the presenter needs the installed udev rules.
 
@@ -74,8 +76,8 @@ installs it with `pacman`.
 
 ```sh
 sudo pacman -S --needed just
-git clone https://github.com/gbin/Projecteur.git
-cd Projecteur
+git clone https://github.com/Zeanon/Swiftpoint-Presenter.git
+cd Swiftpoint-Presenter
 just install
 ```
 
@@ -84,8 +86,8 @@ just install
 Install the [build dependencies](./CONTRIBUTING.md#requirements), then:
 
 ```sh
-git clone https://github.com/gbin/Projecteur.git
-cd Projecteur
+git clone https://github.com/Zeanon/Swiftpoint-Presenter.git
+cd Swiftpoint-Presenter
 cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX=/usr \
@@ -156,7 +158,7 @@ its button presets. See `swiftpoint-presenter --help` for details.
   running, and with `--hide-systray-icon`.
 
 The [troubleshooting guide](./doc/TROUBLESHOOTING.md) has detailed checks. If the
-problem remains, [open an issue](https://github.com/gbin/Projecteur/issues)
+problem remains, [open an issue](https://github.com/Zeanon/Swiftpoint-Presenter/issues)
 with the output of `swiftpoint-presenter --fullversion` and `swiftpoint-presenter --device-scan`.
 
 ## Documentation
@@ -174,7 +176,7 @@ with the output of `swiftpoint-presenter --fullversion` and `swiftpoint-presente
 Swiftpoint Presenter was created by Jahn Fuchs and transferred to Guillaume Binet in 2026.
 The current development line adds a native Plasma 6 experience, a
 Wayland-native overlay and live zoom pipeline.
-Please report problems in the [Projecteur issue tracker](https://github.com/gbin/Projecteur/issues).
+Please report problems in the [Projecteur issue tracker](https://github.com/Zeanon/Swiftpoint-Presenter/issues).
 
 ## License
 

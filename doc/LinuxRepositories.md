@@ -1,7 +1,7 @@
 # Projecteur packages
 
 Official Projecteur release files are published exclusively through
-[GitHub Releases](https://github.com/gbin/Projecteur/releases). Each release
+[GitHub Releases](https://github.com/Zeanon/Swiftpoint-Presenter/releases). Each release
 contains checksums and GitHub-hosted provenance information.
 
 ## Upstream release assets
@@ -35,4 +35,4 @@ support schedules are controlled by the respective maintainers:
 
 Check that a downstream package is the Plasma 6 / Wayland edition before
 installing it. The older Qt 5 edition remains available from the
-[`legacy/qt5`](https://github.com/gbin/Projecteur/tree/legacy/qt5) branch.
+[`legacy/qt5`](https://github.com/Zeanon/Swiftpoint-Presenter/tree/legacy/qt5) branch.

@@ -40,8 +40,8 @@ namespace {
       i18n("Copyright 2018–2021 Jahn Fuchs\n"
                "Current development copyright 2026 Guillaume Binet"),
       {},
-      QStringLiteral("https://github.com/gbin/Projecteur"),
-      QStringLiteral("https://github.com/gbin/Projecteur/issues"));
+      QStringLiteral("https://github.com/Zeanon/Swiftpoint-Presenter"),
+      QStringLiteral("https://github.com/Zeanon/Swiftpoint-Presenter/issues"));
 
     aboutData.setOrganizationDomain("projecteur.org");
     aboutData.setDesktopFileName(QStringLiteral("org.swiftpoint.Presenter"));

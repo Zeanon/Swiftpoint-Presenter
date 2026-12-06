@@ -2,7 +2,7 @@ pkgbase = projecteur-git
 	pkgdesc = Virtual laser pointer for inertial pointer devices on KDE Plasma Wayland
 	pkgver = 1.0.0alpha.77.r723.8f187bf
 	pkgrel = 1
-	url = https://github.com/gbin/Projecteur
+	url = https://github.com/Zeanon/Swiftpoint-Presenter
 	arch = x86_64
 	license = MIT
 	makedepends = cmake>=3.20
@@ -38,7 +38,7 @@ pkgbase = projecteur-git
 	depends = wayland
 	provides = projecteur
 	conflicts = projecteur
-	source = projecteur::git+https://github.com/gbin/Projecteur.git#branch=develop
+	source = projecteur::git+https://github.com/Zeanon/Swiftpoint-Presenter.git#branch=develop
 	sha256sums = SKIP
 
 pkgname = projecteur-git
