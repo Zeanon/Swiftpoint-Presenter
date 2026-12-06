@@ -280,12 +280,6 @@ void ProjecteurApplication::setupSpotlight()
       }
     }
   });
-
-  connect(m_spotlight, &Spotlight::spotActiveChanged, this, [this](bool active){
-    if (!active && m_dialog->isVisible()) {
-      showAndActivate(m_dialog.get());
-    }
-  });
 }
 
 void ProjecteurApplication::setupControlService(Options const& options)
