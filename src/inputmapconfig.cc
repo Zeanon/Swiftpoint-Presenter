@@ -220,6 +220,9 @@ void InputMapConfigModel::setItemActionType(const QModelIndex& idx, Action::Type
   case Action::Type::ToggleSpotlight:
     item.action = std::make_shared<ToggleSpotlightAction>();
     break;
+  case Action::Type::LoadPreset:
+    item.action = std::make_shared<LoadPresetAction>();
+    break;
   case Action::Type::ScrollHorizontal:
     item.action = GlobalActions::scrollHorizontal();
     break;
@@ -233,6 +236,19 @@ void InputMapConfigModel::setItemActionType(const QModelIndex& idx, Action::Type
 
   configureInputMapper();
   emit dataChanged(index(idx.row(), ActionTypeCol), index(idx.row(), ActionCol));
+}
+
+// -------------------------------------------------------------------------------------------------
+void InputMapConfigModel::setPreset(const QModelIndex& index, const QString& preset)
+{
+  if (index.row() >= m_configItems.size()) { return; }
+  auto& c = m_configItems[index.row()];
+  const auto action = std::dynamic_pointer_cast<LoadPresetAction>(c.action);
+  if (!action || action->preset == preset) { return; }
+
+  c.action = std::make_shared<LoadPresetAction>(preset);
+  configureInputMapper();
+  emit dataChanged(index, index, {Qt::DisplayRole});
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -321,8 +337,8 @@ InputMapConfigView::InputMapConfigView(QWidget* parent)
 
   setItemDelegateForColumn(InputMapConfigModel::ActionTypeCol, m_actionTypeDelegate);
 
-  const auto actionDelegate = new ActionDelegate(this);
-  setItemDelegateForColumn(InputMapConfigModel::ActionCol, actionDelegate);
+  m_actionDelegate = new ActionDelegate(this);
+  setItemDelegateForColumn(InputMapConfigModel::ActionCol, m_actionDelegate);
 
   setSelectionMode(QAbstractItemView::SelectionMode::ExtendedSelection);
   setSelectionBehavior(QAbstractItemView::SelectionBehavior::SelectRows);
@@ -332,7 +348,7 @@ InputMapConfigView::InputMapConfigView(QWidget* parent)
   setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
 
   connect(this, &QWidget::customContextMenuRequested, this,
-  [this, imSeqDelegate, actionDelegate](const QPoint& pos)
+  [this, imSeqDelegate](const QPoint& pos)
   {
     const auto idx = indexAt(pos);
     if (!idx.isValid()) { return; }
@@ -348,7 +364,7 @@ InputMapConfigView::InputMapConfigView(QWidget* parent)
                                                 idx, this->viewport()->mapToGlobal(pos));
         break;
       case InputMapConfigModel::ActionCol:
-        actionDelegate->actionContextMenu(this, qobject_cast<InputMapConfigModel*>(model()),
+        m_actionDelegate->actionContextMenu(this, qobject_cast<InputMapConfigModel*>(model()),
                                           idx, this->viewport()->mapToGlobal(pos));
     };
   });
@@ -362,6 +378,12 @@ InputMapConfigView::InputMapConfigView(QWidget* parent)
                                               idx, pos);
     }
   });
+}
+
+// -------------------------------------------------------------------------------------------------
+void InputMapConfigView::setPresetModel(PresetModel* model)
+{
+  m_actionDelegate->setPresetModel(model);
 }
 
 // -------------------------------------------------------------------------------------------------

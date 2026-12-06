@@ -10,6 +10,9 @@
 
 #include <KLocalizedString>
 
+#include "settings.h"
+
+#include <QComboBox>
 #include <QEvent>
 #include <QMenu>
 #include <QPainter>
@@ -50,6 +53,23 @@ namespace  {
       return { 100, 16 };
     }
   } // end namespace cyclepresets
+
+  namespace loadpreset {
+    // ---------------------------------------------------------------------------------------------
+    void paint(QPainter* p, const QStyleOptionViewItem& option, const LoadPresetAction* action)
+    {
+      const auto& fm = option.fontMetrics;
+      const int xPos = (option.rect.height()-fm.height()) / 2;
+      const auto text = action->preset.isEmpty() ? i18n("Load Preset: (select a preset)")
+                                                 : i18n("Load Preset: %1", action->preset);
+      NativeKeySeqEdit::drawText(xPos, *p, option, text);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    QSize sizeHint(const QStyleOptionViewItem& /*opt*/, const LoadPresetAction* /*action*/) {
+      return { 100, 16 };
+    }
+  } // end namespace loadpreset
 
   namespace togglespotlight {
     // ---------------------------------------------------------------------------------------------
@@ -133,6 +153,9 @@ void ActionDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option
   case Action::Type::CyclePresets:
     cyclepresets::paint(painter, option, static_cast<CyclePresetsAction*>(item.action.get()));
     break;
+  case Action::Type::LoadPreset:
+    loadpreset::paint(painter, option, static_cast<LoadPresetAction*>(item.action.get()));
+    break;
   case Action::Type::ToggleSpotlight:
     togglespotlight::paint(painter, option, static_cast<ToggleSpotlightAction*>(item.action.get()));
     break;
@@ -167,6 +190,8 @@ QSize ActionDelegate::sizeHint(const QStyleOptionViewItem& opt, const QModelInde
     return keysequence::sizeHint(opt, static_cast<KeySequenceAction*>(item.action.get()));
   case Action::Type::CyclePresets:
     return cyclepresets::sizeHint(opt, static_cast<CyclePresetsAction*>(item.action.get()));
+  case Action::Type::LoadPreset:
+    return loadpreset::sizeHint(opt, static_cast<LoadPresetAction*>(item.action.get()));
   case Action::Type::ToggleSpotlight:
     return togglespotlight::sizeHint(opt, static_cast<ToggleSpotlightAction*>(item.action.get()));
   case Action::Type::ScrollHorizontal:
@@ -189,6 +214,16 @@ QWidget* ActionDelegate::createEditor(QWidget* parent, const Action* action) con
   case Action::Type::KeySequence: {
     const auto editor = new NativeKeySeqEdit(parent);
     connect(editor, &NativeKeySeqEdit::editingFinished, this, &ActionDelegate::commitAndCloseEditor);
+    return editor;
+  }
+  case Action::Type::LoadPreset: {
+    if (!m_presetModel) { return nullptr; }
+    const auto editor = new QComboBox(parent);
+    editor->setModel(m_presetModel);
+    editor->setPlaceholderText(i18n("Select a preset"));
+    editor->setCurrentIndex(-1);
+    connect(editor, QOverload<int>::of(&QComboBox::activated), this,
+            &ActionDelegate::commitAndCloseEditor_);
     return editor;
   }
   case Action::Type::CyclePresets:     // [[fallthrough]];
@@ -215,8 +250,24 @@ QWidget* ActionDelegate::createEditor(QWidget* parent, const QStyleOptionViewIte
 }
 
 // -------------------------------------------------------------------------------------------------
+void ActionDelegate::setPresetModel(PresetModel* model)
+{
+  m_presetModel = model;
+}
+
+// -------------------------------------------------------------------------------------------------
 void ActionDelegate::setEditorData(QWidget* editor, const QModelIndex& index) const
 {
+  if (const auto combo = qobject_cast<QComboBox*>(editor))
+  {
+    if (const auto imModel = qobject_cast<const InputMapConfigModel*>(index.model()))
+    {
+      const auto action = std::dynamic_pointer_cast<LoadPresetAction>(imModel->configData(index).action);
+      if (action) { combo->setCurrentIndex(combo->findText(action->preset)); }
+      return;
+    }
+  }
+
   if (const auto seqEditor = qobject_cast<NativeKeySeqEdit*>(editor))
   {
     if (const auto imModel = qobject_cast<const InputMapConfigModel*>(index.model()))
@@ -236,6 +287,13 @@ void ActionDelegate::setEditorData(QWidget* editor, const QModelIndex& index) co
 void ActionDelegate::setModelData(QWidget* editor, QAbstractItemModel* model,
                                   const QModelIndex& index) const
 {
+  if (const auto combo = qobject_cast<QComboBox*>(editor)) {
+    if (const auto imModel = qobject_cast<InputMapConfigModel*>(model)) {
+      if (combo->currentIndex() >= 0) { imModel->setPreset(index, combo->currentText()); }
+      return;
+    }
+  }
+
   if (const auto seqEditor = qobject_cast<NativeKeySeqEdit*>(editor)) {
     if (const auto imModel = qobject_cast<InputMapConfigModel*>(model)) {
       imModel->setKeySequence(index, seqEditor->keySequence());
@@ -314,6 +372,7 @@ void ActionTypeDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     switch(item.action->type()) {
     case Action::Type::KeySequence: return QChar(static_cast<char16_t>(Font::Icon::keyboard_4));
     case Action::Type::CyclePresets: return QChar(static_cast<char16_t>(Font::Icon::connection_8));
+    case Action::Type::LoadPreset: return QChar(static_cast<char16_t>(Font::Icon::target_8));
     case Action::Type::ToggleSpotlight: return QChar(static_cast<char16_t>(Font::Icon::power_on_off_11));
     case Action::Type::ScrollHorizontal: return QChar(static_cast<char16_t>(Font::Icon::cursor_21_rotated));
     case Action::Type::ScrollVertical: return QChar(static_cast<char16_t>(Font::Icon::cursor_21));
@@ -351,6 +410,7 @@ void ActionTypeDelegate::actionContextMenu(QWidget* parent, InputMapConfigModel*
   static std::vector<actionEntry> items {
     {Action::Type::KeySequence, QChar(static_cast<char16_t>(Font::Icon::keyboard_4)), i18n("Key Sequence"), false},
     {Action::Type::CyclePresets, QChar(static_cast<char16_t>(Font::Icon::connection_8)), i18n("Cycle Presets"), false},
+    {Action::Type::LoadPreset, QChar(static_cast<char16_t>(Font::Icon::target_8)), i18n("Load Preset"), false},
     {Action::Type::ToggleSpotlight, QChar(static_cast<char16_t>(Font::Icon::power_on_off_11)), i18n("Toggle Spotlight"), false},
     {Action::Type::ScrollHorizontal, QChar(static_cast<char16_t>(Font::Icon::cursor_21_rotated)), i18n("Scroll Horizontal"), true},
     {Action::Type::ScrollVertical, QChar(static_cast<char16_t>(Font::Icon::cursor_21)), i18n("Scroll Vertical"), true},

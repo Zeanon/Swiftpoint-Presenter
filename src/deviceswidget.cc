@@ -239,6 +239,7 @@ QWidget* DevicesWidget::createInputMapperWidget(Settings* settings, Spotlight* /
   if (m_inputMapper) { imModel->setConfiguration(m_inputMapper->configuration()); }
 
   tblView->setModel(imModel);
+  tblView->setPresetModel(settings->presetModel());
   const auto selectionModel = tblView->selectionModel();
 
   auto updateImWidget = [this, imWidget]() {
@@ -289,7 +290,56 @@ QWidget* DevicesWidget::createInputMapperWidget(Settings* settings, Spotlight* /
     tblView->selectRow(imModel->addNewItem(std::make_shared<KeySequenceAction>()));
   });
 
+  // Preset for plain device movement (e.g. a button that only enables motion, without any event)
+  const auto movePresetLayout = new QHBoxLayout();
+  const auto movePresetLbl = new QLabel(i18n("Default Preset"), imWidget);
+  movePresetLbl->setToolTip(i18n("Preset that is used when the device moves without a button with a "
+                                 "'Load Preset' action. It is loaded again when the spotlight "
+                                 "gets inactive, e.g. after a button was released."));
+  const auto movePresetCb = new QComboBox(imWidget);
+  movePresetLayout->addWidget(movePresetLbl);
+  movePresetLayout->addWidget(movePresetCb);
+  movePresetLayout->addStretch(1);
+
+  const auto moveTimeoutLbl = new QLabel(i18n("Timeout"), imWidget);
+  moveTimeoutLbl->setToolTip(i18n("Time without movement after which the spotlight ends while "
+                                  "the default preset is active."));
+  const auto moveTimeoutSb = new QSpinBox(imWidget);
+  moveTimeoutSb->setRange(settings->movePresetTimeoutRange().min, settings->movePresetTimeoutRange().max);
+  moveTimeoutSb->setSingleStep(10);
+  moveTimeoutSb->setSuffix(i18n(" ms"));
+  moveTimeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
+  movePresetLayout->addWidget(moveTimeoutLbl);
+  movePresetLayout->addWidget(moveTimeoutSb);
+  connect(this, &DevicesWidget::currentDeviceChanged, this, [this, settings, moveTimeoutSb]() {
+    const QSignalBlocker blocker(moveTimeoutSb);
+    moveTimeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
+  });
+  connect(moveTimeoutSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
+  [this, settings](int ms) { settings->setDeviceMovePresetTimeout(currentDeviceId(), ms); });
+
+  auto refillMovePresets = [this, settings, movePresetCb]() {
+    const QSignalBlocker blocker(movePresetCb);
+    movePresetCb->clear();
+    movePresetCb->addItem(i18n("(none)"), QString());
+    for (const auto& preset : settings->presets()) { movePresetCb->addItem(preset, preset); }
+    const auto idx = movePresetCb->findData(settings->deviceMovePreset(currentDeviceId()));
+    movePresetCb->setCurrentIndex(idx < 0 ? 0 : idx);
+  };
+  refillMovePresets();
+
+  const auto presetModel = settings->presetModel();
+  connect(presetModel, &QAbstractItemModel::rowsInserted, this, refillMovePresets);
+  connect(presetModel, &QAbstractItemModel::rowsRemoved, this, refillMovePresets);
+  connect(presetModel, &QAbstractItemModel::modelReset, this, refillMovePresets);
+  connect(this, &DevicesWidget::currentDeviceChanged, this, refillMovePresets);
+  connect(movePresetCb, QOverload<int>::of(&QComboBox::activated), this,
+  [this, settings, movePresetCb](int idx) {
+    settings->setDeviceMovePreset(currentDeviceId(), movePresetCb->itemData(idx).toString());
+  });
+
   layout->addLayout(intervalLayout);
+  layout->addLayout(movePresetLayout);
   layout->addWidget(tblView);
   return imWidget;
 }

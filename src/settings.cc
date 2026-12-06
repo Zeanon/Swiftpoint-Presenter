@@ -59,6 +59,8 @@ namespace {
 
     // -- device specific
     constexpr char inputSequenceInterval[] = "inputSequenceInterval";
+    constexpr char movePreset[] = "movePreset";
+    constexpr char movePresetTimeout[] = "movePresetTimeout";
     constexpr char presentationTimerHapticStrength[] = "presentationTimerHapticStrength";
 
     namespace defaultValue {
@@ -88,6 +90,7 @@ namespace {
 
       // -- device specific defaults
       constexpr int inputSequenceInterval = 250;
+      constexpr int movePresetTimeout = 150;
       constexpr int presentationTimerHapticStrength = 50;
     } // end namespace defaultValue
 
@@ -102,6 +105,7 @@ namespace {
       constexpr Settings::SettingRange<double> zoomFactor{ 1.5, 20.0 };
 
       constexpr Settings::SettingRange<int> inputSequenceInterval{ 100, 950 };
+      constexpr Settings::SettingRange<int> movePresetTimeout{ 50, 1000 };
     } // end namespace ranges
   } // end namespace settings
 
@@ -400,6 +404,7 @@ const Settings::SettingRange<int>& Settings::borderSizeRange() { return settings
 const Settings::SettingRange<double>& Settings::borderOpacityRange() { return settings::ranges::borderOpacity; }
 const Settings::SettingRange<double>& Settings::zoomFactorRange() { return settings::ranges::zoomFactor; }
 const Settings::SettingRange<int>& Settings::inputSequenceIntervalRange() { return settings::ranges::inputSequenceInterval; }
+const Settings::SettingRange<int>& Settings::movePresetTimeoutRange() { return settings::ranges::movePresetTimeout; }
 
 // -------------------------------------------------------------------------------------------------
 const QList<Settings::SpotShape>& Settings::spotShapes()
@@ -1141,6 +1146,35 @@ int Settings::deviceInputSeqInterval(const DeviceId& dId) const
                                        ::settings::defaultValue::inputSequenceInterval).toInt();
   return qMin(qMax(::settings::ranges::inputSequenceInterval.min, value),
                    ::settings::ranges::inputSequenceInterval.max);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceMovePreset(const DeviceId& dId, const QString& preset)
+{
+  writeValue(settingsKey(dId, ::settings::movePreset), preset);
+}
+
+// -------------------------------------------------------------------------------------------------
+QString Settings::deviceMovePreset(const DeviceId& dId) const
+{
+  return readValue(settingsKey(dId, ::settings::movePreset), QString()).toString();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs)
+{
+  const auto v = qMin(qMax(::settings::ranges::movePresetTimeout.min, timeoutMs),
+                      ::settings::ranges::movePresetTimeout.max);
+  writeValue(settingsKey(dId, ::settings::movePresetTimeout), v);
+}
+
+// -------------------------------------------------------------------------------------------------
+int Settings::deviceMovePresetTimeout(const DeviceId& dId) const
+{
+  const auto value = readValue(settingsKey(dId, ::settings::movePresetTimeout),
+                               ::settings::defaultValue::movePresetTimeout).toInt();
+  return qMin(qMax(::settings::ranges::movePresetTimeout.min, value),
+              ::settings::ranges::movePresetTimeout.max);
 }
 
 // -------------------------------------------------------------------------------------------------

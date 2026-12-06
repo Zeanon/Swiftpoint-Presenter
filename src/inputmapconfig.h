@@ -13,6 +13,8 @@
 
 class ActionTypeDelegate;
 class InputSeqDelegate;
+class ActionDelegate;
+class PresetModel;
 
 // -------------------------------------------------------------------------------------------------
 /// Item for the input map model.
@@ -46,6 +48,7 @@ public:
   const InputMapModelItem& configData(const QModelIndex& index) const;
   void setInputSequence(const QModelIndex& index, const KeyEventSequence& kes);
   void setKeySequence(const QModelIndex& index, const NativeKeySequence& ks);
+  void setPreset(const QModelIndex& index, const QString& preset);
   void setItemActionType(const QModelIndex& index, Action::Type type);
 
   InputMapper* inputMapper() const;
@@ -78,11 +81,13 @@ public:
   InputMapConfigView(QWidget* parent = nullptr);
 
   void setModel(QAbstractItemModel* model) override;
+  void setPresetModel(PresetModel* model);
 
 protected:
   void keyPressEvent(QKeyEvent* e) override;
 
 private:
   ActionTypeDelegate* m_actionTypeDelegate = nullptr;
+  ActionDelegate* m_actionDelegate = nullptr;
 };
 

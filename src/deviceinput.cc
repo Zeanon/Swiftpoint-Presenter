@@ -173,6 +173,9 @@ QDataStream& operator>>(QDataStream& s, MappedAction& mia)
   case Action::Type::ToggleSpotlight:
     mia.action = std::make_shared<ToggleSpotlightAction>();
     return mia.action->load(s);
+  case Action::Type::LoadPreset:
+    mia.action = std::make_shared<LoadPresetAction>();
+    return mia.action->load(s);
   case Action::Type::ScrollHorizontal:
     mia.action = std::make_shared<ScrollHorizontalAction>();
     return mia.action->load(s);
@@ -203,6 +206,9 @@ bool MappedAction::operator==(const MappedAction& o) const
   case Action::Type::ToggleSpotlight:
     return (*static_cast<ToggleSpotlightAction*>(action.get()))
            == (*static_cast<ToggleSpotlightAction*>(o.action.get()));
+  case Action::Type::LoadPreset:
+    return (*static_cast<LoadPresetAction*>(action.get()))
+           == (*static_cast<LoadPresetAction*>(o.action.get()));
   case Action::Type::ScrollHorizontal:
     return (*static_cast<ScrollHorizontalAction*>(action.get()))
            == (*static_cast<ScrollHorizontalAction*>(o.action.get()));
@@ -551,6 +557,7 @@ const char* toString(Action::Type at, bool withClass)
     ENUM_CASE_STRINGIFY3(Type, KeySequence, withClass);
     ENUM_CASE_STRINGIFY3(Type, CyclePresets, withClass);
     ENUM_CASE_STRINGIFY3(Type, ToggleSpotlight, withClass);
+    ENUM_CASE_STRINGIFY3(Type, LoadPreset, withClass);
     ENUM_CASE_STRINGIFY3(Type, ScrollHorizontal, withClass);
     ENUM_CASE_STRINGIFY3(Type, ScrollVertical, withClass);
     ENUM_CASE_STRINGIFY3(Type, VolumeControl, withClass);

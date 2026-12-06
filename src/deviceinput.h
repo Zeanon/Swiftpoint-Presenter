@@ -170,6 +170,7 @@ struct Action
     KeySequence = 1,
     CyclePresets = 2,
     ToggleSpotlight = 3,
+    LoadPreset = 4,
     ScrollHorizontal = 11,
     ScrollVertical = 12,
     VolumeControl = 13,
@@ -220,6 +221,21 @@ struct ToggleSpotlightAction : public Action
   bool empty() const override { return false; }
   bool operator==(const ToggleSpotlightAction&) const { return true; }
   bool placeholder = false;
+};
+
+// -------------------------------------------------------------------------------------------------
+/// Load a specific, named Spotlight preset (e.g. laser pointer, spotlight, magnifier).
+struct LoadPresetAction : public Action
+{
+  LoadPresetAction() = default;
+  explicit LoadPresetAction(const QString& presetName) : preset(presetName) {}
+  Type type() const override { return Type::LoadPreset; }
+  QDataStream& save(QDataStream& s) const override { return s << preset; }
+  QDataStream& load(QDataStream& s) override { return s >> preset; }
+  bool empty() const override { return preset.isEmpty(); }
+  bool operator==(const LoadPresetAction& o) const { return preset == o.preset; }
+
+  QString preset;
 };
 
 // -------------------------------------------------------------------------------------------------

@@ -2,11 +2,13 @@
 // - See LICENSE.md and README.md
 #pragma once
 
+#include <QPointer>
 #include <QStyledItemDelegate>
 
 // -------------------------------------------------------------------------------------------------
 struct Action;
 class InputMapConfigModel;
+class PresetModel;
 
 // -------------------------------------------------------------------------------------------------
 class ActionDelegate : public QStyledItemDelegate
@@ -23,6 +25,8 @@ public:
   void setModelData(QWidget* editor, QAbstractItemModel*, const QModelIndex&) const override;
   void actionContextMenu(QWidget* parent, InputMapConfigModel* model, const QModelIndex& index,
                          const QPoint& globalPos);
+  /// Model with the available presets, used by the 'Load Preset' action editor.
+  void setPresetModel(PresetModel* model);
 
 protected:
   bool eventFilter(QObject* obj, QEvent* ev) override;
@@ -31,6 +35,8 @@ private:
   QWidget* createEditor(QWidget* parent, const Action* action) const;
   void commitAndCloseEditor(QWidget* editor);
   void commitAndCloseEditor_();
+
+  QPointer<PresetModel> m_presetModel;
 };
 
 // -------------------------------------------------------------------------------------------------

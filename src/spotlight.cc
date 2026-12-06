@@ -25,7 +25,12 @@
 namespace {
   const auto hexId = formatHexId;
 
+  constexpr int spotlightActiveTimeoutMs = 600;
+
   QElapsedTimer lastLogitechSlideNavigation;
+  QElapsedTimer lastLoadPresetAction; // last time a mapped "Load Preset" action was executed
+  QString currentPreset;              // last loaded preset (empty if unknown)
+  DeviceId lastMovingDevice;          // device that last activated the spot
 
   bool isLogitechSpotlight(const DeviceId& id)
   {
@@ -34,6 +39,20 @@ namespace {
           || id.productId == 0xb503
           || id.productId == 0xc548
           || id.productId == 0xb506);
+  }
+
+  bool isSwiftpoint(const DeviceId& id) { return id.vendorId == 0x214e; }
+
+  // The Swiftpoint ProPoint sends Ctrl+A when a held button (middle/back) is released.
+  bool isCtrlAPress(const input_event* ev, size_t num)
+  {
+    bool ctrl = false, a = false;
+    for (size_t i = 0; i < num; ++i) {
+      if (ev[i].type != EV_KEY || ev[i].value != 1) { continue; }
+      if (ev[i].code == KEY_LEFTCTRL || ev[i].code == KEY_RIGHTCTRL) { ctrl = true; }
+      if (ev[i].code == KEY_A) { a = true; }
+    }
+    return ctrl && a;
   }
 
 } // end anonymous namespace
@@ -87,12 +106,23 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
   , m_settings(settings)
   , m_holdButtonStatus(std::make_unique<HoldButtonStatus>())
 {
-  constexpr int spotlightActiveTimoutMs = 600;
   m_activeTimer->setSingleShot(true);
-  m_activeTimer->setInterval(spotlightActiveTimoutMs);
+  m_activeTimer->setInterval(spotlightActiveTimeoutMs);
 
   connect(m_activeTimer, &QTimer::timeout, this, [this](){
     setSpotActive(false);
+  });
+
+  connect(m_settings, &Settings::presetLoaded, this, [](const QString& preset) {
+    currentPreset = preset;
+  });
+
+  // When the spot gets inactive (e.g. button released), switch back to the device's default preset.
+  connect(this, &Spotlight::spotActiveChanged, this, [this](bool active) {
+    if (active) { return; }
+    const auto defaultPreset = m_settings->deviceMovePreset(lastMovingDevice);
+    if (defaultPreset.isEmpty() || defaultPreset == currentPreset) { return; }
+    if (m_settings->presetModel()->hasPreset(defaultPreset)) { m_settings->loadPreset(defaultPreset); }
   });
 
   if (m_options.enableUInput) {
@@ -294,6 +324,26 @@ int Spotlight::connectDevices()
               m_settings->loadPreset(lastPreset);
             }
           }
+          else if (action->type() == Action::Type::LoadPreset)
+          {
+            const auto& preset = static_cast<LoadPresetAction*>(action.get())->preset;
+            if (!preset.isEmpty() && m_settings->presetModel()->hasPreset(preset))
+            {
+              lastLoadPresetAction.restart();
+              // Presets do not store the overlay state; make sure the overlay is visible.
+              m_settings->setOverlayDisabled(false);
+              m_settings->loadPreset(preset);
+
+              // The overlay (e.g. the zoom screen stream) is set up when the spot gets active.
+              // If the spot is already active, because the device started moving while the
+              // button was pressed, set the overlay up again with the new preset settings.
+              if (spotActive()) {
+                QTimer::singleShot(0, this, [this]() {
+                  if (spotActive()) { emit spotActiveChanged(true); }
+                });
+              }
+            }
+          }
           else if (action->type() == Action::Type::ToggleSpotlight)
           {
             m_settings->setOverlayDisabled(!m_settings->overlayDisabled());
@@ -438,14 +488,52 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           && lastLogitechSlideNavigation.isValid()
           && lastLogitechSlideNavigation.elapsed() < leakedMoveSuppressionMs;
 
-        if (!suppressLeakedMove && !spotActive()) {
+        if (!suppressLeakedMove && !spotActive())
+        {
           setSpotActive(true);
+
+          // Device movement without a preset action from a button press: Load the device's
+          // configured 'movement preset'. Wait briefly, buttons that map to a preset
+          // action send their key event at the same time as the movement starts.
+          lastMovingDevice = connection.deviceId();
+          const auto movePreset = m_settings->deviceMovePreset(connection.deviceId());
+          if (!movePreset.isEmpty() && movePreset != currentPreset)
+          {
+            constexpr int movePresetDelayMs = 80;
+            constexpr qint64 presetActionGraceMs = 250;
+            QTimer::singleShot(movePresetDelayMs, this, [this, movePreset]() {
+              const bool presetActionRecent = lastLoadPresetAction.isValid()
+                && lastLoadPresetAction.elapsed() < presetActionGraceMs;
+              if (!spotActive() || presetActionRecent) { return; }
+              if (!m_settings->presetModel()->hasPreset(movePreset)) { return; }
+
+              m_settings->setOverlayDisabled(false);
+              m_settings->loadPreset(movePreset);
+              emit spotActiveChanged(true); // set up overlay (e.g. zoom) with the new preset
+            });
+          }
         }
 
-        m_activeTimer->start();
+        // While the device's default preset is active (e.g. laser pointer on the front button,
+        // which sends no release event) use a short timeout, so that the overlay disappears
+        // soon after the movement stops. With another preset active (button with explicit
+        // release event) keep the long timeout to survive short pauses while holding.
+        const auto defaultPreset = m_settings->deviceMovePreset(connection.deviceId());
+        m_activeTimer->start((!defaultPreset.isEmpty() && defaultPreset == currentPreset)
+                             ? m_settings->deviceMovePresetTimeout(connection.deviceId())
+                             : spotlightActiveTimeoutMs);
         if (m_virtualMouseDevice) {
           // forward events to virtual mouse device
           m_virtualMouseDevice->emitEvents(buf.data(), buf.pos());
+        }
+      }
+      else if (isSwiftpoint(connection.deviceId()) && isCtrlAPress(buf.data(), buf.pos())
+               && !m_settings->deviceMovePreset(connection.deviceId()).isEmpty())
+      { // Button release on the Swiftpoint: switch back to the default preset right away
+        // (the Ctrl+A is consumed and not forwarded).
+        const auto defaultPreset = m_settings->deviceMovePreset(connection.deviceId());
+        if (m_settings->presetModel()->hasPreset(defaultPreset)) {
+          if (defaultPreset != currentPreset) { m_settings->loadPreset(defaultPreset); }
         }
       }
       else

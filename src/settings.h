@@ -113,6 +113,7 @@ public:
   static const SettingRange<double>& borderOpacityRange();
   static const SettingRange<double>& zoomFactorRange();
   static const SettingRange<int>& inputSequenceIntervalRange();
+  static const SettingRange<int>& movePresetTimeoutRange();
 
   class SpotShapeSetting {
   public:
@@ -185,6 +186,14 @@ public:
 
   void setDeviceInputSeqInterval(const DeviceId& dId, int intervalMs);
   int deviceInputSeqInterval(const DeviceId& dId) const;
+  /// Preset that is loaded when the device starts moving without any mapped preset action
+  /// (e.g. a button on the device that only enables motion). Empty string = disabled.
+  void setDeviceMovePreset(const DeviceId& dId, const QString& preset);
+  QString deviceMovePreset(const DeviceId& dId) const;
+  /// Time without movement (ms) after which the spot gets inactive while the default preset
+  /// of the device is active.
+  void setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs);
+  int deviceMovePresetTimeout(const DeviceId& dId) const;
   void setDeviceInputMapConfig(const DeviceId& dId, const InputMapConfig& imc);
   InputMapConfig getDeviceInputMapConfig(const DeviceId& dId);
   void setDevicePresentationTimerHapticStrength(const DeviceId& dId, int strength);
