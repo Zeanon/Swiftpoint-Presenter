@@ -45,8 +45,9 @@ The zoom mode is saved with each spotlight preset.
 
 ### Stay in control from the Plasma panel
 
-See connected presenters, test the spotlight, switch presets, start a
-presentation timer, and open preferences without breaking your flow.
+See connected presenters and their battery level, test the spotlight, switch
+presets, start a presentation timer, and open preferences without breaking your
+flow. The applet only shows up in the system tray while Projecteur is running.
 
 [<img src="doc/screenshot-traymenu.png" alt="Projecteur Plasma applet showing a connected Logitech Spotlight 2 and quick controls" width="480">](./doc/screenshot-traymenu.png)
 
@@ -95,6 +96,8 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
+Or run `./install.sh` from the source tree, which does the same steps.
+
 Reconnect the presenter after installing, then launch **Projecteur** from the
 application menu.
 
@@ -109,7 +112,26 @@ application menu.
 
 The applet can also start a presentation timer immediately or on the next button
 press. While it runs, the panel badge shows the remaining minutes; compatible
-presenters vibrate when time expires.
+presenters vibrate when time expires. The battery level of Bluetooth presenters is
+read from the standard Bluetooth battery service.
+
+### Presets on buttons
+
+Under **Preferences → Devices** every presenter button can load a saved preset
+(**Load Preset** action), for example the laser pointer on one button, the
+spotlight on another and the magnifier on a third. Per device you can also choose
+a **Default Preset**: it is loaded when the device moves without a button that has
+its own preset, and again after the spotlight ends. This is useful for buttons that
+only enable motion and send no event, like the front button of the Swiftpoint
+ProPoint. The timeout after which the spotlight ends is configurable there too.
+
+### Swiftpoint ProPoint
+
+The ProPoint works over Bluetooth and with its USB dongle. It has a mouse mode and
+a presenter mode (in the air), but the device does not report its mode, so
+Projecteur cannot tell them apart: the overlay also appears when you move the
+ProPoint as a mouse. Assign **Toggle Spotlight** to a shortcut to switch the
+overlay off while using it as a mouse.
 
 ## Supported presenters
 
@@ -125,6 +147,7 @@ presenters vibrate when time expires.
 | Norwii Wireless Presenter | USB | `3243:0122` |
 | Norwii N95s BLE Presenter | USB receiver / Bluetooth | `3243:0382` / `3243:03a2` |
 | Kensington PowerPointer | USB | `1ea7:0002` |
+| Swiftpoint ProPoint | USB dongle / Bluetooth | `214e:0004` / `214e:0010` |
 
 Projecteur can also accept an additional device at runtime with
 `--additional-device VENDOR:PRODUCT`. See `projecteur --help` for details.
@@ -137,7 +160,8 @@ Projecteur can also accept an additional device at runtime with
 - **Zoom not working?** Confirm that Projecteur is installed—not run only from
   the build directory—and that the session is KDE Plasma on Wayland.
 - **Applet missing?** Check that Projecteur is running and enabled in the Plasma
-  system tray configuration.
+  system tray configuration. The applet hides itself while Projecteur is not
+  running, and with `--hide-systray-icon`.
 
 The [troubleshooting guide](./doc/TROUBLESHOOTING.md) has detailed checks. If the
 problem remains, [open an issue](https://github.com/gbin/Projecteur/issues)

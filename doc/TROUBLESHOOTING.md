@@ -85,11 +85,18 @@ Qt platform plugin.
 ## System tray applet is missing
 
 Confirm that Projecteur is running, then open the Plasma system tray
-configuration and enable the Projecteur entry. Plasma owns the popup placement
-and visibility.
+configuration and enable the Projecteur entry. The applet hides itself while
+Projecteur is not running. Plasma owns the popup placement and visibility.
 
 If the application was just upgraded, restart Plasma Shell or sign out and back
 in so the updated applet package is loaded.
+
+## Bluetooth presenter cannot access `/dev/hidraw`
+
+Presenters connected via Bluetooth need udev rules for their `hidraw` device, not
+only for the input device. Install the current rules (`./install.sh` or
+`sudo cmake --install build`), reload them with `sudo udevadm control
+--reload-rules && sudo udevadm trigger`, then disconnect and reconnect the device.
 
 ## Reset the configuration
 

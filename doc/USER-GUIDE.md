@@ -7,8 +7,8 @@ every presentation. For installation and the product overview, start with the
 ## Everyday workflow
 
 Launch Projecteur from the application menu to open its preferences. During
-normal use, its Plasma system tray applet shows connected presenters and
-provides quick access to:
+normal use, its Plasma system tray applet shows connected presenters, including
+their battery level, and provides quick access to:
 
 - the current spotlight preset;
 - **Test Spotlight**;
@@ -89,6 +89,8 @@ Projecteur can map device input to:
 
 - a keyboard sequence;
 - the next or previous spotlight preset;
+- a specific, saved preset (**Load Preset**), for example the laser pointer on one
+  button, the spotlight on another and the magnifier on a third;
 - vertical or horizontal scrolling;
 - volume control;
 - other built-in presentation actions.
@@ -97,6 +99,19 @@ Keyboard sequences are especially useful for presentation software shortcuts.
 Projecteur grabs presenter events and forwards unmapped input through a virtual
 uinput device. Starting with `--disable-uinput` disables both event grabbing and
 button mapping.
+
+### Default preset and presenter mode
+
+For each device you can choose a **Default Preset** and a **Timeout** on the
+Devices page. The default preset is loaded when the device moves without a button
+that has its own preset mapped (e.g. a button that only enables motion and sends no
+event), and again when the spotlight ends. The timeout is the time without movement
+after which the spotlight ends while the default preset is active.
+
+Swiftpoint ProPoint: When a button is released in presenter mode (in the air), the
+device sends Ctrl+A; Projecteur uses this to switch back to the default preset right
+away and does not forward it. The device does not report whether it is in mouse or
+presenter mode, so the overlay also appears in mouse mode.
 
 ### Logitech hold gestures
 
