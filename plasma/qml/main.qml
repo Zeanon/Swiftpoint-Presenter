@@ -50,10 +50,10 @@ PlasmoidItem {
             return PlasmaCore.Types.NeedsAttentionStatus;
         return PlasmaCore.Types.ActiveStatus;
     }
-    toolTipMainText: i18n("Projecteur")
+    toolTipMainText: i18n("Swiftpoint Presenter")
     toolTipSubText: {
         if (!backend || !backend.serviceAvailable)
-            return i18n("Projecteur is not running");
+            return i18n("Swiftpoint Presenter is not running");
 
         if (backend.timerAvailable && backend.timerEnabled
                 && backend.timerState === "running")
@@ -82,7 +82,7 @@ PlasmoidItem {
 
     PlasmaCore.Action {
         id: preferencesAction
-        text: i18n("Projecteur Preferences…")
+        text: i18n("Swiftpoint Presenter Preferences…")
         icon.name: "configure-symbolic"
         enabled: backend && backend.serviceAvailable
         onTriggered: {
@@ -93,13 +93,13 @@ PlasmoidItem {
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
-            text: i18n("About Projecteur")
+            text: i18n("About Swiftpoint Presenter")
             icon.name: "help-about-symbolic"
             enabled: backend && backend.serviceAvailable
             onTriggered: backend.showAbout()
         },
         PlasmaCore.Action {
-            text: i18n("Quit Projecteur")
+            text: i18n("Quit Swiftpoint Presenter")
             icon.name: "application-exit-symbolic"
             enabled: backend && backend.serviceAvailable
             onTriggered: backend.quitProjecteur()

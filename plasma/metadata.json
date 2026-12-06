@@ -6,11 +6,11 @@
             }
         ],
         "Category": "Utilities",
-        "Description": "Quick controls for the Projecteur desktop spotlight",
+        "Description": "Quick controls for the Swiftpoint Presenter desktop spotlight",
         "EnabledByDefault": true,
         "Icon": "projecteur",
         "License": "MIT",
-        "Name": "Projecteur",
+        "Name": "Swiftpoint Presenter",
         "Version": "1.0",
         "Website": "https://github.com/gbin/Projecteur"
     },

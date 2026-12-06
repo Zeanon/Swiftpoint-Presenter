@@ -220,7 +220,7 @@ PlasmaExtras.Representation {
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
                     visible: root.backend && root.backend.serviceAvailable && !root.backend.timerAvailable
-                    text: i18n("Restart Projecteur to load the timer controls.")
+                    text: i18n("Restart Swiftpoint Presenter to load the timer controls.")
                     wrapMode: Text.WordWrap
                 }
 

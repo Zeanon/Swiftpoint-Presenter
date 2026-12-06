@@ -280,7 +280,7 @@ void ProjecteurApplication::setupControlService(Options const& options)
   m_control = new ProjecteurControl(this, m_settings, m_spotlight, m_presentationTimer,
                                     !options.hideSysTrayIcon);
   if (!m_control->registerObject()) {
-    qCCritical(PROJECTEUR_MAIN_LOG).noquote() << QStringLiteral("Could not register the Projecteur D-Bus control object.");
+    qCCritical(PROJECTEUR_MAIN_LOG).noquote() << QStringLiteral("Could not register the D-Bus control object.");
   }
 }
 
@@ -288,7 +288,7 @@ void ProjecteurApplication::setupControlService(Options const& options)
 void ProjecteurApplication::setupGlobalShortcuts()
 {
   m_actionCollection = new KActionCollection(this);
-  m_actionCollection->setComponentDisplayName(i18n("Projecteur"));
+  m_actionCollection->setComponentDisplayName(i18n("Swiftpoint Presenter"));
 
   const auto addAction =
     [this](const QString& id, const QString& text, const QString& iconName, auto callback)

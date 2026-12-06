@@ -33,7 +33,7 @@ namespace {
   {
     KAboutData aboutData(
       QStringLiteral("Projecteur"),
-      QStringLiteral("Projecteur"),
+      QStringLiteral("Swiftpoint Presenter"),
       QString::fromUtf8(projecteur::version_string()),
       i18n("A KDE Plasma spotlight for the Swiftpoint ProPoint."),
       KAboutLicense::MIT,
@@ -46,7 +46,7 @@ namespace {
     aboutData.setOrganizationDomain("projecteur.org");
     aboutData.setDesktopFileName(QStringLiteral("org.projecteur.Projecteur"));
     aboutData.setOtherText(
-      i18n("Official KDE Plasma/Wayland edition of Projecteur.\n\n"
+      i18n("Based on Projecteur, the KDE Plasma/Wayland spotlight.\n\n"
                "Build information:\n"
                "Git branch: %1\n"
                "Git hash: %2\n"

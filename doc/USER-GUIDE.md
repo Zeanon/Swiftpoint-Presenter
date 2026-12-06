@@ -1,4 +1,4 @@
-# Projecteur user guide
+# Swiftpoint Presenter user guide
 
 This guide covers the controls you are likely to set once and rely on during
 every presentation. For installation and the product overview, start with the
@@ -6,7 +6,7 @@ every presentation. For installation and the product overview, start with the
 
 ## Everyday workflow
 
-Launch Projecteur from the application menu to open its preferences. During
+Launch Swiftpoint Presenter from the application menu to open its preferences. During
 normal use, its Plasma system tray applet shows connected presenters, including
 their battery level, and provides quick access to:
 
@@ -17,9 +17,9 @@ their battery level, and provides quick access to:
 
 Connection, battery, access-error, and timer notifications use Plasma's native
 notification system. Customize them under **System Settings → Notifications →
-Applications → Projecteur**.
+Applications → Swiftpoint Presenter**.
 
-Projecteur stores its settings in `~/.config/projecteurrc`.
+Swiftpoint Presenter stores its settings in `~/.config/projecteurrc`.
 
 ## Spotlight and presets
 
@@ -36,7 +36,7 @@ Save combinations as presets when different situations need different treatment:
 for example, a small dot for slides, a large text magnifier for a code demo, and
 a borderless highlight for video.
 
-Presets are ordered alphabetically when Projecteur starts. Prefix names with
+Presets are ordered alphabetically when Swiftpoint Presenter starts. Prefix names with
 numbers if you want a fixed cycle order, such as `1 Slides`, `2 Demo`, and
 `3 Questions`.
 
@@ -54,13 +54,13 @@ and other changing desktop content continue updating inside the magnifier.
 The selected mode is stored in each preset. **Text and UI** improves the captured
 raster; it cannot recover font outlines or rerender text as vectors.
 
-Live zoom requires Projecteur to be installed. KWin uses the installed desktop
+Live zoom requires Swiftpoint Presenter to be installed. KWin uses the installed desktop
 metadata to authorize its restricted capture interfaces, so a binary launched
 only from the build directory cannot use the normal zoom path.
 
 ## Global shortcuts and device-free use
 
-Projecteur registers native KDE global actions for:
+Swiftpoint Presenter registers native KDE global actions for:
 
 - toggling the spotlight;
 - opening preferences;
@@ -68,9 +68,9 @@ Projecteur registers native KDE global actions for:
 - selecting the next or previous preset.
 
 No key combinations are assigned by default. Set them under **Preferences →
-Shortcuts** or **System Settings → Keyboard → Shortcuts → Projecteur**.
+Shortcuts** or **System Settings → Keyboard → Shortcuts → Swiftpoint Presenter**.
 
-This also makes Projecteur useful without presenter hardware: assign **Toggle
+This also makes Swiftpoint Presenter useful without presenter hardware: assign **Toggle
 Spotlight**, then use it while sharing your screen in a meeting or recording a
 demo.
 
@@ -91,19 +91,19 @@ Swiftpoint ProPoint:
 | Middle | Preset is applied while the button is held (the ProPoint sends Ctrl+P). |
 | Back | Preset is applied while the button is held (the ProPoint sends Ctrl+L). |
 
-Projecteur grabs the ProPoint events and forwards everything it does not use
+Swiftpoint Presenter grabs the ProPoint events and forwards everything it does not use
 through a virtual uinput device. Starting with `--disable-uinput` disables event
 grabbing and with it the button presets.
 
 The **timeout** is the time without movement after which the spotlight ends while
 the default preset is active. When a held button is released in presenter mode the
-ProPoint sends Ctrl+A; Projecteur uses it to return to the default preset right
+ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default preset right
 away and does not forward it. The device does not report whether it is in mouse
 or presenter mode, so the overlay also appears in mouse mode.
 
 ## Command-line control
 
-Projecteur can control an already running instance from scripts. Common examples:
+Swiftpoint Presenter can control an already running instance from scripts. Common examples:
 
 ```sh
 projecteur --command spot=toggle

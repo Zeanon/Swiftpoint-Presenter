@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and install Projecteur from this source tree, then reload the udev rules.
+# Build and install Swiftpoint Presenter from this source tree, then reload the udev rules.
 # Usage: ./install.sh [--prefix DIR] [--build-dir DIR]
 # Build dependencies must already be installed (see CONTRIBUTING.md).
 set -euo pipefail
@@ -33,5 +33,5 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger
 
 echo
-echo "Projecteur installed to $prefix."
+echo "Swiftpoint Presenter installed to $prefix."
 echo "Reconnect your presenter (or re-pair Bluetooth devices) so the new udev rules apply."

@@ -3,7 +3,7 @@
     <id>org.projecteur.Projecteur</id>
     <metadata_license>FSFAP</metadata_license>
     <project_license>MIT</project_license>
-    <name>Projecteur</name>
+    <name>Swiftpoint Presenter</name>
     <summary>Virtual pointer for the Swiftpoint ProPoint</summary>
     <developer id="io.github.gbin">
         <name>Guillaume Binet and Projecteur contributors</name>
@@ -13,8 +13,8 @@
     <url type="homepage">@HOMEPAGE@</url>
     <description>
         <p>
-            Projecteur is a virtual laser pointer for use with inertial
-            pointers such as the Swiftpoint ProPoint. Projecteur can show
+            Swiftpoint Presenter is a virtual laser pointer for use with inertial
+            pointers such as the Swiftpoint ProPoint. Swiftpoint Presenter can show
             a colored dot, a highlighted circle or a zoom effect to act
             as a pointer. The location of the pointer moves in response
             to moving the handheld pointer device. The effect is much

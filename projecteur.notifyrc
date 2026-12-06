@@ -1,7 +1,7 @@
 [Global]
 IconName=projecteur
 DesktopEntry=org.projecteur.Projecteur
-Name=Projecteur
+Name=Swiftpoint Presenter
 Comment=KDE Plasma spotlight for presenter devices
 
 [Event/presentationTimerFinished]
@@ -31,5 +31,5 @@ Action=Popup
 
 [Event/deviceAccessError]
 Name=Presenter access failed
-Comment=Projecteur could not access a supported presenter device
+Comment=Swiftpoint Presenter could not access a supported presenter device
 Action=Popup

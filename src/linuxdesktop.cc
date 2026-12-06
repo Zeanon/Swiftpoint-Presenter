@@ -67,7 +67,7 @@ namespace {
                           reply.error().message());
       if (reply.error().name() == QStringLiteral("org.kde.KWin.ScreenShot2.Error.NoAuthorized")) {
         message += i18n(
-          " Install Projecteur so KWin can associate the executable with its desktop metadata.");
+          " Install Swiftpoint Presenter so KWin can associate the executable with its desktop metadata.");
       }
       qCCritical(PROJECTEUR_DESKTOP_LOG).noquote() << message;
       return {};

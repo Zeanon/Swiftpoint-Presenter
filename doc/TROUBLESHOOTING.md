@@ -1,4 +1,4 @@
-# Troubleshooting Projecteur
+# Troubleshooting Swiftpoint Presenter
 
 Start with the checks below. If you still need help, open an issue in the
 [Projecteur issue tracker](https://github.com/gbin/Projecteur/issues) and
@@ -26,7 +26,7 @@ The session type must report `wayland`. Do not force
 
 ## Presenter is not connected
 
-Ask Projecteur to list supported devices and their access state:
+Ask Swiftpoint Presenter to list supported devices and their access state:
 
 ```sh
 projecteur --device-scan
@@ -53,7 +53,7 @@ test -r /dev/input/eventN && echo readable || echo not-readable
 test -w /dev/input/eventN && echo writable || echo not-writable
 ```
 
-Conflicting hand-written and package-installed Projecteur rules can produce
+Conflicting hand-written and package-installed Swiftpoint Presenter rules can produce
 surprising permissions. Check for duplicate `55-projecteur.rules` files under
 `/etc/udev/rules.d`, `/run/udev/rules.d`, `/usr/lib/udev/rules.d`, and
 `/lib/udev/rules.d`.
@@ -65,28 +65,28 @@ Live zoom requires all of the following:
 - KDE Plasma on Wayland;
 - KWin's restricted screencast protocol;
 - KPipeWire;
-- an installed Projecteur desktop entry that matches the running executable.
+- an installed Swiftpoint Presenter desktop entry that matches the running executable.
 
-Install Projecteur instead of launching only `build/projecteur`. KWin authorizes
+Install Swiftpoint Presenter instead of launching only `build/projecteur`. KWin authorizes
 the capture interface using the installed
 `org.projecteur.Projecteur.desktop` metadata and can reject an executable from an
 arbitrary build path.
 
-Projecteur uses KWin's low-latency stream for normal live zoom and falls back to
+Swiftpoint Presenter uses KWin's low-latency stream for normal live zoom and falls back to
 KWin's screenshot interface when streaming is unavailable. KWin excludes
-Projecteur's own windows from capture to prevent recursive overlay images.
+Swiftpoint Presenter's own windows from capture to prevent recursive overlay images.
 
 ## Spotlight is opaque
 
 Transparency requires the Plasma Wayland compositor. Confirm that
-`XDG_SESSION_TYPE` is `wayland` and that the Projecteur log reports the Wayland
+`XDG_SESSION_TYPE` is `wayland` and that the Swiftpoint Presenter log reports the Wayland
 Qt platform plugin.
 
 ## System tray applet is missing
 
-Confirm that Projecteur is running, then open the Plasma system tray
-configuration and enable the Projecteur entry. The applet hides itself while
-Projecteur is not running. Plasma owns the popup placement and visibility.
+Confirm that Swiftpoint Presenter is running, then open the Plasma system tray
+configuration and enable the Swiftpoint Presenter entry. The applet hides itself while
+Swiftpoint Presenter is not running. Plasma owns the popup placement and visibility.
 
 If the application was just upgraded, restart Plasma Shell or sign out and back
 in so the updated applet package is loaded.
@@ -100,14 +100,14 @@ only for the input device. Install the current rules (`./install.sh` or
 
 ## Reset the configuration
 
-Projecteur stores its KDE configuration in:
+Swiftpoint Presenter stores its KDE configuration in:
 
 ```text
 ~/.config/projecteurrc
 ```
 
 To test with clean settings without destroying your existing configuration,
-start Projecteur with a separate file:
+start Swiftpoint Presenter with a separate file:
 
 ```sh
 projecteur --cfg /tmp/projecteur-clean-test.rc --show-dialog
