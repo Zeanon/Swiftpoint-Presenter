@@ -27,6 +27,7 @@ namespace {
   QElapsedTimer lastPresetAction; // last time a button preset was loaded
   QString currentPreset;          // last loaded preset (empty if unknown)
   DeviceId lastMovingDevice;      // device that last activated the spot
+  bool heldButtonPreset = false;  // middle/back button held (Ctrl+P / Ctrl+L seen, no Ctrl+A yet)
 
   // The Swiftpoint ProPoint sends Ctrl+P (middle) / Ctrl+L (back) when a button is pressed and
   // held, and Ctrl+A when a held button is released again. The front button only moves the
@@ -40,6 +41,21 @@ namespace {
       if (ev[i].code == key) { other = true; }
     }
     return ctrl && other;
+  }
+
+  // Frame that only contains the left button press or release (plus its scan code).
+  // Returns the key value (1 = press, 0 = release) or -1 for any other frame.
+  int leftButtonFrameValue(const input_event* ev, size_t num)
+  {
+    int value = -1;
+    for (size_t i = 0; i < num; ++i) {
+      if (ev[i].type == EV_KEY) {
+        if (ev[i].code != BTN_LEFT) { return -1; }
+        value = ev[i].value;
+      }
+      else if (ev[i].type != EV_MSC && ev[i].type != EV_SYN) { return -1; }
+    }
+    return value;
   }
 
 } // end anonymous namespace
@@ -330,6 +346,21 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           { KEY_P, DeviceButton::Middle }, { KEY_L, DeviceButton::Back }, { KEY_A, DeviceButton::Front },
         };
 
+        // While the middle or back button is held the ProPoint also sends a left button press.
+        // Forwarded, it would start a drag and the compositor would keep the pointer focus on the
+        // window below, so the overlay would not follow the pointer. Swallow it with its release.
+        if (heldButtonPreset)
+        {
+          const int leftValue = leftButtonFrameValue(buf.data(), buf.pos());
+          if (leftValue >= 0)
+          {
+            if (leftValue == 0) { heldButtonPreset = false; } // released: nothing left to swallow
+            buf.reset();
+            continue;
+          }
+        }
+        if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) { heldButtonPreset = false; }
+
         bool consumed = false;
         for (const auto& bk : buttonKeys)
         {
@@ -339,8 +370,10 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
 
           // Ctrl+A is sent on release of a held button: back to the default preset.
           if (bk.button == DeviceButton::Front) {
+            heldButtonPreset = false;
             if (preset != currentPreset) { m_settings->loadPreset(preset); }
           } else {
+            heldButtonPreset = true;
             lastPresetAction.restart();
             applyPreset(preset);
           }
