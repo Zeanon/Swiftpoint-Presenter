@@ -8,7 +8,7 @@
         "Category": "Utilities",
         "Description": "Quick controls for the Swiftpoint Presenter desktop spotlight",
         "EnabledByDefault": true,
-        "Icon": "projecteur",
+        "Icon": "swiftpoint-presenter",
         "License": "MIT",
         "Name": "Swiftpoint Presenter",
         "Version": "1.0",
@@ -16,7 +16,7 @@
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0",
-    "X-Plasma-DBusActivationService": "org.projecteur.Projecteur",
+    "X-Plasma-DBusActivationService": "org.swiftpoint.Presenter",
     "X-Plasma-NotificationArea": "true",
     "X-Plasma-NotificationAreaCategory": "ApplicationStatus"
 }

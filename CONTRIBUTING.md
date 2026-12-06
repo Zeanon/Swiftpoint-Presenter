@@ -49,7 +49,7 @@ cmake -S . -B build \
 cmake --build build --parallel
 ```
 
-The binary in `build/projecteur` can exercise most of the application, but live
+The binary in `build/swiftpoint-presenter` can exercise most of the application, but live
 zoom requires a proper installation. KWin authorizes the restricted capture
 interfaces by matching the executable to Projecteur's installed desktop
 metadata.
@@ -90,8 +90,8 @@ At minimum, rebuild and run the same smoke checks as CI:
 
 ```sh
 cmake --build build --parallel
-./build/projecteur --version
-./build/projecteur --help
+./build/swiftpoint-presenter --version
+./build/swiftpoint-presenter --help
 git diff --check
 ```
 

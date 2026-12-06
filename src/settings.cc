@@ -14,11 +14,13 @@
 #include <KConfigGroup>
 #include <KLocalizedString>
 
+#include <QFile>
 #include <QFileInfo>
 #include <QFont>
 #include <QGuiApplication>
 #include <QPalette>
 #include <QQmlPropertyMap>
+#include <QStandardPaths>
 
 namespace {
   QQmlPropertyMap* createQmlPropertyMap(QObject* parent)
@@ -177,8 +179,16 @@ namespace {
   std::unique_ptr<KConfig> createConfig(const QString& configFile)
   {
     if (configFile.isEmpty()) {
+      // Migrate the settings of the former application name on first start.
+      const auto newPath = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                           + QStringLiteral("/swiftpoint-presenterrc");
+      const auto oldPath = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                           + QStringLiteral("/projecteurrc");
+      if (!QFileInfo::exists(newPath) && QFileInfo::exists(oldPath)) {
+        QFile::copy(oldPath, newPath);
+      }
       return std::make_unique<KConfig>(
-        QStringLiteral("projecteurrc"), KConfig::SimpleConfig);
+        QStringLiteral("swiftpoint-presenterrc"), KConfig::SimpleConfig);
     }
     return std::make_unique<KConfig>(configFile, KConfig::SimpleConfig);
   }

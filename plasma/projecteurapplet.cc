@@ -13,8 +13,8 @@
 #include <QTimer>
 
 namespace {
-constexpr auto serviceName = "org.projecteur.Projecteur";
-constexpr auto objectPath = "/org/projecteur/Projecteur/Control";
+constexpr auto serviceName = "org.swiftpoint.Presenter";
+constexpr auto objectPath = "/org/swiftpoint/Presenter/Control";
 }
 
 ProjecteurApplet::ProjecteurApplet(QObject* parent, const KPluginMetaData& data,
@@ -195,33 +195,33 @@ void ProjecteurApplet::remoteTimerRemainingSecondsChanged(int seconds)
 void ProjecteurApplet::createInterface()
 {
   delete m_interface;
-  m_interface = new OrgProjecteurProjecteurInterface(
+  m_interface = new OrgSwiftpointPresenterInterface(
     QString::fromLatin1(serviceName), QString::fromLatin1(objectPath),
     QDBusConnection::sessionBus(), this);
 
-  connect(m_interface, &OrgProjecteurProjecteurInterface::overlayEnabledChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::overlayEnabledChanged,
           this, &ProjecteurApplet::remoteOverlayEnabledChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::spotlightActiveChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::spotlightActiveChanged,
           this, &ProjecteurApplet::remoteSpotlightActiveChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::connectedDevicesChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::connectedDevicesChanged,
           this, &ProjecteurApplet::remoteConnectedDevicesChanged);
   connect(m_interface,
-          &OrgProjecteurProjecteurInterface::connectedDeviceBatteryLevelsChanged,
+          &OrgSwiftpointPresenterInterface::connectedDeviceBatteryLevelsChanged,
           this, &ProjecteurApplet::remoteConnectedDeviceBatteryLevelsChanged);
   connect(m_interface,
-          &OrgProjecteurProjecteurInterface::connectedDeviceBatteryStatusesChanged,
+          &OrgSwiftpointPresenterInterface::connectedDeviceBatteryStatusesChanged,
           this, &ProjecteurApplet::remoteConnectedDeviceBatteryStatusesChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::presetsChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::presetsChanged,
           this, &ProjecteurApplet::remotePresetsChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::currentPresetChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::currentPresetChanged,
           this, &ProjecteurApplet::remoteCurrentPresetChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::timerEnabledChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::timerEnabledChanged,
           this, &ProjecteurApplet::remoteTimerEnabledChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::timerStateChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::timerStateChanged,
           this, &ProjecteurApplet::remoteTimerStateChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::timerDurationSecondsChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::timerDurationSecondsChanged,
           this, &ProjecteurApplet::remoteTimerDurationSecondsChanged);
-  connect(m_interface, &OrgProjecteurProjecteurInterface::timerRemainingSecondsChanged,
+  connect(m_interface, &OrgSwiftpointPresenterInterface::timerRemainingSecondsChanged,
           this, &ProjecteurApplet::remoteTimerRemainingSecondsChanged);
 }
 

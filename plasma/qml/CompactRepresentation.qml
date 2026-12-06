@@ -40,7 +40,7 @@ Kirigami.Icon {
         return 0;
     }
 
-    source: Plasmoid.icon || "projecteur"
+    source: Plasmoid.icon || "swiftpoint-presenter"
     active: pointerArea.containsMouse
     activeFocusOnTab: true
 

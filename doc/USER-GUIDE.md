@@ -19,7 +19,7 @@ Connection, battery, access-error, and timer notifications use Plasma's native
 notification system. Customize them under **System Settings → Notifications →
 Applications → Swiftpoint Presenter**.
 
-Swiftpoint Presenter stores its settings in `~/.config/projecteurrc`.
+Swiftpoint Presenter stores its settings in `~/.config/swiftpoint-presenterrc`.
 
 ## Spotlight and presets
 
@@ -106,10 +106,10 @@ or presenter mode, so the overlay also appears in mouse mode.
 Swiftpoint Presenter can control an already running instance from scripts. Common examples:
 
 ```sh
-projecteur --command spot=toggle
-projecteur --command settings=show
-projecteur --command preset="2 Demo"
+swiftpoint-presenter --command spot=toggle
+swiftpoint-presenter --command settings=show
+swiftpoint-presenter --command preset="2 Demo"
 ```
 
-Run `projecteur --help-all` or `man projecteur` for the complete command and
+Run `swiftpoint-presenter --help-all` or `man swiftpoint-presenter` for the complete command and
 property reference.

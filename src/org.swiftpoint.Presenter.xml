@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <node>
-  <interface name="org.projecteur.Projecteur">
+  <interface name="org.swiftpoint.Presenter">
     <property name="TrayVisible" type="b" access="read"/>
     <property name="OverlayEnabled" type="b" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>

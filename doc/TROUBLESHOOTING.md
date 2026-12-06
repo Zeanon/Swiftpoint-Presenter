@@ -5,8 +5,8 @@ Start with the checks below. If you still need help, open an issue in the
 include:
 
 ```sh
-projecteur --fullversion
-projecteur --device-scan
+swiftpoint-presenter --fullversion
+swiftpoint-presenter --device-scan
 ```
 
 Also mention your Linux distribution, Plasma version, Qt version, presenter
@@ -29,7 +29,7 @@ The session type must report `wayland`. Do not force
 Ask Swiftpoint Presenter to list supported devices and their access state:
 
 ```sh
-projecteur --device-scan
+swiftpoint-presenter --device-scan
 ```
 
 If the presenter is detected but is not readable or writable, reload the
@@ -54,7 +54,7 @@ test -w /dev/input/eventN && echo writable || echo not-writable
 ```
 
 Conflicting hand-written and package-installed Swiftpoint Presenter rules can produce
-surprising permissions. Check for duplicate `55-projecteur.rules` files under
+surprising permissions. Check for duplicate `55-swiftpoint-presenter.rules` files under
 `/etc/udev/rules.d`, `/run/udev/rules.d`, `/usr/lib/udev/rules.d`, and
 `/lib/udev/rules.d`.
 
@@ -67,9 +67,9 @@ Live zoom requires all of the following:
 - KPipeWire;
 - an installed Swiftpoint Presenter desktop entry that matches the running executable.
 
-Install Swiftpoint Presenter instead of launching only `build/projecteur`. KWin authorizes
+Install Swiftpoint Presenter instead of launching only `build/swiftpoint-presenter`. KWin authorizes
 the capture interface using the installed
-`org.projecteur.Projecteur.desktop` metadata and can reject an executable from an
+`org.swiftpoint.Presenter.desktop` metadata and can reject an executable from an
 arbitrary build path.
 
 Swiftpoint Presenter uses KWin's low-latency stream for normal live zoom and falls back to
@@ -103,12 +103,12 @@ only for the input device. Install the current rules (`./install.sh` or
 Swiftpoint Presenter stores its KDE configuration in:
 
 ```text
-~/.config/projecteurrc
+~/.config/swiftpoint-presenterrc
 ```
 
 To test with clean settings without destroying your existing configuration,
 start Swiftpoint Presenter with a separate file:
 
 ```sh
-projecteur --cfg /tmp/projecteur-clean-test.rc --show-dialog
+swiftpoint-presenter --cfg /tmp/swiftpoint-presenter-clean-test.rc --show-dialog
 ```

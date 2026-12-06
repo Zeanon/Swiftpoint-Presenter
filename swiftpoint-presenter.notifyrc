@@ -1,6 +1,6 @@
 [Global]
-IconName=projecteur
-DesktopEntry=org.projecteur.Projecteur
+IconName=swiftpoint-presenter
+DesktopEntry=org.swiftpoint.Presenter
 Name=Swiftpoint Presenter
 Comment=KDE Plasma spotlight for presenter devices
 

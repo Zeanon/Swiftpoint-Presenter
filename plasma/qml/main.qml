@@ -26,7 +26,7 @@ PlasmoidItem {
     switchHeight: 320
     activationTogglesExpanded: true
     hideOnWindowDeactivate: true
-    Plasmoid.icon: "projecteur"
+    Plasmoid.icon: "swiftpoint-presenter"
     badgeText: {
         if (!backend || !backend.serviceAvailable || !backend.timerAvailable
                 || !backend.timerEnabled)

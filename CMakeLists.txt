@@ -147,7 +147,7 @@ ecm_qt_install_logging_categories(
 )
 
 set(PROJECTEUR_CONTROL_XML
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/org.projecteur.Projecteur.xml")
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/org.swiftpoint.Presenter.xml")
 qt_add_dbus_adaptor(PROJECTEUR_DBUS_ADAPTOR_SOURCES
   "${PROJECTEUR_CONTROL_XML}"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/projecteurcontrol.h"
@@ -192,6 +192,7 @@ add_subdirectory(plasma)
 #  Update this information - the version numbers and the version type.
 #  VERSION_TYPE must be either 'release' or 'develop'
 set_target_properties(projecteur PROPERTIES
+  OUTPUT_NAME "swiftpoint-presenter"
   VERSION_MAJOR "${PROJECT_VERSION_MAJOR}"
   VERSION_MINOR "${PROJECT_VERSION_MINOR}"
   VERSION_PATCH "${PROJECT_VERSION_PATCH}"
@@ -216,12 +217,12 @@ add_custom_target(non-sources SOURCES README.md CONTRIBUTING.md LICENSE.md
                                       doc/CHANGELOG.md doc/USER-GUIDE.md
                                       doc/TROUBLESHOOTING.md devices.conf
                                       src/extra-devices.cc.in src/projecteurconfig.kcfg
-                                      src/org.projecteur.Projecteur.xml
+                                      src/org.swiftpoint.Presenter.xml
                                       qml/shaders/textzoom.frag
                                       qml/shaders/diffusedot.frag
                                       qml/shaders/dottrail.frag
-                                      55-projecteur.rules.in projecteur.notifyrc
-                                      cmake/templates/projecteur.desktop.in)
+                                      55-swiftpoint-presenter.rules.in swiftpoint-presenter.notifyrc
+                                      cmake/templates/swiftpoint-presenter.desktop.in)
 
 # Install
 #---------------------------------------------------------------------------------------------------
@@ -234,7 +235,7 @@ set(CMAKE_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
 )
 
 install(TARGETS projecteur DESTINATION bin)
-set(PROJECTEUR_INSTALL_PATH "${CMAKE_INSTALL_PREFIX}/bin/projecteur") #used in desktop file template
+set(PROJECTEUR_INSTALL_PATH "${CMAKE_INSTALL_PREFIX}/bin/swiftpoint-presenter") #used in desktop file template
 
 # Use udev.pc pkg-config file to set the dir path
 if (NOT CMAKE_INSTALL_UDEVRULESDIR)
@@ -313,58 +314,58 @@ endforeach()
 configure_file("src/extra-devices.cc.in" "src/extra-devices.cc" @ONLY)
 set_property(TARGET projecteur APPEND PROPERTY SOURCES "${CMAKE_CURRENT_BINARY_DIR}/src/extra-devices.cc")
 
-configure_file("55-projecteur.rules.in" "55-projecteur.rules" @ONLY)
-install(FILES "${OUTDIR}/55-projecteur.rules" DESTINATION ${CMAKE_INSTALL_UDEVRULESDIR}/)
+configure_file("55-swiftpoint-presenter.rules.in" "55-swiftpoint-presenter.rules" @ONLY)
+install(FILES "${OUTDIR}/55-swiftpoint-presenter.rules" DESTINATION ${CMAKE_INSTALL_UDEVRULESDIR}/)
 
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/48x48/apps/ RENAME projecteur.svg)
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/64x64/apps/ RENAME projecteur.svg)
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/128x128/apps/ RENAME projecteur.svg)
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/256x256/apps/ RENAME projecteur.svg)
-install(FILES projecteur.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
-install(FILES src/org.projecteur.Projecteur.xml DESTINATION ${KDE_INSTALL_DBUSINTERFACEDIR})
+install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/48x48/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/64x64/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/128x128/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/256x256/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES swiftpoint-presenter.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+install(FILES src/org.swiftpoint.Presenter.xml DESTINATION ${KDE_INSTALL_DBUSINTERFACEDIR})
 
 # Set variables for file configurations
 get_target_property(VERSION_STRING projecteur VERSION_STRING)
 get_target_property(VERSION_DATE_MONTH_YEAR projecteur VERSION_DATE_MONTH_YEAR)
 set(HOMEPAGE "https://github.com/gbin/Projecteur")
 
-set(PROJECTEUR_APPLICATION_ID "org.projecteur.Projecteur")
-configure_file("${TMPLDIR}/projecteur.desktop.in"
+set(PROJECTEUR_APPLICATION_ID "org.swiftpoint.Presenter")
+configure_file("${TMPLDIR}/swiftpoint-presenter.desktop.in"
                "${PROJECTEUR_APPLICATION_ID}.desktop" @ONLY)
 install(FILES "${OUTDIR}/${PROJECTEUR_APPLICATION_ID}.desktop"
         DESTINATION share/applications/)
 kdbusaddons_generate_dbus_service_file(
-  projecteur
+  swiftpoint-presenter
   "${PROJECTEUR_APPLICATION_ID}"
   "${KDE_INSTALL_FULL_BINDIR}"
 )
 
 # Configure man page and gzip it.
 option(COMPRESS_MAN_PAGE "Compress the man page" ON)
-configure_file("${TMPLDIR}/projecteur.1" "${OUTDIR}/projecteur.1" @ONLY)
+configure_file("${TMPLDIR}/swiftpoint-presenter.1" "${OUTDIR}/swiftpoint-presenter.1" @ONLY)
 
 if(COMPRESS_MAN_PAGE)
   find_program(GZIP_EXECUTABLE gzip)
   add_custom_command(
-    OUTPUT ${OUTDIR}/projecteur.1.gz
-    COMMAND ${GZIP_EXECUTABLE} -9f -n "${OUTDIR}/projecteur.1"
+    OUTPUT ${OUTDIR}/swiftpoint-presenter.1.gz
+    COMMAND ${GZIP_EXECUTABLE} -9f -n "${OUTDIR}/swiftpoint-presenter.1"
     WORKING_DIRECTORY ${OUTDIR}
   )
-  add_custom_target(gzip-manpage ALL DEPENDS "${OUTDIR}/projecteur.1.gz")
-  install(FILES "${OUTDIR}/projecteur.1.gz" DESTINATION share/man/man1/)
+  add_custom_target(gzip-manpage ALL DEPENDS "${OUTDIR}/swiftpoint-presenter.1.gz")
+  install(FILES "${OUTDIR}/swiftpoint-presenter.1.gz" DESTINATION share/man/man1/)
 else()
-  install(FILES "${OUTDIR}/projecteur.1" DESTINATION share/man/man1/)
+  install(FILES "${OUTDIR}/swiftpoint-presenter.1" DESTINATION share/man/man1/)
 endif()
 
-configure_file("${TMPLDIR}/projecteur.metainfo.xml"
+configure_file("${TMPLDIR}/swiftpoint-presenter.metainfo.xml"
                "${PROJECTEUR_APPLICATION_ID}.metainfo.xml" @ONLY)
 install(FILES "${OUTDIR}/${PROJECTEUR_APPLICATION_ID}.metainfo.xml"
         DESTINATION share/metainfo/)
 
-configure_file("${TMPLDIR}/projecteur.bash-completion" "projecteur.bash-completion" @ONLY)
-install(FILES "${OUTDIR}/projecteur.bash-completion"
+configure_file("${TMPLDIR}/swiftpoint-presenter.bash-completion" "swiftpoint-presenter.bash-completion" @ONLY)
+install(FILES "${OUTDIR}/swiftpoint-presenter.bash-completion"
         DESTINATION share/bash-completion/completions/
-        RENAME projecteur)
+        RENAME swiftpoint-presenter)
 
 configure_file("${TMPLDIR}/preinst.in" "pkg/scripts/preinst" @ONLY)
 configure_file("${TMPLDIR}/postinst.in" "pkg/scripts/postinst" @ONLY)

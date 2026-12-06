@@ -17,7 +17,7 @@ struct DeviceId;
 class ProjecteurControl : public QObject
 {
   Q_OBJECT
-  Q_CLASSINFO("D-Bus Interface", "org.projecteur.Projecteur")
+  Q_CLASSINFO("D-Bus Interface", "org.swiftpoint.Presenter")
   Q_PROPERTY(bool TrayVisible READ trayVisible CONSTANT)
   Q_PROPERTY(bool OverlayEnabled READ overlayEnabled NOTIFY overlayEnabledChanged)
   Q_PROPERTY(bool SpotlightActive READ spotlightActive NOTIFY spotlightActiveChanged)
@@ -34,9 +34,9 @@ class ProjecteurControl : public QObject
   Q_PROPERTY(int TimerRemainingSeconds READ timerRemainingSeconds NOTIFY timerRemainingSecondsChanged)
 
 public:
-  static constexpr auto ServiceName = "org.projecteur.Projecteur";
-  static constexpr auto ObjectPath = "/org/projecteur/Projecteur/Control";
-  static constexpr auto InterfaceName = "org.projecteur.Projecteur";
+  static constexpr auto ServiceName = "org.swiftpoint.Presenter";
+  static constexpr auto ObjectPath = "/org/swiftpoint/Presenter/Control";
+  static constexpr auto InterfaceName = "org.swiftpoint.Presenter";
 
   ProjecteurControl(ProjecteurApplication* application, Settings* settings, Spotlight* spotlight,
                     PresentationTimer* presentationTimer, bool trayVisible);

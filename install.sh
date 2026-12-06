@@ -28,6 +28,16 @@ cmake -S "$root" -B "$build_dir" \
   -DPACKAGE_TARGETS=OFF
 cmake --build "$build_dir" --parallel
 
+# Remove files of the former application name ("projecteur").
+sudo rm -f "$prefix/bin/projecteur" \
+  "$prefix/share/applications/org.projecteur.Projecteur.desktop" \
+  "$prefix/share/metainfo/org.projecteur.Projecteur.metainfo.xml" \
+  "$prefix/share/dbus-1/services/org.projecteur.Projecteur.service" \
+  "$prefix/lib/udev/rules.d/55-projecteur.rules" /etc/udev/rules.d/55-projecteur.rules \
+  "$prefix"/lib/*/qt6/plugins/plasma/applets/org.projecteur.Projecteur.so \
+  "$prefix"/lib/qt6/plugins/plasma/applets/org.projecteur.Projecteur.so \
+  "$prefix/share/knotifications6/projecteur.notifyrc"
+
 sudo cmake --install "$build_dir"
 sudo udevadm control --reload-rules
 sudo udevadm trigger

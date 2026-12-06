@@ -8,7 +8,7 @@
 #include <QStringList>
 
 class QDBusServiceWatcher;
-class OrgProjecteurProjecteurInterface;
+class OrgSwiftpointPresenterInterface;
 
 class ProjecteurApplet : public Plasma::Applet
 {
@@ -97,7 +97,7 @@ private:
   void resetState();
 
   QDBusServiceWatcher* m_serviceWatcher = nullptr;
-  OrgProjecteurProjecteurInterface* m_interface = nullptr;
+  OrgSwiftpointPresenterInterface* m_interface = nullptr;
   bool m_serviceAvailable = false;
   bool m_timerAvailable = false;
   bool m_trayVisible = true;

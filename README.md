@@ -142,11 +142,11 @@ shortcut to switch the overlay off while using it as a mouse.
 
 Swiftpoint Presenter can also accept an additional device at runtime with
 `--additional-device VENDOR:PRODUCT`; it is then handled like the ProPoint without
-its button presets. See `projecteur --help` for details.
+its button presets. See `swiftpoint-presenter --help` for details.
 
 ## Need help?
 
-- **Presenter not detected?** Run `projecteur --device-scan`. A detected device
+- **Presenter not detected?** Run `swiftpoint-presenter --device-scan`. A detected device
   that is not readable or writable usually means the udev rules are missing or
   stale.
 - **Zoom not working?** Confirm that Swiftpoint Presenter is installed—not run only from
@@ -157,7 +157,7 @@ its button presets. See `projecteur --help` for details.
 
 The [troubleshooting guide](./doc/TROUBLESHOOTING.md) has detailed checks. If the
 problem remains, [open an issue](https://github.com/gbin/Projecteur/issues)
-with the output of `projecteur --fullversion` and `projecteur --device-scan`.
+with the output of `swiftpoint-presenter --fullversion` and `swiftpoint-presenter --device-scan`.
 
 ## Documentation
 
@@ -167,7 +167,7 @@ with the output of `projecteur --fullversion` and `projecteur --device-scan`.
   system tray diagnostics
 - [Changelog](./doc/CHANGELOG.md)
 - [Contributing and development setup](./CONTRIBUTING.md)
-- Command-line reference: `man projecteur`
+- Command-line reference: `man swiftpoint-presenter`
 
 ## About Swiftpoint Presenter
 

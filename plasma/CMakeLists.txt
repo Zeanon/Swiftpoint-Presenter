@@ -3,11 +3,11 @@ if(NOT CMAKE_LIBRARY_OUTPUT_DIRECTORY)
 endif()
 
 qt_add_dbus_interface(PROJECTEUR_DBUS_INTERFACE_SOURCES
-  "${CMAKE_SOURCE_DIR}/src/org.projecteur.Projecteur.xml"
+  "${CMAKE_SOURCE_DIR}/src/org.swiftpoint.Presenter.xml"
   projecteurcontrolinterface
 )
 
-plasma_add_applet(org.projecteur.Projecteur
+plasma_add_applet(org.swiftpoint.Presenter
   QML_SOURCES
     qml/CompactRepresentation.qml
     qml/main.qml
@@ -18,11 +18,11 @@ plasma_add_applet(org.projecteur.Projecteur
     ${PROJECTEUR_DBUS_INTERFACE_SOURCES}
 )
 
-target_include_directories(org.projecteur.Projecteur
+target_include_directories(org.swiftpoint.Presenter
   PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 )
 
-target_link_libraries(org.projecteur.Projecteur
+target_link_libraries(org.swiftpoint.Presenter
   PRIVATE
     Qt6::DBus
     KF6::CoreAddons

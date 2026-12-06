@@ -1,6 +1,6 @@
-# projecteur(1) completion                                 -*- shell-script -*-
+# swiftpoint-presenter(1) completion                                 -*- shell-script -*-
 
-_projecteur()
+_swiftpoint_presenter()
 {
   COMPREPLY=()
   local cur=${COMP_WORDS[COMP_CWORD]}
@@ -134,4 +134,4 @@ _projecteur()
   fi
 }
 
-complete -F _projecteur projecteur
+complete -F _swiftpoint_presenter swiftpoint-presenter

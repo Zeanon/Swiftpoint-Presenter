@@ -32,7 +32,7 @@ namespace {
   KAboutData projecteurAboutData()
   {
     KAboutData aboutData(
-      QStringLiteral("Projecteur"),
+      QStringLiteral("swiftpoint-presenter"),
       QStringLiteral("Swiftpoint Presenter"),
       QString::fromUtf8(projecteur::version_string()),
       i18n("A KDE Plasma spotlight for the Swiftpoint ProPoint."),
@@ -44,7 +44,7 @@ namespace {
       QStringLiteral("https://github.com/gbin/Projecteur/issues"));
 
     aboutData.setOrganizationDomain("projecteur.org");
-    aboutData.setDesktopFileName(QStringLiteral("org.projecteur.Projecteur"));
+    aboutData.setDesktopFileName(QStringLiteral("org.swiftpoint.Presenter"));
     aboutData.setOtherText(
       i18n("Based on Projecteur, the KDE Plasma/Wayland spotlight.\n\n"
                "Build information:\n"
@@ -329,7 +329,7 @@ namespace {
     {
       print() << QCoreApplication::applicationName() << " "
               << projecteur::version_string() << std::endl;
-      print() << "Usage: projecteur [OPTION]..." << std::endl;
+      print() << "Usage: swiftpoint-presenter [OPTION]..." << std::endl;
       print() << "<Options>";
       print() << "  -h, --help             " << helpOption_.description();
       print() << "  --help-all             " << fullHelpOption_.description();

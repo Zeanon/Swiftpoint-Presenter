@@ -41,10 +41,10 @@
 #include <utility>
 
 namespace {
-constexpr auto notificationComponent = "projecteur";
+constexpr auto notificationComponent = "swiftpoint-presenter";
 
 void sendNotification(const QString& eventId, const QString& title, const QString& text,
-                      const QString& iconName = QStringLiteral("projecteur"))
+                      const QString& iconName = QStringLiteral("swiftpoint-presenter"))
 {
   KNotification::event(
     eventId, title, text, iconName, KNotification::CloseOnTimeout,
@@ -56,8 +56,19 @@ void sendNotification(const QString& eventId, const QString& title, const QStrin
 ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Options& options)
   : QApplication(argc, argv)
 {
-  m_dbusService = new KDBusService(
-    KDBusService::Unique | KDBusService::NoExitOnFailure, this);
+  {
+    // KDBusService derives its D-Bus name from the organization domain and application name.
+    // It has to be "org.swiftpoint.Presenter" (see ProjecteurControl::ServiceName), while the
+    // application name stays "swiftpoint-presenter" for settings and notifications.
+    const auto appName = applicationName();
+    const auto orgDomain = organizationDomain();
+    setOrganizationDomain(QStringLiteral("swiftpoint.org"));
+    setApplicationName(QStringLiteral("Presenter"));
+    m_dbusService = new KDBusService(
+      KDBusService::Unique | KDBusService::NoExitOnFailure, this);
+    setApplicationName(appName);
+    setOrganizationDomain(orgDomain);
+  }
   if (!m_dbusService->isRegistered()) {
     return;
   }

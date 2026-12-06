@@ -101,14 +101,14 @@ install: _stop-projecteur build package
         --dest=org.freedesktop.DBus \
         /org/freedesktop/DBus \
         org.freedesktop.DBus.StartServiceByName \
-        string:org.projecteur.Projecteur \
+        string:org.swiftpoint.Presenter \
         uint32:0 >/dev/null
 
 _stop-projecteur:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    service_name="org.projecteur.Projecteur"
+    service_name="org.swiftpoint.Presenter"
     service_has_owner() {
         local reply
         reply="$({
@@ -127,8 +127,8 @@ _stop-projecteur:
 
     dbus-send --session --print-reply=literal \
         --dest="$service_name" \
-        /org/projecteur/Projecteur/Control \
-        org.projecteur.Projecteur.Quit >/dev/null 2>&1 || true
+        /org/swiftpoint/Presenter/Control \
+        org.swiftpoint.Presenter.Quit >/dev/null 2>&1 || true
 
     for (( attempt = 0; attempt < 10; ++attempt )); do
         if ! service_has_owner; then
@@ -150,7 +150,7 @@ _stop-projecteur:
     if [[ "$owner_pid_reply" =~ uint32[[:space:]]+([0-9]+) ]]; then
         owner_pid="${BASH_REMATCH[1]}"
         if [[ -r "/proc/$owner_pid/comm" ]] \
-            && [[ "$(<"/proc/$owner_pid/comm")" == "projecteur" ]]; then
+            && [[ "$(<"/proc/$owner_pid/comm")" == "swiftpoint-pres" ]]; then
             kill -TERM "$owner_pid"
         fi
     fi

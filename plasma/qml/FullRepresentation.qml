@@ -388,7 +388,7 @@ PlasmaExtras.Representation {
 
             PlasmaComponents3.Switch {
                 text: i18n("Enable")
-                icon.name: "projecteur"
+                icon.name: "swiftpoint-presenter"
                 checked: root.backend ? root.backend.overlayEnabled : false
                 enabled: root.backend && root.backend.serviceAvailable
                 onToggled: root.backend.setOverlayEnabled(checked)
