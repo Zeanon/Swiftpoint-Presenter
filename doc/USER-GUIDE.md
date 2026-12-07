@@ -107,6 +107,39 @@ ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default pre
 away and does not forward it. The device does not report whether it is in mouse
 or presenter mode, so the overlay also appears in mouse mode.
 
+## Presentation mode
+
+For presenting on a second screen with a presenter view (for example LibreOffice
+Impress): the spot you move over the slide preview on your own screen also appears
+at the same place of the slide on the presentation screen.
+
+1. Use the two screens in extended (not mirrored) mode and start the slide show.
+2. Under **Preferences → Presentation** choose the presentation screen.
+3. Click **Select preview area…** and drag a rectangle tightly around the current
+   slide in the presenter view.
+4. Enable presentation mode. The global shortcut **Enable/Disable Presentation
+   Mode** switches it too.
+
+Presentation mode can also switch itself on: enable **Enable automatically for these
+applications** and list the window classes (**Add…** offers the recently used ones,
+part of a name is enough). It is on while such a window is in the foreground, and off
+again afterwards. It only switches on with extended screens, not with a single or
+duplicated screen, and nothing is detected while no ProPoint is connected. By default it also requires a running presentation: the program has to
+block the screen locking for it, which LibreOffice Impress does during a slide show.
+Plasma reports this a few seconds after the start. For programs that do not, switch off
+**Only while a presentation is running** (and optionally require a fullscreen window). This uses a small KWin
+script that is loaded while the option is enabled.
+
+For LibreOffice Impress the preview area and the presentation screen are detected
+automatically when the automatic mode switches on: the slide on the presentation
+screen is searched in a screenshot of the other screen. **Detect automatically** does
+the same on request. Slides without any content (for example completely black) cannot
+be located; steps 2 and 3 above set the area by hand.
+
+**Reset** removes the selected area.
+
+Select the area again if the presenter view layout or the screen arrangement changes.
+
 ## Command-line control
 
 Swiftpoint Presenter can control an already running instance from scripts. Common examples:

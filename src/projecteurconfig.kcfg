@@ -84,6 +84,23 @@
     <entry name="MultiScreenOverlay" key="multiScreenOverlay" type="Bool">
       <default>false</default>
     </entry>
+    <entry name="MirrorEnabled" key="mirrorEnabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="MirrorSourceRect" key="mirrorSourceRect" type="Rect"/>
+    <entry name="MirrorTargetScreen" key="mirrorTargetScreen" type="String"/>
+    <entry name="MirrorAutoEnabled" key="mirrorAutoEnabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="MirrorAutoFullScreen" key="mirrorAutoFullScreen" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="MirrorAutoPresentationOnly" key="mirrorAutoPresentationOnly" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="MirrorAutoApps" key="mirrorAutoApps" type="StringList">
+      <default>libreoffice,soffice</default>
+    </entry>
     <entry name="OverlayDisabled" key="overlayDisabled" type="Bool">
       <default>false</default>
     </entry>

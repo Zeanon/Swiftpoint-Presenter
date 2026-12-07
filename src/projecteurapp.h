@@ -17,6 +17,7 @@ class LinuxDesktop;
 class PreferencesDialog;
 class PresentationTimer;
 class ProjecteurControl;
+class AutoPresentation;
 class QQmlApplicationEngine;
 class QQmlComponent;
 class Settings;
@@ -50,6 +51,7 @@ public:
   bool overlayVisible() const { return m_overlayVisible; }
   void activate();
   void applyCommands(const QStringList& commands);
+  void reportActiveWindow(const QString& windowClass, bool fullScreen);
 
 signals:
   void overlayVisibleChanged(bool visible);
@@ -61,6 +63,10 @@ public slots:
   void cursorEntered(quint64 screen);
   void spotlightWindowClicked();
   void cursorPositionChanged(const QPoint& pos);
+  void selectPreviewArea();
+  void detectPreviewArea(int attempts = 1);
+  void previewAreaSelected(int x, int y, int width, int height);
+  void closeAreaSelection();
 
 private:
   friend class ProjecteurControl;
@@ -101,6 +107,10 @@ private:
   bool m_overlayVisible = false;
 
   QList<QWindow*> m_overlayWindows;
+  QList<QWindow*> m_areaSelectors; // open while the preview area is selected
+  bool m_restoreDialog = false;
+  bool m_detecting = false;
+  AutoPresentation* m_autoPresentation = nullptr;
   std::map<QScreen*, QWindow*> m_screenWindowMap;
   quint64 m_currentSpotScreen = 0;
   QPoint m_currentCursorPos;

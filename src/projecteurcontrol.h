@@ -66,6 +66,7 @@ public slots:
   void SetOverlayEnabled(bool enabled);
   void SetOverlayToggleNotification(bool enabled);
   void SetSpotlightActive(bool active);
+  void ReportActiveWindow(const QString& windowClass, bool fullScreen); // from the KWin script
   bool LoadPreset(const QString& preset);
   void SetTimerEnabled(bool enabled);
   void StartTimer();

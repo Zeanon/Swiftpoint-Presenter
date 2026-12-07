@@ -266,6 +266,11 @@ void ProjecteurControl::SetOverlayEnabled(bool enabled)
   m_settings->setOverlayDisabled(!enabled);
 }
 
+void ProjecteurControl::ReportActiveWindow(const QString& windowClass, bool fullScreen)
+{
+  m_application->reportActiveWindow(windowClass, fullScreen);
+}
+
 void ProjecteurControl::SetSpotlightActive(bool active)
 {
   m_spotlight->setSpotActive(active);

@@ -53,10 +53,12 @@ add_executable(projecteur
   src/imageitem.cc             src/imageitem.h
   src/preferencesdlg.cc        src/preferencesdlg.h
   src/presentationtimer.cc     src/presentationtimer.h
+  src/autopresentation.cc      src/autopresentation.h
   src/projecteurapp.cc         src/projecteurapp.h
   src/projecteurcontrol.cc     src/projecteurcontrol.h
   src/settings.cc              src/settings.h
   src/spotlight.cc             src/spotlight.h
+  src/slidefinder.cc           src/slidefinder.h
   src/spotshapes.cc            src/spotshapes.h
   src/virtualdevice.cc         src/virtualdevice.h
   ${RESOURCES})

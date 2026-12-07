@@ -8,9 +8,11 @@
 #include <QToolButton>
 #include <QVariantMap>
 
+#include <functional>
 #include <memory>
 
 class QComboBox;
+class QLabel;
 class QGroupBox;
 class KActionCollection;
 class KShortcutsEditor;
@@ -53,6 +55,16 @@ public slots:
 signals:
   void dialogActiveChanged(bool active);
   void testButtonClicked();
+  void selectPreviewAreaRequested();
+  void detectPreviewAreaRequested();
+
+public:
+  /// Provider for the applications offered in the "Add application" menu.
+  void showDetectionResult(bool found);
+  void setRecentWindowClasses(std::function<QStringList()> provider)
+  { m_recentWindowClasses = std::move(provider); }
+
+signals:
   void exitApplicationRequested();
 
 protected slots:
@@ -75,6 +87,7 @@ private:
   bool shortcutsAreDefault() const;
   void resetPresetCombo();
 
+  QWidget* createPresentationPage(Settings* settings);
   QWidget* createSettingsTabWidget(Settings* settings);
   QGroupBox* createShapeGroupBox(Settings* settings);
   QGroupBox* createSpotGroupBox(Settings* settings);
@@ -91,6 +104,8 @@ private:
   QVariantMap m_appliedSpotlightSettings;
   std::unique_ptr<PresetComboCustomStyle> m_presetComboStyle;
   QComboBox* m_presetCombo = nullptr;
+  std::function<QStringList()> m_recentWindowClasses;
+  QLabel* m_detectionLabel = nullptr;
   DevicesWidget* m_deviceswidget = nullptr;
   KShortcutsEditor* m_shortcutsEditor = nullptr;
   bool m_active = false;

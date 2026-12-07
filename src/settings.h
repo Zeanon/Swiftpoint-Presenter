@@ -9,6 +9,7 @@
 
 #include <QAbstractListModel>
 #include <QColor>
+#include <QRect>
 #include <QVariant>
 
 struct DeviceId;
@@ -46,6 +47,9 @@ class Settings : public QObject
   Q_PROPERTY(bool zoomEnabled READ zoomEnabled WRITE setZoomEnabled NOTIFY zoomEnabledChanged)
   Q_PROPERTY(double zoomFactor READ zoomFactor WRITE setZoomFactor NOTIFY zoomFactorChanged)
   Q_PROPERTY(QString zoomMode READ zoomMode WRITE setZoomMode NOTIFY zoomModeChanged)
+  Q_PROPERTY(bool mirrorEnabled READ mirrorEnabled WRITE setMirrorEnabled NOTIFY mirrorEnabledChanged)
+  Q_PROPERTY(QRect mirrorSourceRect READ mirrorSourceRect NOTIFY mirrorSourceRectChanged)
+  Q_PROPERTY(QString mirrorTargetScreen READ mirrorTargetScreen NOTIFY mirrorTargetScreenChanged)
   Q_PROPERTY(bool multiScreenOverlayEnabled READ multiScreenOverlayEnabled
                   WRITE setMultiScreenOverlayEnabled NOTIFY multiScreenOverlayEnabledChanged)
 public:
@@ -100,6 +104,26 @@ public:
   void setMultiScreenOverlayEnabled(bool enabled);
   bool overlayDisabled() const { return m_overlayDisabled; }
   void setOverlayDisabled(bool disabled); // persisted, restored on the next start
+  /// Presentation mode: the spot over the preview area (global coordinates, e.g. the slide in
+  /// the presenter view) is shown at the matching position on the target screen.
+  bool mirrorEnabled() const { return m_mirrorEnabled; }
+  void setMirrorEnabled(bool enabled);
+  QRect mirrorSourceRect() const { return m_mirrorSourceRect; }
+  void setMirrorSourceRect(const QRect& rect);
+  QString mirrorTargetScreen() const { return m_mirrorTargetScreen; }
+  void setMirrorTargetScreen(const QString& screenName);
+  /// Switch the presentation mode on automatically while one of these applications (matched
+  /// against the window class) is in the foreground.
+  bool mirrorAutoEnabled() const { return m_mirrorAutoEnabled; }
+  void setMirrorAutoEnabled(bool enabled);
+  bool mirrorAutoFullScreen() const { return m_mirrorAutoFullScreen; }
+  void setMirrorAutoFullScreen(bool fullScreenOnly);
+  bool mirrorAutoPresentationOnly() const { return m_mirrorAutoPresentationOnly; }
+  void setMirrorAutoPresentationOnly(bool presentationOnly);
+  QStringList mirrorAutoApps() const { return m_mirrorAutoApps; }
+  void setMirrorAutoApps(const QStringList& apps);
+  /// One overlay window per screen is needed (multi-screen overlay or presentation mode).
+  bool overlayOnAllScreens() const { return m_multiScreenOverlayEnabled || m_mirrorEnabled; }
   bool overlayToggleNotification() const { return m_overlayToggleNotification; }
   void setOverlayToggleNotification(bool enabled);
 
@@ -231,6 +255,13 @@ signals:
   void zoomModeChanged(const QString& mode);
   void multiScreenOverlayEnabledChanged(bool enabled);
   void overlayDisabledChanged(bool disabled);
+  void mirrorEnabledChanged(bool enabled);
+  void mirrorSourceRectChanged(const QRect& rect);
+  void mirrorTargetScreenChanged(const QString& screenName);
+  void mirrorAutoEnabledChanged(bool enabled);
+  void mirrorAutoFullScreenChanged(bool fullScreenOnly);
+  void mirrorAutoAppsChanged(const QStringList& apps);
+  void mirrorAutoPresentationOnlyChanged(bool presentationOnly);
   void overlayToggleNotificationChanged(bool enabled);
 
   void presetLoaded(const QString& preset);
@@ -265,6 +296,13 @@ private:
   bool m_showBorder = false;
   bool m_multiScreenOverlayEnabled = false;
   bool m_overlayDisabled = false;
+  bool m_mirrorEnabled = false;
+  QRect m_mirrorSourceRect;
+  QString m_mirrorTargetScreen;
+  bool m_mirrorAutoEnabled = false;
+  bool m_mirrorAutoFullScreen = false;
+  bool m_mirrorAutoPresentationOnly = true;
+  QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;
 
   std::vector<std::pair<QString, StringProperty>> m_stringPropertyMap;

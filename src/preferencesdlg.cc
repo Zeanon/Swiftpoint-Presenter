@@ -15,6 +15,12 @@
 #include <KShortcutsEditor>
 
 #include <QCheckBox>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QSignalBlocker>
+#include <QScreen>
+#include <QGuiApplication>
+#include <QFormLayout>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -99,6 +105,8 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   spotlightLayout->addWidget(settingsWidget);
 
   addPage(spotlightPage, i18n("Overlay"), QStringLiteral("preferences-desktop-display"),
+          QString(), false);
+  addPage(createPresentationPage(settings), i18n("Presentation"), QStringLiteral("view-presentation"),
           QString(), false);
   m_deviceswidget = new DevicesWidget(settings, spotlight, this);
   addPage(m_deviceswidget, i18n("Devices"), QStringLiteral("input-mouse"), QString(), false);
@@ -187,6 +195,150 @@ QWidget* PreferencesDialog::createSettingsTabWidget(Settings* settings)
   mainVBox->addLayout(hbox);
 
   return widget;
+}
+
+// -------------------------------------------------------------------------------------------------
+QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
+{
+  const auto page = new QWidget(this);
+  const auto layout = new QVBoxLayout(page);
+
+  const auto info = new QLabel(
+    i18n("Presentation mode shows the pointer on the presentation screen at the same place as "
+         "in the slide preview of your presenter view. Select the screen the audience sees, then "
+         "draw a rectangle around the slide preview."), page);
+  info->setWordWrap(true);
+  layout->addWidget(info);
+
+  const auto enableCb = new QCheckBox(i18n("Enable presentation mode"), page);
+  enableCb->setChecked(settings->mirrorEnabled());
+  layout->addWidget(enableCb);
+
+  const auto form = new QFormLayout();
+  const auto screenCombo = new QComboBox(page);
+  form->addRow(i18n("Presentation screen"), screenCombo);
+  const auto areaButton = new QPushButton(i18n("Select preview area…"), page);
+  const auto areaLabel = new QLabel(page);
+  const auto resetButton = new QPushButton(i18n("Reset"), page);
+  resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
+  resetButton->setToolTip(i18n("Remove the selected preview area."));
+  resetButton->setEnabled(!settings->mirrorSourceRect().isEmpty());
+  connect(resetButton, &QPushButton::clicked, this, [this, settings]() {
+    settings->setMirrorSourceRect(QRect());
+    if (m_detectionLabel) { m_detectionLabel->clear(); }
+  });
+  const auto areaRow = new QHBoxLayout();
+  areaRow->addWidget(areaLabel, 1);
+  areaRow->addWidget(resetButton);
+  form->addRow(areaButton, areaRow);
+  const auto detectButton = new QPushButton(i18n("Detect automatically"), page);
+  detectButton->setToolTip(i18n("Start the slide show first: the slide on the presentation screen "
+                                "is searched in the presenter view. Done automatically for "
+                                "LibreOffice Impress if it is enabled below."));
+  m_detectionLabel = new QLabel(page);
+  form->addRow(detectButton, m_detectionLabel);
+  connect(detectButton, &QPushButton::clicked, this, [this]() {
+    m_detectionLabel->setText(i18n("Searching…"));
+    emit detectPreviewAreaRequested();
+  });
+  connect(settings, &Settings::mirrorTargetScreenChanged, screenCombo, [screenCombo](const QString& name) {
+    screenCombo->setCurrentIndex(screenCombo->findData(name));
+  });
+  layout->addLayout(form);
+
+  const auto autoGroup = new QGroupBox(i18n("Enable automatically for these applications"), page);
+  autoGroup->setCheckable(true);
+  autoGroup->setChecked(settings->mirrorAutoEnabled());
+  const auto autoLayout = new QVBoxLayout(autoGroup);
+
+  const auto appsRow = new QHBoxLayout();
+  const auto appsEdit = new QLineEdit(settings->mirrorAutoApps().join(QStringLiteral(", ")), autoGroup);
+  appsEdit->setToolTip(i18n("Window classes, separated by commas. A part of the name is enough."));
+  const auto addAppButton = new QPushButton(i18n("Add…"), autoGroup);
+  const auto addAppMenu = new QMenu(addAppButton);
+  addAppButton->setMenu(addAppMenu);
+  appsRow->addWidget(appsEdit, 1);
+  appsRow->addWidget(addAppButton);
+  autoLayout->addLayout(appsRow);
+
+  const auto presentationCb = new QCheckBox(i18n("Only while a presentation is running"), autoGroup);
+  presentationCb->setChecked(settings->mirrorAutoPresentationOnly());
+  presentationCb->setToolTip(i18n("Detected when the program blocks the screen locking for a "
+                                  "presentation, as LibreOffice Impress does during a slide show."));
+  connect(presentationCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoPresentationOnly);
+  autoLayout->addWidget(presentationCb);
+
+  const auto fullScreenCb = new QCheckBox(i18n("Only while the window is fullscreen"), autoGroup);
+  fullScreenCb->setChecked(settings->mirrorAutoFullScreen());
+  autoLayout->addWidget(fullScreenCb);
+  layout->addWidget(autoGroup);
+  layout->addStretch(1);
+
+  const auto storeApps = [settings, appsEdit]() {
+    QStringList apps;
+    for (const auto& app : appsEdit->text().split(QLatin1Char(','))) {
+      if (!app.trimmed().isEmpty()) { apps.push_back(app.trimmed()); }
+    }
+    settings->setMirrorAutoApps(apps);
+  };
+  connect(autoGroup, &QGroupBox::toggled, settings, &Settings::setMirrorAutoEnabled);
+  connect(appsEdit, &QLineEdit::editingFinished, settings, storeApps);
+  connect(fullScreenCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoFullScreen);
+  connect(addAppMenu, &QMenu::aboutToShow, this, [this, addAppMenu, appsEdit, storeApps]() {
+    addAppMenu->clear();
+    const auto classes = m_recentWindowClasses ? m_recentWindowClasses() : QStringList();
+    if (classes.isEmpty()) {
+      addAppMenu->addAction(i18n("Switch to the application first, then open this menu again"))
+        ->setEnabled(false);
+    }
+    for (const auto& windowClass : classes) {
+      connect(addAppMenu->addAction(windowClass), &QAction::triggered, appsEdit,
+              [appsEdit, storeApps, windowClass]() {
+        const auto text = appsEdit->text().trimmed();
+        appsEdit->setText(text.isEmpty() ? windowClass : text + QStringLiteral(", ") + windowClass);
+        storeApps();
+      });
+    }
+  });
+
+  const auto fillScreens = [settings, screenCombo]() {
+    const QSignalBlocker blocker(screenCombo);
+    screenCombo->clear();
+    for (const auto screen : QGuiApplication::screens()) {
+      const auto size = screen->geometry().size();
+      screenCombo->addItem(QStringLiteral("%1 (%2×%3)").arg(screen->name()).arg(size.width())
+                             .arg(size.height()), screen->name());
+    }
+    screenCombo->setCurrentIndex(screenCombo->findData(settings->mirrorTargetScreen()));
+  };
+  const auto updateArea = [areaLabel](const QRect& r) {
+    areaLabel->setText(r.isEmpty() ? i18n("No area selected")
+      : QStringLiteral("%1×%2 @ %3,%4").arg(r.width()).arg(r.height()).arg(r.x()).arg(r.y()));
+  };
+  fillScreens();
+  updateArea(settings->mirrorSourceRect());
+
+  connect(qApp, &QGuiApplication::screenAdded, page, fillScreens);
+  connect(qApp, &QGuiApplication::screenRemoved, page, fillScreens);
+  connect(enableCb, &QCheckBox::toggled, settings, &Settings::setMirrorEnabled);
+  connect(settings, &Settings::mirrorEnabledChanged, enableCb, &QCheckBox::setChecked);
+  connect(screenCombo, QOverload<int>::of(&QComboBox::activated), settings,
+          [settings, screenCombo](int index) {
+    settings->setMirrorTargetScreen(screenCombo->itemData(index).toString());
+  });
+  connect(settings, &Settings::mirrorSourceRectChanged, areaLabel, updateArea);
+  connect(settings, &Settings::mirrorSourceRectChanged, resetButton,
+          [resetButton](const QRect& r) { resetButton->setEnabled(!r.isEmpty()); });
+  connect(areaButton, &QPushButton::clicked, this, &PreferencesDialog::selectPreviewAreaRequested);
+  return page;
+}
+
+// -------------------------------------------------------------------------------------------------
+void PreferencesDialog::showDetectionResult(bool found)
+{
+  if (m_detectionLabel) {
+    m_detectionLabel->setText(found ? i18n("Preview found") : i18n("No slide preview found"));
+  }
 }
 
 // -------------------------------------------------------------------------------------------------

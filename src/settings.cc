@@ -308,6 +308,13 @@ void Settings::init()
   shapeSettingsInitialize();
   load();
   m_overlayDisabled = m_config->overlayDisabled();
+  m_mirrorEnabled = m_config->mirrorEnabled();
+  m_mirrorSourceRect = m_config->mirrorSourceRect();
+  m_mirrorTargetScreen = m_config->mirrorTargetScreen();
+  m_mirrorAutoEnabled = m_config->mirrorAutoEnabled();
+  m_mirrorAutoFullScreen = m_config->mirrorAutoFullScreen();
+  m_mirrorAutoApps = m_config->mirrorAutoApps();
+  m_mirrorAutoPresentationOnly = m_config->mirrorAutoPresentationOnly();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
   initializeStringProperties();
 }
@@ -1137,6 +1144,76 @@ void Settings::setOverlayDisabled(bool disabled)
   m_config->setOverlayDisabled(m_overlayDisabled);
   save();
   emit overlayDisabledChanged(m_overlayDisabled);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorEnabled(bool enabled)
+{
+  if (m_mirrorEnabled == enabled) { return; }
+  m_mirrorEnabled = enabled;
+  m_config->setMirrorEnabled(m_mirrorEnabled);
+  save();
+  emit mirrorEnabledChanged(m_mirrorEnabled);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorSourceRect(const QRect& rect)
+{
+  if (m_mirrorSourceRect == rect) { return; }
+  m_mirrorSourceRect = rect;
+  m_config->setMirrorSourceRect(m_mirrorSourceRect);
+  save();
+  emit mirrorSourceRectChanged(m_mirrorSourceRect);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorTargetScreen(const QString& screenName)
+{
+  if (m_mirrorTargetScreen == screenName) { return; }
+  m_mirrorTargetScreen = screenName;
+  m_config->setMirrorTargetScreen(m_mirrorTargetScreen);
+  save();
+  emit mirrorTargetScreenChanged(m_mirrorTargetScreen);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoEnabled(bool enabled)
+{
+  if (m_mirrorAutoEnabled == enabled) { return; }
+  m_mirrorAutoEnabled = enabled;
+  m_config->setMirrorAutoEnabled(m_mirrorAutoEnabled);
+  save();
+  emit mirrorAutoEnabledChanged(m_mirrorAutoEnabled);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoFullScreen(bool fullScreenOnly)
+{
+  if (m_mirrorAutoFullScreen == fullScreenOnly) { return; }
+  m_mirrorAutoFullScreen = fullScreenOnly;
+  m_config->setMirrorAutoFullScreen(m_mirrorAutoFullScreen);
+  save();
+  emit mirrorAutoFullScreenChanged(m_mirrorAutoFullScreen);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoApps(const QStringList& apps)
+{
+  if (m_mirrorAutoApps == apps) { return; }
+  m_mirrorAutoApps = apps;
+  m_config->setMirrorAutoApps(m_mirrorAutoApps);
+  save();
+  emit mirrorAutoAppsChanged(m_mirrorAutoApps);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoPresentationOnly(bool presentationOnly)
+{
+  if (m_mirrorAutoPresentationOnly == presentationOnly) { return; }
+  m_mirrorAutoPresentationOnly = presentationOnly;
+  m_config->setMirrorAutoPresentationOnly(m_mirrorAutoPresentationOnly);
+  save();
+  emit mirrorAutoPresentationOnlyChanged(m_mirrorAutoPresentationOnly);
 }
 
 // -------------------------------------------------------------------------------------------------

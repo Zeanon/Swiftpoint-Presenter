@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>main.qml</file>
+        <file>areaselect.qml</file>
+        <file>activewindow.js</file>
         <file>spotshapes/Circle.qml</file>
         <file>spotshapes/Square.qml</file>
         <file>spotshapes/Star.qml</file>

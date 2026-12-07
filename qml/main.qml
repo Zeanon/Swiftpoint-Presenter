@@ -9,7 +9,25 @@ import Projecteur.Utils 1.0 as Utils
 Window {
     id: mainWindow
     property var screenId: -1
+    property string screenName
     readonly property bool spotOnCurrentWindow: ProjecteurApp.currentSpotScreen === screenId
+    // Presentation mode: this window shows the spot at the position that corresponds to the
+    // pointer position in the preview area (e.g. the slide in the presenter view).
+    readonly property rect preview: Settings.mirrorSourceRect
+    readonly property point cursor: ProjecteurApp.currentCursorPos
+    readonly property bool mirrored: Settings.mirrorEnabled && !spotOnCurrentWindow
+        && screenName === Settings.mirrorTargetScreen && preview.width > 0 && preview.height > 0
+        && cursor.x >= preview.x && cursor.x < preview.x + preview.width
+        && cursor.y >= preview.y && cursor.y < preview.y + preview.height
+    // The preview shows the whole slide: map it to the largest centered area of this screen with
+    // the same aspect ratio (the slide may be letterboxed on the presentation screen).
+    readonly property real mirrorScale: mirrored
+        ? Math.min(width / preview.width, height / preview.height) : 1.0
+    readonly property real mirrorX: (width - preview.width * mirrorScale) / 2
+        + (cursor.x - preview.x) * mirrorScale
+    readonly property real mirrorY: (height - preview.height * mirrorScale) / 2
+        + (cursor.y - preview.y) * mirrorScale
+
     property alias desktopPixmap: desktopImage.pixmap
     property var desktopStream: null
 
@@ -33,7 +51,10 @@ Window {
         height: rotation === 0 ? mainWindow.height : width
         rotation: Settings.spotRotationAllowed ? Settings.spotRotation : 0
 
-        opacity: ProjecteurApp.overlayVisible ? 1.0 : 0.0
+        // In presentation mode without multi-screen overlay the other screens stay empty.
+        opacity: ProjecteurApp.overlayVisible
+            && (!Settings.mirrorEnabled || Settings.multiScreenOverlayEnabled
+                || mainWindow.spotOnCurrentWindow || mainWindow.mirrored) ? 1.0 : 0.0
 
         Item {
             id: desktopItem
@@ -47,8 +68,8 @@ Window {
                 rotation: -rotationItem.rotation
                 readonly property real xOffset: Math.floor(parent.width/2.0 + ((rotationItem.width-mainWindow.width)/2))
                 readonly property real yOffset: Math.floor(parent.height/2.0 + ((rotationItem.height-mainWindow.height)/2))
-                readonly property real rawX: -ma.mouseX + xOffset
-                readonly property real rawY: -ma.mouseY + yOffset
+                readonly property real rawX: -ma.posX + xOffset
+                readonly property real rawY: -ma.posY + yOffset
                 readonly property real sampleScaleX: desktopTexture.textureSize.width / parent.width
                 readonly property real sampleScaleY: desktopTexture.textureSize.height / parent.height
                 x: rotation == 0 ? Math.round(rawX * sampleScaleX) / sampleScaleX : rawX
@@ -120,7 +141,7 @@ Window {
         }
 
         MultiEffect {
-            visible: Settings.zoomEnabled && mainWindow.spotOnCurrentWindow
+            visible: Settings.zoomEnabled && (mainWindow.spotOnCurrentWindow || mainWindow.mirrored)
             anchors.fill: centerRect
             source: Settings.zoomMode === "text" ? textZoom : desktopTexture
             maskEnabled: true
@@ -133,11 +154,14 @@ Window {
             MouseArea {
                 id: ma
 
-                readonly property bool calculateMapping: Settings.multiScreenOverlayEnabled && !mainWindow.spotOnCurrentWindow
+                readonly property bool calculateMapping: (Settings.multiScreenOverlayEnabled || Settings.mirrorEnabled)
+                    && !mainWindow.spotOnCurrentWindow
                 readonly property point globalPos: calculateMapping ? ProjecteurApp.currentCursorPos : Qt.point(0,0)
                 readonly property point mappedPos: calculateMapping ? mainWindow.contentItem.mapFromGlobal(globalPos.x, globalPos.y) : globalPos
-                readonly property int posX: spotOnCurrentWindow ? mouseX : mappedPos.x
-                readonly property int posY: spotOnCurrentWindow ? mouseY : mappedPos.y
+                readonly property int posX: spotOnCurrentWindow ? mouseX
+                    : (mainWindow.mirrored ? mainWindow.mirrorX : mappedPos.x)
+                readonly property int posY: spotOnCurrentWindow ? mouseY
+                    : (mainWindow.mirrored ? mainWindow.mirrorY : mappedPos.y)
 
                 cursorShape: Settings.cursor
                 anchors.fill: parent
@@ -147,7 +171,7 @@ Window {
                 onEntered: { ProjecteurApp.cursorEntered(screenId) }
                 onPositionChanged: (mouse) => {
 
-                    if (Settings.multiScreenOverlayEnabled) {
+                    if (Settings.multiScreenOverlayEnabled || Settings.mirrorEnabled) {
                         ProjecteurApp.cursorPositionChanged(
                             mainWindow.contentItem.mapToGlobal(mouse.x, mouse.y))
                     }

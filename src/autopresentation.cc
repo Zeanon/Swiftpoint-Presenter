@@ -1,0 +1,212 @@
+// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// - See LICENSE.md and README.md
+#include "autopresentation.h"
+
+#include "projecteur_main_debug.h"
+#include "settings.h"
+#include "spotlight.h"
+
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDir>
+#include <QGuiApplication>
+#include <QFile>
+#include <QScreen>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+namespace {
+  const auto scriptName = QStringLiteral("swiftpoint-presenter-activewindow");
+  const auto policyAgentService = QStringLiteral("org.kde.Solid.PowerManagement.PolicyAgent");
+  const auto policyAgentPath = QStringLiteral("/org/kde/Solid/PowerManagement/PolicyAgent");
+  const auto propertiesInterface = QStringLiteral("org.freedesktop.DBus.Properties");
+
+  QDBusMessage scriptingCall(const QString& method, const QVariantList& arguments = {})
+  {
+    auto message = QDBusMessage::createMethodCall(
+      QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
+      QStringLiteral("org.kde.kwin.Scripting"), method);
+    message.setArguments(arguments);
+    return QDBusConnection::sessionBus().call(message, QDBus::Block, 2000);
+  }
+
+  // With duplicated screens all screens show the same area: there is no separate presenter view.
+  bool hasExtendedScreens()
+  {
+    const auto screens = QGuiApplication::screens();
+    return std::any_of(screens.cbegin(), screens.cend(), [&screens](const QScreen* screen) {
+      return !screen->geometry().intersects(screens.first()->geometry());
+    });
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QObject* parent)
+  : QObject(parent)
+  , m_settings(settings)
+  , m_spotlight(spotlight)
+{
+  connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, &AutoPresentation::updateDetection);
+  connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
+          this, &AutoPresentation::updateDetection);
+  connect(m_settings, &Settings::mirrorAutoAppsChanged, this, &AutoPresentation::apply);
+  connect(m_settings, &Settings::mirrorAutoFullScreenChanged, this, &AutoPresentation::apply);
+  connect(m_settings, &Settings::mirrorAutoPresentationOnlyChanged, this, &AutoPresentation::apply);
+
+  // Apply again when screens are added, removed or rearranged (duplicated <-> extended).
+  const auto watchScreen = [this](const QScreen* screen) {
+    connect(screen, &QScreen::geometryChanged, this, &AutoPresentation::apply);
+  };
+  for (const auto screen : QGuiApplication::screens()) { watchScreen(screen); }
+  connect(qGuiApp, &QGuiApplication::screenAdded, this, [this, watchScreen](const QScreen* screen) {
+    watchScreen(screen);
+    apply();
+  });
+  connect(qGuiApp, &QGuiApplication::screenRemoved, this, &AutoPresentation::apply, Qt::QueuedConnection);
+
+  // Presentation programs block the screen locking while a slide show runs (LibreOffice with
+  // the reason "presentation"). Plasma lists these blocks and signals changes.
+  QDBusConnection::sessionBus().connect(
+    policyAgentService, policyAgentPath, propertiesInterface, QStringLiteral("PropertiesChanged"),
+    this, SLOT(updateInhibitions()));
+  updateDetection();
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::updateInhibitions()
+{
+  if (!detectionEnabled()) { return; }
+
+  auto message = QDBusMessage::createMethodCall(
+    policyAgentService, policyAgentPath, propertiesInterface, QStringLiteral("Get"));
+  message.setArguments({policyAgentService, QStringLiteral("RequestedInhibitions")});
+  const auto reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 2000);
+
+  bool running = false;
+  if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty())
+  {
+    // a(ssssu): what, who, why, mode, flags
+    const auto list = reply.arguments().first().value<QDBusVariant>().variant().value<QDBusArgument>();
+    list.beginArray();
+    while (!list.atEnd()) {
+      QString what, who, why, mode;
+      uint flags = 0;
+      list.beginStructure();
+      list >> what >> who >> why >> mode >> flags;
+      list.endStructure();
+      running = running || why.contains(QStringLiteral("present"), Qt::CaseInsensitive)
+                        || why.contains(QStringLiteral("präsent"), Qt::CaseInsensitive);
+    }
+    list.endArray();
+  }
+
+  if (running == m_presentationRunning) { return; }
+  m_presentationRunning = running;
+  apply();
+}
+
+// -------------------------------------------------------------------------------------------------
+AutoPresentation::~AutoPresentation()
+{
+  unloadScript();
+  if (m_enabledByUs) { m_settings->setMirrorEnabled(false); }
+}
+
+// -------------------------------------------------------------------------------------------------
+bool AutoPresentation::detectionEnabled() const
+{
+  return m_settings->mirrorAutoEnabled() && m_spotlight->anySpotlightDeviceConnected();
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::updateDetection()
+{
+  if (detectionEnabled()) {
+    updateInhibitions();
+    loadScript(); // reports the active window right away
+  }
+  else {
+    unloadScript();
+    m_windowClass.clear();
+    m_presentationRunning = false;
+    apply();
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::loadScript()
+{
+  if (m_scriptLoaded) { return; }
+
+  // KWin needs a file on disk.
+  const QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
+  const auto path = dir.filePath(QStringLiteral("activewindow.js"));
+  dir.mkpath(QStringLiteral("."));
+  QFile::remove(path);
+  if (!QFile::copy(QStringLiteral(":/activewindow.js"), path)) {
+    qCWarning(PROJECTEUR_MAIN_LOG) << "Could not write the KWin script to" << path;
+    return;
+  }
+
+  scriptingCall(QStringLiteral("unloadScript"), {scriptName}); // left over from a crash
+  const auto reply = scriptingCall(QStringLiteral("loadScript"), {path, scriptName});
+  if (reply.type() == QDBusMessage::ErrorMessage) {
+    qCWarning(PROJECTEUR_MAIN_LOG) << "Could not load the KWin script:" << reply.errorMessage();
+    return;
+  }
+  scriptingCall(QStringLiteral("start"));
+  m_scriptLoaded = true;
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::unloadScript()
+{
+  if (!m_scriptLoaded) { return; }
+  scriptingCall(QStringLiteral("unloadScript"), {scriptName});
+  m_scriptLoaded = false;
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::reportActiveWindow(const QString& windowClass, bool fullScreen)
+{
+  m_windowClass = windowClass;
+  m_fullScreen = fullScreen;
+
+  if (!windowClass.isEmpty()) {
+    constexpr int maxRecent = 15;
+    m_recent.removeAll(windowClass);
+    m_recent.prepend(windowClass);
+    if (m_recent.size() > maxRecent) { m_recent.resize(maxRecent); }
+  }
+  apply();
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::apply()
+{
+  const auto apps = m_settings->mirrorAutoApps();
+  const bool match = detectionEnabled()
+    && hasExtendedScreens()
+    && !m_windowClass.isEmpty()
+    && (m_fullScreen || !m_settings->mirrorAutoFullScreen())
+    && (m_presentationRunning || !m_settings->mirrorAutoPresentationOnly())
+    && std::any_of(apps.cbegin(), apps.cend(), [this](const QString& app) {
+         return m_windowClass.contains(app, Qt::CaseInsensitive);
+       });
+
+  if (match && !m_settings->mirrorEnabled()) {
+    m_enabledByUs = true;
+    m_settings->setMirrorEnabled(true);
+  }
+  else if (!match && m_enabledByUs) {
+    m_enabledByUs = false;
+    m_settings->setMirrorEnabled(false);
+  }
+
+  const bool newMatch = match && !m_matching;
+  m_matching = match;
+  if (newMatch) { emit matched(m_windowClass); }
+}
