@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QStringList>
 
+class QScreen;
 class Settings;
 class Spotlight;
 
@@ -33,6 +34,8 @@ private slots:
 private:
   bool detectionEnabled() const;
   void updateDetection();
+  void watchSystem(bool watch);
+  void watchScreen(const QScreen* screen);
   void loadScript();
   void unloadScript();
   void apply();
@@ -43,6 +46,7 @@ private:
   QString m_windowClass;
   bool m_fullScreen = false;
   bool m_scriptLoaded = false;
+  bool m_watching = false;
   bool m_presentationRunning = false;
   bool m_matching = false;
   bool m_enabledByUs = false; // only switch off what was switched on automatically

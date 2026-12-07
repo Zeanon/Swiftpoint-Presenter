@@ -97,6 +97,8 @@ private slots:
                                 const QStringList& invalidated);
 
 private:
+  void watchBatteryChanges(bool watch);
+  bool m_watchingBattery = false;
   void loadRelativePreset(int offset);
   void clearCurrentPreset();
   void emitBatteryPropertiesChanged();

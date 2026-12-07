@@ -56,22 +56,6 @@ AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QOb
   connect(m_settings, &Settings::mirrorAutoFullScreenChanged, this, &AutoPresentation::apply);
   connect(m_settings, &Settings::mirrorAutoPresentationOnlyChanged, this, &AutoPresentation::apply);
 
-  // Apply again when screens are added, removed or rearranged (duplicated <-> extended).
-  const auto watchScreen = [this](const QScreen* screen) {
-    connect(screen, &QScreen::geometryChanged, this, &AutoPresentation::apply);
-  };
-  for (const auto screen : QGuiApplication::screens()) { watchScreen(screen); }
-  connect(qGuiApp, &QGuiApplication::screenAdded, this, [this, watchScreen](const QScreen* screen) {
-    watchScreen(screen);
-    apply();
-  });
-  connect(qGuiApp, &QGuiApplication::screenRemoved, this, &AutoPresentation::apply, Qt::QueuedConnection);
-
-  // Presentation programs block the screen locking while a slide show runs (LibreOffice with
-  // the reason "presentation"). Plasma lists these blocks and signals changes.
-  QDBusConnection::sessionBus().connect(
-    policyAgentService, policyAgentPath, propertiesInterface, QStringLiteral("PropertiesChanged"),
-    this, SLOT(updateInhibitions()));
   updateDetection();
 }
 
@@ -124,6 +108,7 @@ bool AutoPresentation::detectionEnabled() const
 // -------------------------------------------------------------------------------------------------
 void AutoPresentation::updateDetection()
 {
+  watchSystem(detectionEnabled());
   if (detectionEnabled()) {
     updateInhibitions();
     loadScript(); // reports the active window right away
@@ -134,6 +119,43 @@ void AutoPresentation::updateDetection()
     m_presentationRunning = false;
     apply();
   }
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::watchScreen(const QScreen* screen)
+{
+  connect(screen, &QScreen::geometryChanged, this, &AutoPresentation::apply, Qt::UniqueConnection);
+}
+
+// -------------------------------------------------------------------------------------------------
+// Screen changes and the screen locking blocks are only of interest while detecting.
+void AutoPresentation::watchSystem(bool watch)
+{
+  if (watch == m_watching) { return; }
+  m_watching = watch;
+
+  auto bus = QDBusConnection::sessionBus();
+  const auto signal = QStringLiteral("PropertiesChanged");
+  if (!watch) {
+    bus.disconnect(policyAgentService, policyAgentPath, propertiesInterface, signal,
+                   this, SLOT(updateInhibitions()));
+    disconnect(qGuiApp, nullptr, this, nullptr);
+    for (const auto screen : QGuiApplication::screens()) { disconnect(screen, nullptr, this, nullptr); }
+    return;
+  }
+
+  // Apply again when screens are added, removed or rearranged (duplicated <-> extended).
+  for (const auto screen : QGuiApplication::screens()) { watchScreen(screen); }
+  connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](const QScreen* screen) {
+    watchScreen(screen);
+    apply();
+  });
+  connect(qGuiApp, &QGuiApplication::screenRemoved, this, &AutoPresentation::apply, Qt::QueuedConnection);
+
+  // Presentation programs block the screen locking while a slide show runs (LibreOffice with
+  // the reason "presentation"). Plasma lists these blocks and signals changes.
+  bus.connect(policyAgentService, policyAgentPath, propertiesInterface, signal,
+              this, SLOT(updateInhibitions()));
 }
 
 // -------------------------------------------------------------------------------------------------

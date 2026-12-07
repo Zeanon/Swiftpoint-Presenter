@@ -70,12 +70,6 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
 {
   new ProjecteurControlAdaptor(this);
 
-  // Battery level changes of Bluetooth devices (BlueZ Battery1 interface).
-  QDBusConnection::systemBus().connect(
-    QStringLiteral("org.bluez"), QString(), QStringLiteral("org.freedesktop.DBus.Properties"),
-    QStringLiteral("PropertiesChanged"), this,
-    SLOT(onBluezPropertiesChanged(QString,QVariantMap,QStringList)));
-
   connect(m_settings, &Settings::overlayDisabledChanged, this, [this](bool disabled) {
     const bool enabled = !disabled;
     emit overlayEnabledChanged(enabled);
@@ -116,6 +110,9 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
     emitBatteryPropertiesChanged();
   };
   connect(m_spotlight, &Spotlight::deviceConnected, this, updateConnectedDevices);
+  connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
+          this, &ProjecteurControl::watchBatteryChanges);
+  watchBatteryChanges(m_spotlight->anySpotlightDeviceConnected());
   // deviceDisconnected is emitted before the device is removed from the list, so defer the update.
   connect(m_spotlight, &Spotlight::deviceDisconnected, this,
           [this, updateConnectedDevices]() { QTimer::singleShot(0, this, updateConnectedDevices); });
@@ -361,6 +358,26 @@ void ProjecteurControl::clearCurrentPreset()
   m_currentPreset.clear();
   emit currentPresetChanged(m_currentPreset);
   emitPropertiesChanged({{QStringLiteral("CurrentPreset"), m_currentPreset}});
+}
+
+// Battery level changes of Bluetooth devices (BlueZ Battery1 interface). BlueZ reports changes
+// of every Bluetooth device, so only listen while a presenter is connected.
+void ProjecteurControl::watchBatteryChanges(bool watch)
+{
+  if (watch == m_watchingBattery) { return; }
+  m_watchingBattery = watch;
+
+  const auto service = QStringLiteral("org.bluez");
+  const auto interface = QStringLiteral("org.freedesktop.DBus.Properties");
+  const auto signal = QStringLiteral("PropertiesChanged");
+  const auto slot = SLOT(onBluezPropertiesChanged(QString,QVariantMap,QStringList));
+  auto bus = QDBusConnection::systemBus();
+  if (watch) {
+    bus.connect(service, QString(), interface, signal, this, slot);
+  }
+  else {
+    bus.disconnect(service, QString(), interface, signal, this, slot);
+  }
 }
 
 void ProjecteurControl::onBluezPropertiesChanged(const QString& interface, const QVariantMap&,
