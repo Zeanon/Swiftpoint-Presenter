@@ -36,6 +36,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QQmlPropertyMap>
+#include <QRegularExpression>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QStyle>
@@ -218,7 +219,11 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   const auto screenCombo = new QComboBox(page);
   form->addRow(i18n("Presentation screen"), screenCombo);
   const auto areaButton = new QPushButton(i18n("Select preview area…"), page);
-  const auto areaLabel = new QLabel(page);
+  const auto areaEdit = new QLineEdit(page);
+  areaEdit->setObjectName(QStringLiteral("previewAreaEdit"));
+  areaEdit->setPlaceholderText(i18n("No area selected (x, y, width, height)"));
+  areaEdit->setToolTip(i18n("Preview area as x, y, width, height in desktop coordinates. "
+                            "Press Enter to apply, leave empty to remove the area."));
   const auto resetButton = new QPushButton(i18n("Reset"), page);
   resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
   resetButton->setToolTip(i18n("Remove the selected preview area."));
@@ -228,7 +233,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     if (m_detectionLabel) { m_detectionLabel->clear(); }
   });
   const auto areaRow = new QHBoxLayout();
-  areaRow->addWidget(areaLabel, 1);
+  areaRow->addWidget(areaEdit, 1);
   areaRow->addWidget(resetButton);
   form->addRow(areaButton, areaRow);
   const auto detectButton = new QPushButton(i18n("Detect automatically"), page);
@@ -311,9 +316,22 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     }
     screenCombo->setCurrentIndex(screenCombo->findData(settings->mirrorTargetScreen()));
   };
-  const auto updateArea = [areaLabel](const QRect& r) {
-    areaLabel->setText(r.isEmpty() ? i18n("No area selected")
-      : QStringLiteral("%1×%2 @ %3,%4").arg(r.width()).arg(r.height()).arg(r.x()).arg(r.y()));
+  const auto updateArea = [areaEdit](const QRect& r) {
+    areaEdit->setText(r.isEmpty() ? QString()
+      : QStringLiteral("%1, %2, %3, %4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height()));
+  };
+  const auto storeArea = [this, settings, areaEdit, updateArea]() {
+    if (!areaEdit->isModified()) { return; }
+    static const QRegularExpression format(
+      QStringLiteral("^\\s*(-?\\d{1,6})\\s*,\\s*(-?\\d{1,6})\\s*,\\s*(\\d{1,6})\\s*,\\s*(\\d{1,6})\\s*$"));
+    const auto text = areaEdit->text();
+    const auto match = format.match(text);
+    const QRect area(match.captured(1).toInt(), match.captured(2).toInt(),
+                     match.captured(3).toInt(), match.captured(4).toInt());
+    if (text.trimmed().isEmpty()) { settings->setMirrorSourceRect(QRect()); }
+    else if (match.hasMatch() && !area.isEmpty()) { settings->setMirrorSourceRect(area); }
+    if (m_detectionLabel) { m_detectionLabel->clear(); }
+    updateArea(settings->mirrorSourceRect()); // normalizes the text, reverts invalid input
   };
   fillScreens();
   updateArea(settings->mirrorSourceRect());
@@ -326,7 +344,8 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
           [settings, screenCombo](int index) {
     settings->setMirrorTargetScreen(screenCombo->itemData(index).toString());
   });
-  connect(settings, &Settings::mirrorSourceRectChanged, areaLabel, updateArea);
+  connect(areaEdit, &QLineEdit::editingFinished, settings, storeArea);
+  connect(settings, &Settings::mirrorSourceRectChanged, areaEdit, updateArea);
   connect(settings, &Settings::mirrorSourceRectChanged, resetButton,
           [resetButton](const QRect& r) { resetButton->setEnabled(!r.isEmpty()); });
   connect(areaButton, &QPushButton::clicked, this, &PreferencesDialog::selectPreviewAreaRequested);
@@ -997,6 +1016,12 @@ void PreferencesDialog::keyPressEvent(QKeyEvent* e)
       this->showMinimized();
       return;
     }
+  }
+  // Enter only applies a text field; it must not press the default button and close the dialog.
+  if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter)
+      && qobject_cast<QLineEdit*>(focusWidget()))
+  {
+    return;
   }
   KConfigDialog::keyPressEvent(e);
 }

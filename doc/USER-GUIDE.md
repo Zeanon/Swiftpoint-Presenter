@@ -136,6 +136,8 @@ screen is searched in a screenshot of the other screen. **Detect automatically**
 the same on request. Slides without any content (for example completely black) cannot
 be located; steps 2 and 3 above set the area by hand.
 
+The text field next to **Select preview area…** shows the area as `x, y, width,
+height` in desktop coordinates. Edit the values and press Enter to adjust it by hand.
 **Reset** removes the selected area.
 
 Select the area again if the presenter view layout or the screen arrangement changes.
