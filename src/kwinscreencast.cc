@@ -1,9 +1,9 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "kwinscreencast.h"
 
-#include "projecteur_desktop_debug.h"
+#include "presenter_desktop_debug.h"
 
 #include <QScreen>
 
@@ -43,7 +43,7 @@ void KWinScreencastStream::zkde_screencast_stream_unstable_v1_failed(
 {
   m_error = error;
   emit errorChanged();
-  qCWarning(PROJECTEUR_DESKTOP_LOG).noquote()
+  qCWarning(PRESENTER_DESKTOP_LOG).noquote()
     << QStringLiteral("KWin screencast failed: %1").arg(error);
 }
 

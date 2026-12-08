@@ -5,8 +5,8 @@
     <project_license>MIT</project_license>
     <name>Swiftpoint Presenter</name>
     <summary>Virtual pointer for the Swiftpoint ProPoint</summary>
-    <developer id="io.github.gbin">
-        <name>Guillaume Binet and Projecteur contributors</name>
+    <developer id="io.github.zeanon">
+        <name>Zeanon, Guillaume Binet and Projecteur/Swiftpoint Presenter contributors</name>
     </developer>
     <launchable type="desktop-id">org.swiftpoint.Presenter.desktop</launchable>
     <content_rating type="oars-1.1" />
@@ -29,7 +29,7 @@
     <screenshots>
         <screenshot type="default">
             <caption>Highlight virtual pointer effect</caption>
-            <image type="source" width="867" height="775">https://raw.githubusercontent.com/gbin/Projecteur/develop/doc/screenshot-spot.png</image>
+            <image type="source" width="867" height="775">https://raw.githubusercontent.com/Zeanon/Swiftpoint-Presenter/develop/doc/screenshot-spot.png</image>
         </screenshot>
     </screenshots>
     <categories>

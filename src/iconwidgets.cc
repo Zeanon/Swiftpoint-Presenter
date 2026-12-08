@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "iconwidgets.h"
@@ -18,7 +18,7 @@ namespace  {
 IconButton::IconButton(Font::Icon symbol, QWidget* parent)
   : QToolButton(parent)
 {
-  QFont iconFont("projecteur-icons");
+  QFont iconFont("swiftpoint-presenter-icons");
   iconFont.setPointSizeF(font().pointSizeF());
 
   setFont(iconFont);
@@ -35,7 +35,7 @@ IconButton::IconButton(Font::Icon symbol, QWidget* parent)
 IconLabel::IconLabel(Font::Icon symbol, QWidget* parent)
   : QLabel(QChar(static_cast<char16_t>(symbol)), parent)
 {
-  QFont iconFont("projecteur-icons");
+  QFont iconFont("swiftpoint-presenter-icons");
   iconFont.setPixelSize(defaultIconLabelSize);
   setFont(iconFont);
 }

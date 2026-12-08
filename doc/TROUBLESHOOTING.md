@@ -1,7 +1,7 @@
 # Troubleshooting Swiftpoint Presenter
 
 Start with the checks below. If you still need help, open an issue in the
-[Projecteur issue tracker](https://github.com/Zeanon/Swiftpoint-Presenter/issues) and
+[Swiftpoint Presenter issue tracker](https://github.com/Zeanon/Swiftpoint-Presenter/issues) and
 include:
 
 ```sh

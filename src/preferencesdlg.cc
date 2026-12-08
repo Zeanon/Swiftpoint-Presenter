@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "preferencesdlg.h"
@@ -73,7 +73,7 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
 {
   setAttribute(Qt::WA_DeleteOnClose, false);
   setWindowTitle(QCoreApplication::applicationName() + " - " + i18n("Preferences"));
-  setWindowIcon(QIcon(":/icons/projecteur-tray.svg"));
+  setWindowIcon(QIcon(":/icons/swiftpoint-presenter-tray.svg"));
   setFaceType(KPageDialog::Tabbed);
 
   setDialogMode(dialogMode);

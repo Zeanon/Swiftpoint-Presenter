@@ -36,7 +36,9 @@ sudo rm -f "$prefix/bin/projecteur" \
   "$prefix/lib/udev/rules.d/55-projecteur.rules" /etc/udev/rules.d/55-projecteur.rules \
   "$prefix"/lib/*/qt6/plugins/plasma/applets/org.projecteur.Projecteur.so \
   "$prefix"/lib/qt6/plugins/plasma/applets/org.projecteur.Projecteur.so \
-  "$prefix/share/knotifications6/projecteur.notifyrc"
+  "$prefix/share/knotifications6/projecteur.notifyrc" \
+  "$prefix/share/qlogging-categories6/projecteur.categories" \
+  "$prefix/share/qlogging-categories6/projecteur.renamecategories"
 
 sudo cmake --install "$build_dir"
 sudo udevadm control --reload-rules

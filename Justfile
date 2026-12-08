@@ -9,7 +9,7 @@ package_dir := build_dir / "packages"
 default:
     @just --list
 
-# Compile Projecteur.
+# Compile Swiftpoint Presenter.
 build: _require-arch deps
     cmake -S "{{ project_root }}" -B "{{ build_dir }}" \
         -DCMAKE_BUILD_TYPE=Release \
@@ -35,7 +35,7 @@ package: _require-arch deps
     install -m 0644 "$root/packaging/arch/PKGBUILD" "$stage/PKGBUILD"
 
     cmake -S "$root" -B "$stage/version-build" -DPACKAGE_TARGETS=OFF
-    cp "$stage/version-build/version-string.archlinux" "$stage/projecteur-pkgver"
+    cp "$stage/version-build/version-string.archlinux" "$stage/swiftpoint-presenter-pkgver"
 
     git -C "$root" ls-files --cached --others --exclude-standard -z \
         | while IFS= read -r -d '' path; do
@@ -44,8 +44,8 @@ package: _require-arch deps
             fi
         done \
         | tar -C "$root" --null --no-recursion --files-from=- \
-            --transform='s,^,projecteur-local/,' \
-            -czf "$stage/projecteur-local.tar.gz"
+            --transform='s,^,swiftpoint-presenter-local/,' \
+            -czf "$stage/swiftpoint-presenter-local.tar.gz"
 
     (
         cd "$stage"
@@ -63,8 +63,8 @@ package: _require-arch deps
         PKGDEST="$packages" makepkg --packagelist
     )
 
-# Build, package, and install Projecteur through pacman.
-install: _stop-projecteur build package
+# Build, package, and install Swiftpoint Presenter through pacman.
+install: _stop-swiftpoint-presenter build package
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -104,7 +104,7 @@ install: _stop-projecteur build package
         string:org.swiftpoint.Presenter \
         uint32:0 >/dev/null
 
-_stop-projecteur:
+_stop-swiftpoint-presenter:
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -138,7 +138,7 @@ _stop-projecteur:
     done
 
     # Older or unhealthy instances may own the well-known name without exporting
-    # the control object. Resolve the exact owner and terminate only a Projecteur
+    # the control object. Resolve the exact owner and terminate only a Swiftpoint Presenter
     # process, rather than allowing a stale binary to survive the package upgrade.
     owner_pid_reply="$({
         dbus-send --session --print-reply=literal \
@@ -171,10 +171,10 @@ _stop-projecteur:
                 string:"$service_name"
         } 2>/dev/null || true)"
     fi
-    echo "error: Projecteur did not release $service_name (owner: ${owner_pid_reply:-unknown})." >&2
+    echo "error: Swiftpoint Presenter did not release $service_name (owner: ${owner_pid_reply:-unknown})." >&2
     exit 1
 
-# Install the compiler and Projecteur build dependencies.
+# Install the compiler and Swiftpoint Presenter build dependencies.
 deps: _require-arch
     #!/usr/bin/env bash
     set -euo pipefail

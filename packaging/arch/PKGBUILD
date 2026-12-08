@@ -1,9 +1,9 @@
-# Local development package for Projecteur.
+# Local development package for Swiftpoint Presenter.
 #
 # `just package` creates the two local sources below in a staging directory,
 # updates their checksums, and invokes makepkg there.
 
-pkgname=projecteur
+pkgname=swiftpoint-presenter
 pkgver=0
 pkgrel=1
 pkgdesc='Virtual laser pointer for inertial pointer devices on KDE Plasma Wayland'
@@ -38,8 +38,8 @@ makedepends=(
   'qt6-shadertools>=6.10'
 )
 source=(
-  'projecteur-local.tar.gz'
-  'projecteur-pkgver'
+  'swiftpoint-presenter-local.tar.gz'
+  'swiftpoint-presenter-pkgver'
 )
 sha256sums=(
   'SKIP'
@@ -47,11 +47,11 @@ sha256sums=(
 )
 
 pkgver() {
-  cat "$srcdir/projecteur-pkgver"
+  cat "$srcdir/swiftpoint-presenter-pkgver"
 }
 
 build() {
-  cmake -S projecteur-local -B build \
+  cmake -S swiftpoint-presenter-local -B build \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_INSTALL_UDEVRULESDIR=/usr/lib/udev/rules.d \
@@ -61,6 +61,6 @@ build() {
 
 package() {
   DESTDIR="$pkgdir" cmake --install build
-  install -Dm644 projecteur-local/LICENSE.md \
+  install -Dm644 swiftpoint-presenter-local/LICENSE.md \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

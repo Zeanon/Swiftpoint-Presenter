@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 #pragma once
 
@@ -11,7 +11,7 @@
 class QDBusServiceWatcher;
 class OrgSwiftpointPresenterInterface;
 
-class ProjecteurApplet : public Plasma::Applet
+class PresenterApplet : public Plasma::Applet
 {
   Q_OBJECT
   Q_PROPERTY(bool serviceAvailable READ serviceAvailable NOTIFY serviceAvailableChanged)
@@ -36,7 +36,7 @@ class ProjecteurApplet : public Plasma::Applet
   Q_PROPERTY(QVariantMap presentation READ presentation NOTIFY presentationChanged)
 
 public:
-  ProjecteurApplet(QObject* parent, const KPluginMetaData& data, const QVariantList& args);
+  PresenterApplet(QObject* parent, const KPluginMetaData& data, const QVariantList& args);
 
   bool serviceAvailable() const { return m_serviceAvailable; }
   bool timerAvailable() const { return m_timerAvailable; }
@@ -72,7 +72,7 @@ public:
   Q_INVOKABLE void setTimerDurationSeconds(int seconds);
   Q_INVOKABLE void showPreferences();
   Q_INVOKABLE void showAbout();
-  Q_INVOKABLE void quitProjecteur();
+  Q_INVOKABLE void quitPresenter();
 
 signals:
   void serviceAvailableChanged();

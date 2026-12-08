@@ -1,4 +1,4 @@
-# Container for building the Projecteur package
+# Container for building the Swiftpoint Presenter package
 
 FROM archlinux
 

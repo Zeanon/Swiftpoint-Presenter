@@ -1,8 +1,8 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 #include "autopresentation.h"
 
-#include "projecteur_main_debug.h"
+#include "presenter_main_debug.h"
 #include "settings.h"
 #include "spotlight.h"
 
@@ -177,14 +177,14 @@ void AutoPresentation::loadScript()
   dir.mkpath(QStringLiteral("."));
   QFile::remove(path);
   if (!QFile::copy(QStringLiteral(":/activewindow.js"), path)) {
-    qCWarning(PROJECTEUR_MAIN_LOG) << "Could not write the KWin script to" << path;
+    qCWarning(PRESENTER_MAIN_LOG) << "Could not write the KWin script to" << path;
     return;
   }
 
   scriptingCall(QStringLiteral("unloadScript"), {scriptName}); // left over from a crash
   const auto reply = scriptingCall(QStringLiteral("loadScript"), {path, scriptName});
   if (reply.type() == QDBusMessage::ErrorMessage) {
-    qCWarning(PROJECTEUR_MAIN_LOG) << "Could not load the KWin script:" << reply.errorMessage();
+    qCWarning(PRESENTER_MAIN_LOG) << "Could not load the KWin script:" << reply.errorMessage();
     return;
   }
   scriptingCall(QStringLiteral("start"));

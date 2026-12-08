@@ -1,11 +1,11 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 #pragma once
 
 #include <QQuickPaintedItem>
 #include <QPixmap>
 
-class ProjecteurImage : public QQuickPaintedItem
+class PresenterImage : public QQuickPaintedItem
 {
   Q_OBJECT
   Q_PROPERTY(QPixmap pixmap READ pixmap WRITE setPixmap)
@@ -13,8 +13,8 @@ class ProjecteurImage : public QQuickPaintedItem
 public:
   static int qmlRegister();
 
-  explicit ProjecteurImage(QQuickItem *parent = nullptr);
-  virtual ~ProjecteurImage() override = default;
+  explicit PresenterImage(QQuickItem *parent = nullptr);
+  virtual ~PresenterImage() override = default;
 
   virtual void paint(QPainter *painter) override;
   void setPixmap(QPixmap pm);

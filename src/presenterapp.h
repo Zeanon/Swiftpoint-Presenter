@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 #pragma once
 
@@ -16,14 +16,14 @@ class KDBusService;
 class LinuxDesktop;
 class PreferencesDialog;
 class PresentationTimer;
-class ProjecteurControl;
+class PresenterControl;
 class AutoPresentation;
 class QQmlApplicationEngine;
 class QQmlComponent;
 class Settings;
 class Spotlight;
 
-class ProjecteurApplication : public QApplication
+class PresenterApplication : public QApplication
 {
   Q_OBJECT
   Q_PROPERTY(bool overlayVisible READ overlayVisible NOTIFY overlayVisibleChanged)
@@ -43,8 +43,8 @@ public:
     std::vector<SupportedDevice> additionalDevices;
   };
 
-  explicit ProjecteurApplication(int &argc, char **argv, const Options& options);
-  virtual ~ProjecteurApplication() override;
+  explicit PresenterApplication(int &argc, char **argv, const Options& options);
+  virtual ~PresenterApplication() override;
 
   KDBusService* dbusService() const { return m_dbusService; }
   bool isPrimaryInstance() const { return m_primaryInstance; }
@@ -76,7 +76,7 @@ public slots:
   void closeAreaSelection();
 
 private:
-  friend class ProjecteurControl;
+  friend class PresenterControl;
 
   void applyCommand(const QString& command);
   void showAndActivate(QWidget* widget);
@@ -104,7 +104,7 @@ private:
   QPointer<KAboutApplicationDialog> m_aboutDialog;
   KActionCollection* m_actionCollection = nullptr;
   KDBusService* m_dbusService = nullptr;
-  ProjecteurControl* m_control = nullptr;
+  PresenterControl* m_control = nullptr;
   Settings* m_settings = nullptr;
   Spotlight* m_spotlight = nullptr;
   PresentationTimer* m_presentationTimer = nullptr;

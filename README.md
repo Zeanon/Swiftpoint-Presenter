@@ -177,7 +177,7 @@ with the output of `swiftpoint-presenter --fullversion` and `swiftpoint-presente
 Swiftpoint Presenter was created by Jahn Fuchs and transferred to Guillaume Binet in 2026.
 The current development line adds a native Plasma 6 experience, a
 Wayland-native overlay and live zoom pipeline.
-Please report problems in the [Projecteur issue tracker](https://github.com/Zeanon/Swiftpoint-Presenter/issues).
+Please report problems in the [Swiftpoint Presenter issue tracker](https://github.com/Zeanon/Swiftpoint-Presenter/issues).
 
 ## License
 

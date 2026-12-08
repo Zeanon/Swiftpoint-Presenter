@@ -1,9 +1,9 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
-#include "projecteurapplet.h"
+#include "presenterapplet.h"
 
-#include "projecteurcontrolinterface.h"
+#include "presentercontrolinterface.h"
 
 #include <KPluginFactory>
 
@@ -18,7 +18,7 @@ constexpr auto serviceName = "org.swiftpoint.Presenter";
 constexpr auto objectPath = "/org/swiftpoint/Presenter/Control";
 }
 
-ProjecteurApplet::ProjecteurApplet(QObject* parent, const KPluginMetaData& data,
+PresenterApplet::PresenterApplet(QObject* parent, const KPluginMetaData& data,
                                    const QVariantList& args)
   : Plasma::Applet(parent, data, args)
   , m_serviceWatcher(new QDBusServiceWatcher(
@@ -27,9 +27,9 @@ ProjecteurApplet::ProjecteurApplet(QObject* parent, const KPluginMetaData& data,
       this))
 {
   connect(m_serviceWatcher, &QDBusServiceWatcher::serviceRegistered,
-          this, &ProjecteurApplet::serviceRegistered);
+          this, &PresenterApplet::serviceRegistered);
   connect(m_serviceWatcher, &QDBusServiceWatcher::serviceUnregistered,
-          this, &ProjecteurApplet::serviceUnregistered);
+          this, &PresenterApplet::serviceUnregistered);
 
   const auto bus = QDBusConnection::sessionBus();
   const auto registered = bus.interface()->isServiceRegistered(QString::fromLatin1(serviceName));
@@ -38,94 +38,94 @@ ProjecteurApplet::ProjecteurApplet(QObject* parent, const KPluginMetaData& data,
   }
 }
 
-void ProjecteurApplet::setDeviceNotification(bool enabled)
+void PresenterApplet::setDeviceNotification(bool enabled)
 {
   if (m_interface) { m_interface->SetDeviceNotification(enabled); }
 }
 
-void ProjecteurApplet::setOverlayToggleNotification(bool enabled)
+void PresenterApplet::setOverlayToggleNotification(bool enabled)
 {
   if (m_interface) { m_interface->SetOverlayToggleNotification(enabled); }
 }
 
-void ProjecteurApplet::setOverlayEnabled(bool enabled)
+void PresenterApplet::setOverlayEnabled(bool enabled)
 {
   if (m_interface) { m_interface->SetOverlayEnabled(enabled); }
 }
 
-void ProjecteurApplet::setSpotlightActive(bool active)
+void PresenterApplet::setSpotlightActive(bool active)
 {
   if (m_interface) { m_interface->SetSpotlightActive(active); }
 }
 
-void ProjecteurApplet::loadPreset(const QString& preset)
+void PresenterApplet::loadPreset(const QString& preset)
 {
   if (m_interface) { m_interface->LoadPreset(preset); }
 }
 
-void ProjecteurApplet::setTimerEnabled(bool enabled)
+void PresenterApplet::setTimerEnabled(bool enabled)
 {
   if (m_interface) { m_interface->SetTimerEnabled(enabled); }
 }
 
-void ProjecteurApplet::startTimer()
+void PresenterApplet::startTimer()
 {
   if (m_interface) { m_interface->StartTimer(); }
 }
 
-void ProjecteurApplet::restartTimer()
+void PresenterApplet::restartTimer()
 {
   if (m_interface) { m_interface->RestartTimer(); }
 }
 
-void ProjecteurApplet::resetTimer()
+void PresenterApplet::resetTimer()
 {
   if (m_interface) { m_interface->ResetTimer(); }
 }
 
-void ProjecteurApplet::setTimerDurationSeconds(int seconds)
+void PresenterApplet::setTimerDurationSeconds(int seconds)
 {
   if (m_interface) { m_interface->SetTimerDurationSeconds(seconds); }
 }
 
-void ProjecteurApplet::showPreferences()
+void PresenterApplet::showPreferences()
 {
   if (m_interface) { m_interface->ShowPreferences(); }
 }
 
-void ProjecteurApplet::showAbout()
+void PresenterApplet::showAbout()
 {
   if (m_interface) { m_interface->ShowAbout(); }
 }
 
-void ProjecteurApplet::quitProjecteur()
+void PresenterApplet::quitPresenter()
 {
   if (m_interface) { m_interface->Quit(); }
 }
 
-void ProjecteurApplet::setPresentationSetting(const QString& key, const QVariant& value)
+void PresenterApplet::setPresentationSetting(const QString& key, const QVariant& value)
 {
   if (m_interface) { m_interface->SetPresentationSetting(key, QDBusVariant(value)); }
 }
 
-void ProjecteurApplet::selectPreviewArea()
+void PresenterApplet::selectPreviewArea()
 {
   if (m_interface) { m_interface->SelectPreviewArea(); }
 }
 
-void ProjecteurApplet::detectPreviewArea()
+void PresenterApplet::detectPreviewArea()
 {
   if (m_interface) { m_interface->DetectPreviewArea(); }
 }
 
-void ProjecteurApplet::remotePresentationSettingsChanged(const QVariantMap& settings)
+void PresenterApplet::remotePresentationSettingsChanged(const QVariantMap& settings)
 {
   if (m_presentation == settings) { return; }
   m_presentation = settings;
   emit presentationChanged();
 }
 
-void ProjecteurApplet::serviceRegistered(const QString& service)
+void PresenterApplet::serviceRegistered(const QString& service)
 {
   if (service != QString::fromLatin1(serviceName)) { return; }
   createInterface();
@@ -133,10 +133,10 @@ void ProjecteurApplet::serviceRegistered(const QString& service)
     m_serviceAvailable = true;
     emit serviceAvailableChanged();
   }
-  QTimer::singleShot(0, this, &ProjecteurApplet::refresh);
+  QTimer::singleShot(0, this, &PresenterApplet::refresh);
 }
 
-void ProjecteurApplet::serviceUnregistered(const QString& service)
+void PresenterApplet::serviceUnregistered(const QString& service)
 {
   if (service != QString::fromLatin1(serviceName)) { return; }
   delete m_interface;
@@ -148,98 +148,98 @@ void ProjecteurApplet::serviceUnregistered(const QString& service)
   resetState();
 }
 
-void ProjecteurApplet::remoteDeviceNotificationChanged(bool enabled)
+void PresenterApplet::remoteDeviceNotificationChanged(bool enabled)
 {
   if (m_deviceNotification == enabled) { return; }
   m_deviceNotification = enabled;
   emit deviceNotificationChanged();
 }
 
-void ProjecteurApplet::remoteOverlayToggleNotificationChanged(bool enabled)
+void PresenterApplet::remoteOverlayToggleNotificationChanged(bool enabled)
 {
   if (m_overlayToggleNotification == enabled) { return; }
   m_overlayToggleNotification = enabled;
   emit overlayToggleNotificationChanged();
 }
 
-void ProjecteurApplet::remoteOverlayEnabledChanged(bool enabled)
+void PresenterApplet::remoteOverlayEnabledChanged(bool enabled)
 {
   if (m_overlayEnabled == enabled) { return; }
   m_overlayEnabled = enabled;
   emit overlayEnabledChanged();
 }
 
-void ProjecteurApplet::remoteSpotlightActiveChanged(bool active)
+void PresenterApplet::remoteSpotlightActiveChanged(bool active)
 {
   if (m_spotlightActive == active) { return; }
   m_spotlightActive = active;
   emit spotlightActiveChanged();
 }
 
-void ProjecteurApplet::remoteConnectedDevicesChanged(const QStringList& devices)
+void PresenterApplet::remoteConnectedDevicesChanged(const QStringList& devices)
 {
   if (m_connectedDevices == devices) { return; }
   m_connectedDevices = devices;
   emit connectedDevicesChanged();
 }
 
-void ProjecteurApplet::remoteConnectedDeviceBatteryLevelsChanged(const QList<int>& levels)
+void PresenterApplet::remoteConnectedDeviceBatteryLevelsChanged(const QList<int>& levels)
 {
   if (m_connectedDeviceBatteryLevels == levels) { return; }
   m_connectedDeviceBatteryLevels = levels;
   emit connectedDeviceBatteryLevelsChanged();
 }
 
-void ProjecteurApplet::remoteConnectedDeviceBatteryStatusesChanged(const QStringList& statuses)
+void PresenterApplet::remoteConnectedDeviceBatteryStatusesChanged(const QStringList& statuses)
 {
   if (m_connectedDeviceBatteryStatuses == statuses) { return; }
   m_connectedDeviceBatteryStatuses = statuses;
   emit connectedDeviceBatteryStatusesChanged();
 }
 
-void ProjecteurApplet::remotePresetsChanged(const QStringList& presets)
+void PresenterApplet::remotePresetsChanged(const QStringList& presets)
 {
   if (m_presets == presets) { return; }
   m_presets = presets;
   emit presetsChanged();
 }
 
-void ProjecteurApplet::remoteCurrentPresetChanged(const QString& preset)
+void PresenterApplet::remoteCurrentPresetChanged(const QString& preset)
 {
   if (m_currentPreset == preset) { return; }
   m_currentPreset = preset;
   emit currentPresetChanged();
 }
 
-void ProjecteurApplet::remoteTimerEnabledChanged(bool enabled)
+void PresenterApplet::remoteTimerEnabledChanged(bool enabled)
 {
   if (m_timerEnabled == enabled) { return; }
   m_timerEnabled = enabled;
   emit timerEnabledChanged();
 }
 
-void ProjecteurApplet::remoteTimerStateChanged(const QString& state)
+void PresenterApplet::remoteTimerStateChanged(const QString& state)
 {
   if (m_timerState == state) { return; }
   m_timerState = state;
   emit timerStateChanged();
 }
 
-void ProjecteurApplet::remoteTimerDurationSecondsChanged(int seconds)
+void PresenterApplet::remoteTimerDurationSecondsChanged(int seconds)
 {
   if (m_timerDurationSeconds == seconds) { return; }
   m_timerDurationSeconds = seconds;
   emit timerDurationSecondsChanged();
 }
 
-void ProjecteurApplet::remoteTimerRemainingSecondsChanged(int seconds)
+void PresenterApplet::remoteTimerRemainingSecondsChanged(int seconds)
 {
   if (m_timerRemainingSeconds == seconds) { return; }
   m_timerRemainingSeconds = seconds;
   emit timerRemainingSecondsChanged();
 }
 
-void ProjecteurApplet::createInterface()
+void PresenterApplet::createInterface()
 {
   delete m_interface;
   m_interface = new OrgSwiftpointPresenterInterface(
@@ -247,38 +247,38 @@ void ProjecteurApplet::createInterface()
     QDBusConnection::sessionBus(), this);
 
   connect(m_interface, &OrgSwiftpointPresenterInterface::deviceNotificationChanged,
-          this, &ProjecteurApplet::remoteDeviceNotificationChanged);
+          this, &PresenterApplet::remoteDeviceNotificationChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::overlayToggleNotificationChanged,
-          this, &ProjecteurApplet::remoteOverlayToggleNotificationChanged);
+          this, &PresenterApplet::remoteOverlayToggleNotificationChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::overlayEnabledChanged,
-          this, &ProjecteurApplet::remoteOverlayEnabledChanged);
+          this, &PresenterApplet::remoteOverlayEnabledChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::spotlightActiveChanged,
-          this, &ProjecteurApplet::remoteSpotlightActiveChanged);
+          this, &PresenterApplet::remoteSpotlightActiveChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::connectedDevicesChanged,
-          this, &ProjecteurApplet::remoteConnectedDevicesChanged);
+          this, &PresenterApplet::remoteConnectedDevicesChanged);
   connect(m_interface,
           &OrgSwiftpointPresenterInterface::connectedDeviceBatteryLevelsChanged,
-          this, &ProjecteurApplet::remoteConnectedDeviceBatteryLevelsChanged);
+          this, &PresenterApplet::remoteConnectedDeviceBatteryLevelsChanged);
   connect(m_interface,
           &OrgSwiftpointPresenterInterface::connectedDeviceBatteryStatusesChanged,
-          this, &ProjecteurApplet::remoteConnectedDeviceBatteryStatusesChanged);
+          this, &PresenterApplet::remoteConnectedDeviceBatteryStatusesChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::presetsChanged,
-          this, &ProjecteurApplet::remotePresetsChanged);
+          this, &PresenterApplet::remotePresetsChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::currentPresetChanged,
-          this, &ProjecteurApplet::remoteCurrentPresetChanged);
+          this, &PresenterApplet::remoteCurrentPresetChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::timerEnabledChanged,
-          this, &ProjecteurApplet::remoteTimerEnabledChanged);
+          this, &PresenterApplet::remoteTimerEnabledChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::timerStateChanged,
-          this, &ProjecteurApplet::remoteTimerStateChanged);
+          this, &PresenterApplet::remoteTimerStateChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::timerDurationSecondsChanged,
-          this, &ProjecteurApplet::remoteTimerDurationSecondsChanged);
+          this, &PresenterApplet::remoteTimerDurationSecondsChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::timerRemainingSecondsChanged,
-          this, &ProjecteurApplet::remoteTimerRemainingSecondsChanged);
+          this, &PresenterApplet::remoteTimerRemainingSecondsChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::presentationSettingsChanged,
-          this, &ProjecteurApplet::remotePresentationSettingsChanged);
+          this, &PresenterApplet::remotePresentationSettingsChanged);
 }
 
-void ProjecteurApplet::refresh()
+void PresenterApplet::refresh()
 {
   if (!m_interface || !m_interface->isValid()) { return; }
 
@@ -307,7 +307,7 @@ void ProjecteurApplet::refresh()
   remotePresentationSettingsChanged(m_interface->presentationSettings());
 }
 
-void ProjecteurApplet::resetState()
+void PresenterApplet::resetState()
 {
   if (!m_trayVisible) {
     m_trayVisible = true;
@@ -333,6 +333,6 @@ void ProjecteurApplet::resetState()
   remotePresentationSettingsChanged({});
 }
 
-K_PLUGIN_CLASS_WITH_JSON(ProjecteurApplet, "metadata.json")
+K_PLUGIN_CLASS_WITH_JSON(PresenterApplet, "metadata.json")
 
-#include "projecteurapplet.moc"
+#include "presenterapplet.moc"

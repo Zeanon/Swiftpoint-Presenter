@@ -1,13 +1,13 @@
 # Set up permissions for non root users to open the Swiftpoint ProPoint
-# (USB receiver and Bluetooth). Enables the Projecteur application to access the device.
+# (USB receiver and Bluetooth). Enables the Swiftpoint Presenter application to access the device.
 
-# Copy the generated file `55-projecteur.rules` from the build directory
-# to /lib/udev/rules.d/55-projecteur.rules
+# Copy the generated file `55-swiftpoint-presenter.rules` from the build directory
+# to /lib/udev/rules.d/55-swiftpoint-presenter.rules
 
 # Additional supported USB devices @EXTRA_USB_UDEV_RULES@
 
 # Additional supported Bluetooth devices @EXTRA_BLUETOOTH_UDEV_RULES@
 
 # Rules for uinput: Essential for creating a virtual input device that
-# Projecteur uses to forward device events to the system after grabbing it
+# Swiftpoint Presenter uses to forward device events to the system after grabbing it
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

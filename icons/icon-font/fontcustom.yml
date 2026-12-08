@@ -1,4 +1,4 @@
-font_name: projecteur-icons
+font_name: swiftpoint-presenter-icons
 base64: false
 
 input:
@@ -9,5 +9,5 @@ output:
   fonts: output/fonts
 
 templates:
-- projecteur-icons-def.h
+- swiftpoint-presenter-icons-def.h
 

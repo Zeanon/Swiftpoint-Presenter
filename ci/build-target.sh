@@ -34,8 +34,8 @@ cmake -S . -B "$build_dir" \
   -DCMAKE_INSTALL_UDEVRULESDIR=/usr/lib/udev/rules.d \
   -DPACKAGE_TARGETS="$package_targets"
 cmake --build "$build_dir" --parallel 2
-"$build_dir/projecteur" --version
-"$build_dir/projecteur" --help >/dev/null
+"$build_dir/swiftpoint-presenter" --version
+"$build_dir/swiftpoint-presenter" --help >/dev/null
 
 if (( ! package_target )); then
   exit 0
@@ -47,7 +47,7 @@ if [[ "$target" == "archlinux" ]]; then
   package_output_dir=build/packages
   if (( EUID == 0 )); then
     # GitHub container jobs run as root, while makepkg deliberately refuses to.
-    build_user=projecteur-ci
+    build_user=swiftpoint-presenter-ci
     if ! id "$build_user" >/dev/null 2>&1; then
       useradd --system --create-home --user-group "$build_user"
     fi
@@ -64,7 +64,7 @@ if [[ "$target" == "archlinux" ]]; then
   else
     just package
   fi
-  cp "$package_output_dir"/projecteur-[0-9]*.pkg.tar.zst "$asset_dir/"
+  cp "$package_output_dir"/swiftpoint-presenter-[0-9]*.pkg.tar.zst "$asset_dir/"
 else
   cmake --build "$build_dir" --target dist-package
   cp "$build_dir"/dist-pkg/* "$asset_dir/"
@@ -76,7 +76,7 @@ fi
 
 case "$target" in
   archlinux)
-    pacman -U --noconfirm "$asset_dir"/projecteur-[0-9]*.pkg.tar.zst
+    pacman -U --noconfirm "$asset_dir"/swiftpoint-presenter-[0-9]*.pkg.tar.zst
     ;;
   fedora-44)
     dnf -y -q install "$asset_dir"/*.rpm
@@ -89,5 +89,5 @@ case "$target" in
     ;;
 esac
 
-/usr/bin/projecteur --version
+/usr/bin/swiftpoint-presenter --version
 find "$asset_dir" -maxdepth 1 -type f -printf '%f\n' | sort

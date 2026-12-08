@@ -1,11 +1,11 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "settings.h"
 
 #include "device.h"
-#include "projecteurconfig.h"
-#include "projecteur_settings_debug.h"
+#include "presenterconfig.h"
+#include "presenter_settings_debug.h"
 
 #include <algorithm>
 #include <utility>
@@ -217,7 +217,7 @@ Settings::Settings(QObject* parent)
   , m_shapeSettingsRoot(createQmlPropertyMap(this))
 {
   auto config = createConfig({});
-  m_config = std::make_unique<ProjecteurConfig>(std::move(config));
+  m_config = std::make_unique<PresenterConfig>(std::move(config));
   m_presetModel = new PresetModel(loadPresets(m_config->config()), this);
   init();
 }
@@ -228,7 +228,7 @@ Settings::Settings(const QString& configFile, QObject* parent)
   , m_shapeSettingsRoot(createQmlPropertyMap(this))
 {
   auto config = createConfig(configFile);
-  m_config = std::make_unique<ProjecteurConfig>(std::move(config));
+  m_config = std::make_unique<PresenterConfig>(std::move(config));
   m_presetModel = new PresetModel(loadPresets(m_config->config()), this);
   init();
 }
@@ -280,7 +280,7 @@ QString Settings::configFileName() const
 void Settings::save()
 {
   if (!m_config->save()) {
-    qCWarning(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Could not save settings to '%1'.").arg(configFileName());
+    qCWarning(PRESENTER_SETTINGS_LOG).noquote() << QStringLiteral("Could not save settings to '%1'.").arg(configFileName());
   }
 }
 
@@ -288,7 +288,7 @@ void Settings::save()
 void Settings::sync()
 {
   if (!m_config->config()->sync()) {
-    qCWarning(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Could not save settings to '%1'.").arg(configFileName());
+    qCWarning(PRESENTER_SETTINGS_LOG).noquote() << QStringLiteral("Could not save settings to '%1'.").arg(configFileName());
   }
 }
 
@@ -298,11 +298,11 @@ void Settings::init()
   const QFileInfo fi(configFileName());
 
   if (!fi.isReadable()) {
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Settings file '%1' does not exist yet.").arg(configFileName());
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << QStringLiteral("Settings file '%1' does not exist yet.").arg(configFileName());
   }
 
   if (fi.exists() && !fi.isWritable()) {
-    qCWarning(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Settings file '%1' not writable.").arg(configFileName());
+    qCWarning(PRESENTER_SETTINGS_LOG).noquote() << QStringLiteral("Settings file '%1' not writable.").arg(configFileName());
   }
 
   shapeSettingsInitialize();
@@ -636,7 +636,7 @@ void Settings::shapeSettingsLoad(const QString& preset)
 
         if (settingDefinition.defaultValue().metaType().id() == QMetaType::Int // Currently only int shape settings supported
             && settingDefinition.defaultValue() != loadedValue) {
-          qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << QString("spot.shape.%1.%2 = ").arg(shape.name().toLower(), key) << loadedValue.toInt();
+          qCDebug(PRESENTER_SETTINGS_LOG).noquote() << QString("spot.shape.%1.%2 = ").arg(shape.name().toLower(), key) << loadedValue.toInt();
         }
 
         if (propertyMap->property(key.toLocal8Bit()).isValid()) {
@@ -696,7 +696,7 @@ void Settings::shapeSettingsInitialize()
             if (newValue != setValue) {
               pm->setProperty(key.toLocal8Bit(), newValue);
             }
-            qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << QString("spot.shape.%1.%2 = ").arg(shape.name().toLower(), it->settingsKey())
+            qCDebug(PRESENTER_SETTINGS_LOG).noquote() << QString("spot.shape.%1.%2 = ").arg(shape.name().toLower(), it->settingsKey())
                                  << setValue;
             writeValue(QString("Shape.%1/%2").arg(shape.name()).arg(key), newValue);
           }
@@ -740,7 +740,7 @@ PresetModel* Settings::presetModel()
 // -------------------------------------------------------------------------------------------------
 void Settings::load(const QString& preset)
 {
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << QStringLiteral("Loading values from config:") << configFileName()
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << QStringLiteral("Loading values from config:") << configFileName()
                        << (preset.size() ? QString("(%1)").arg(preset) : "");
 
   if (preset.isEmpty())
@@ -835,7 +835,7 @@ void Settings::setShowSpotShade(bool show)
   m_showSpotShade = show;
   m_config->setShowSpotShade(m_showSpotShade);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "shade =" << m_showSpotShade;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "shade =" << m_showSpotShade;
   emit showSpotShadeChanged(m_showSpotShade);
 }
 
@@ -847,7 +847,7 @@ void Settings::setSpotSize(int size)
   m_spotSize = qMin(qMax(::settings::ranges::spotSize.min, size), ::settings::ranges::spotSize.max);
   m_config->setSpotSize(m_spotSize);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "spot.size =" << m_spotSize;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "spot.size =" << m_spotSize;
   emit spotSizeChanged(m_spotSize);
 }
 
@@ -859,7 +859,7 @@ void Settings::setShowCenterDot(bool show)
   m_showCenterDot = show;
   m_config->setShowCenterDot(m_showCenterDot);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "dot =" << m_showCenterDot;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot =" << m_showCenterDot;
   emit showCenterDotChanged(m_showCenterDot);
 }
 
@@ -871,7 +871,7 @@ void Settings::setDotSize(int size)
   m_dotSize = qMin(qMax(::settings::ranges::dotSize.min, size), ::settings::ranges::dotSize.max);
   m_config->setDotSize(m_dotSize);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "dot.size =" << m_dotSize;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.size =" << m_dotSize;
   emit dotSizeChanged(m_dotSize);
 }
 
@@ -883,7 +883,7 @@ void Settings::setDotColor(const QColor& color)
   m_dotColor = color;
   m_config->setDotColor(m_dotColor);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "dot.color =" << m_dotColor.name();
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.color =" << m_dotColor.name();
   emit dotColorChanged(m_dotColor);
 }
 
@@ -895,7 +895,7 @@ void Settings::setDotOpacity(double opacity)
     m_dotOpacity = qMin(qMax(::settings::ranges::dotOpacity.min, opacity), ::settings::ranges::dotOpacity.max);
     m_config->setDotOpacity(m_dotOpacity);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "dot.opacity = " << m_dotOpacity;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.opacity = " << m_dotOpacity;
     emit dotOpacityChanged(m_dotOpacity);
   }
 }
@@ -909,7 +909,7 @@ void Settings::setDotMode(const QString& mode)
   m_dotMode = normalizedMode;
   m_config->setDotMode(m_dotMode);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "dot.mode = " << m_dotMode;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.mode = " << m_dotMode;
   emit dotModeChanged(m_dotMode);
 }
 
@@ -921,7 +921,7 @@ void Settings::setDotTrailEnabled(bool enabled)
   m_dotTrailEnabled = enabled;
   m_config->setDotTrailEnabled(m_dotTrailEnabled);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "dot.trail = " << m_dotTrailEnabled;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.trail = " << m_dotTrailEnabled;
   emit dotTrailEnabledChanged(m_dotTrailEnabled);
 }
 
@@ -933,7 +933,7 @@ void Settings::setShadeColor(const QColor& color)
   m_shadeColor = color;
   m_config->setShadeColor(m_shadeColor);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "shade.color =" << m_shadeColor.name();
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "shade.color =" << m_shadeColor.name();
   emit shadeColorChanged(m_shadeColor);
 }
 
@@ -945,7 +945,7 @@ void Settings::setShadeOpacity(double opacity)
     m_shadeOpacity = qMin(qMax(::settings::ranges::shadeOpacity.min, opacity), ::settings::ranges::shadeOpacity.max);
     m_config->setShadeOpacity(m_shadeOpacity);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "shade.opacity = " << m_shadeOpacity;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "shade.opacity = " << m_shadeOpacity;
     emit shadeOpacityChanged(m_shadeOpacity);
   }
 }
@@ -958,7 +958,7 @@ void Settings::setCursor(Qt::CursorShape cursor)
   m_cursor = qMin(qMax(static_cast<Qt::CursorShape>(0), cursor), Qt::LastCursor);
   m_config->setCursor(static_cast<int>(m_cursor));
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "cursor = " << m_cursor;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "cursor = " << m_cursor;
   emit cursorChanged(m_cursor);
 }
 
@@ -976,7 +976,7 @@ void Settings::setSpotShape(const QString& spotShapeQmlComponent)
     m_spotShape = it->qmlComponent();
     m_config->setSpotShape(m_spotShape);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "spot.shape = " << m_spotShape;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "spot.shape = " << m_spotShape;
     emit spotShapeChanged(m_spotShape);
     setSpotRotationAllowed(it->allowRotation());
   }
@@ -990,7 +990,7 @@ void Settings::setSpotRotation(double rotation)
     m_spotRotation = qMin(qMax(::settings::ranges::spotRotation.min, rotation), ::settings::ranges::spotRotation.max);
     m_config->setSpotRotation(m_spotRotation);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "spot.rotation = " << m_spotRotation;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "spot.rotation = " << m_spotRotation;
     emit spotRotationChanged(m_spotRotation);
   }
 }
@@ -1047,7 +1047,7 @@ void Settings::setShowBorder(bool show)
   m_showBorder = show;
   m_config->setShowBorder(m_showBorder);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "border = " << m_showBorder;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "border = " << m_showBorder;
   emit showBorderChanged(m_showBorder);
 }
 
@@ -1059,7 +1059,7 @@ void Settings::setBorderColor(const QColor& color)
   m_borderColor = color;
   m_config->setBorderColor(m_borderColor);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "border.color = " << m_borderColor.name();
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "border.color = " << m_borderColor.name();
   emit borderColorChanged(m_borderColor);
 }
 
@@ -1071,7 +1071,7 @@ void Settings::setBorderSize(int size)
   m_borderSize = qMin(qMax(::settings::ranges::borderSize.min, size), ::settings::ranges::borderSize.max);
   m_config->setBorderSize(m_borderSize);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "border.size = " << m_borderSize;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "border.size = " << m_borderSize;
   emit borderSizeChanged(m_borderSize);
 }
 
@@ -1083,7 +1083,7 @@ void Settings::setBorderOpacity(double opacity)
     m_borderOpacity = qMin(qMax(::settings::ranges::borderOpacity.min, opacity), ::settings::ranges::borderOpacity.max);
     m_config->setBorderOpacity(m_borderOpacity);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "border.opacity = " << m_borderOpacity;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "border.opacity = " << m_borderOpacity;
     emit borderOpacityChanged(m_borderOpacity);
   }
 }
@@ -1096,7 +1096,7 @@ void Settings::setZoomEnabled(bool enabled)
   m_zoomEnabled = enabled;
   m_config->setZoomEnabled(m_zoomEnabled);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "zoom = " << m_zoomEnabled;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "zoom = " << m_zoomEnabled;
   emit zoomEnabledChanged(m_zoomEnabled);
 }
 
@@ -1108,7 +1108,7 @@ void Settings::setZoomFactor(double factor)
     m_zoomFactor = qMin(qMax(::settings::ranges::zoomFactor.min, factor), ::settings::ranges::zoomFactor.max);
     m_config->setZoomFactor(m_zoomFactor);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "zoom.factor = " << m_zoomFactor;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "zoom.factor = " << m_zoomFactor;
     emit zoomFactorChanged(m_zoomFactor);
   }
 }
@@ -1122,7 +1122,7 @@ void Settings::setZoomMode(const QString& mode)
   m_zoomMode = normalizedMode;
   m_config->setZoomMode(m_zoomMode);
   save();
-  qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "zoom.mode = " << m_zoomMode;
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "zoom.mode = " << m_zoomMode;
   emit zoomModeChanged(m_zoomMode);
 }
 
@@ -1133,7 +1133,7 @@ void Settings::setMultiScreenOverlayEnabled(bool enabled)
     m_multiScreenOverlayEnabled = enabled;
     m_config->setMultiScreenOverlay(m_multiScreenOverlayEnabled);
     save();
-    qCDebug(PROJECTEUR_SETTINGS_LOG).noquote() << "multi-screen-overlay = " << m_multiScreenOverlayEnabled;
+    qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "multi-screen-overlay = " << m_multiScreenOverlayEnabled;
     emit multiScreenOverlayEnabledChanged(m_multiScreenOverlayEnabled);
 }
 

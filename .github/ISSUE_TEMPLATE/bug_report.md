@@ -19,10 +19,10 @@ A clear and concise description of what you expected to happen.
 **Desktop/Linux Environment (please complete the following information):**
  - Linux Distribution and Version: [e.g. Ubuntu 18.04]
  - Desktop/Window Manager and Version [e.g. GNOME 3.28, KDE 5.4...]
- - Did you built _Projecteur_ yourself?: `[y/n]` \
+ - Did you built Swiftpoint Presenter yourself?: `[y/n]` \
    _(If yes: Please run cmake for existing build directories, to ensure the generated version info is up to date)_
- - What is the output of `projecteur -f` ?: ...
- - What is the output of `projecteur -d` ?: ...
+ - What is the output of `swiftpoint-presenter -f` ?: ...
+ - What is the output of `swiftpoint-presenter -d` ?: ...
 
 **Screenshots**
 Only if applicable, add screenshots to help explain your problem.

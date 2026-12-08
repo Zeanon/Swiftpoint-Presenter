@@ -1,11 +1,11 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "spotlight.h"
 #include "pointerlimit.h"
 
 #include "device.h"
-#include "projecteur_device_debug.h"
+#include "presenter_device_debug.h"
 #include "settings.h"
 #include "virtualdevice.h"
 
@@ -91,12 +91,12 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
 
   if (m_options.enableUInput) {
     m_virtualMouseDevice = VirtualDevice::create(
-      VirtualDevice::Type::Mouse, "Projecteur_virtual_mouse");
+      VirtualDevice::Type::Mouse, "Swiftpoint_Presenter_virtual_mouse");
     m_virtualKeyDevice = VirtualDevice::create(
-      VirtualDevice::Type::Keyboard, "Projecteur_virtual_keyboard");
+      VirtualDevice::Type::Keyboard, "Swiftpoint_Presenter_virtual_keyboard");
   }
   else {
-    qCInfo(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Virtual device initialization was skipped.");
+    qCInfo(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Virtual device initialization was skipped.");
   }
 
   m_connectionTimer->setSingleShot(true);
@@ -107,7 +107,7 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
   m_connectionTimer->setInterval(delayedConnectionTimerIntervalMs);
 
   connect(m_connectionTimer, &QTimer::timeout, this, [this]() {
-    qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("New connection check triggered");
+    qCDebug(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("New connection check triggered");
     connectDevices();
   });
 
@@ -186,7 +186,7 @@ int Spotlight::connectDevices()
 
       if (!scanSubDevice.deviceReadable)
       {
-        qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Sub-device not accessible: %1 (%2:%3) %4").arg(dc->deviceName()).arg(hexId(dev.id.vendorId)).arg(hexId(dev.id.productId)).arg(scanSubDevice.deviceFile);
+        qCWarning(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Sub-device not accessible: %1 (%2:%3) %4").arg(dc->deviceName()).arg(hexId(dev.id.vendorId)).arg(hexId(dev.id.productId)).arg(scanSubDevice.deviceFile);
         QTimer::singleShot(
           0, this,
           [this, name = dc->deviceName(), path = scanSubDevice.deviceFile]() {
@@ -204,13 +204,13 @@ int Spotlight::connectDevices()
       {
         QTimer::singleShot(0, this,
         [this, id = dev.id, devName = dc->deviceName(), anyConnectedBefore](){
-          qCInfo(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Connected device: %1 (%2:%3)").arg(devName).arg(hexId(id.vendorId)).arg(hexId(id.productId));
+          qCInfo(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Connected device: %1 (%2:%3)").arg(devName).arg(hexId(id.vendorId)).arg(hexId(id.productId));
           emit deviceConnected(id, devName);
           if (!anyConnectedBefore) { emit anySpotlightDeviceConnectedChanged(true); }
         });
       }
 
-      qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Connected sub-device: %1 (%2:%3) %4").arg(dc->deviceName()).arg(hexId(dev.id.vendorId)).arg(hexId(dev.id.productId)).arg(scanSubDevice.deviceFile);
+      qCDebug(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Connected sub-device: %1 (%2:%3) %4").arg(dc->deviceName()).arg(hexId(dev.id.vendorId)).arg(hexId(dev.id.productId)).arg(scanSubDevice.deviceFile);
       emit subDeviceConnected(dev.id, dc->deviceName(), scanSubDevice.deviceFile);
     }
 
@@ -238,7 +238,7 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
 
     if (dc->subDeviceCount() == 0)
     {
-      qCInfo(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Disconnected device: %1 (%2:%3)").arg(dc->deviceName()).arg(hexId(dc_it->first.vendorId)).arg(hexId(dc_it->first.productId));
+      qCInfo(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Disconnected device: %1 (%2:%3)").arg(dc->deviceName()).arg(hexId(dc_it->first.vendorId)).arg(hexId(dc_it->first.productId));
       emit deviceDisconnected(dc_it->first, dc->deviceName());
       dc_it = m_deviceConnections.erase(dc_it);
     }
@@ -428,7 +428,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
     }
     else if (buf.pos() >= buf.size())
     { // No idea if this will ever happen, but log it to make sure we get notified.
-      qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << "Discarded" << buf.size()
+      qCWarning(PRESENTER_DEVICE_LOG).noquote() << "Discarded" << buf.size()
                                       << "input events without EV_SYN.";
       buf.reset();
     }
@@ -464,7 +464,7 @@ bool Spotlight::setupDevEventInotify()
   {
     fd = inotify_init();
     if (fd == -1) {
-      qCCritical(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("inotify_init() failed. Detection of new attached devices will not work.");
+      qCCritical(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("inotify_init() failed. Detection of new attached devices will not work.");
       return false;
     }
   }
@@ -472,7 +472,7 @@ bool Spotlight::setupDevEventInotify()
   const int wd = inotify_add_watch(fd, "/dev/input", IN_CREATE | IN_DELETE);
 
   if (wd < 0) {
-    qCCritical(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("inotify_add_watch for /dev/input returned with failure.");
+    qCCritical(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("inotify_add_watch for /dev/input returned with failure.");
     return false;
   }
 

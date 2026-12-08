@@ -1,12 +1,12 @@
-# Projecteur packages
+# Swiftpoint Presenter packages
 
-Official Projecteur release files are published exclusively through
+Official Swiftpoint Presenter release files are published exclusively through
 [GitHub Releases](https://github.com/Zeanon/Swiftpoint-Presenter/releases). Each release
 contains checksums and GitHub-hosted provenance information.
 
 ## Upstream release assets
 
-Projecteur currently builds x86-64 packages for:
+Swiftpoint Presenter currently builds x86-64 packages for:
 
 - Arch Linux and Arch-based distributions (`.pkg.tar.zst`)
 - Fedora 44 (`.rpm`)

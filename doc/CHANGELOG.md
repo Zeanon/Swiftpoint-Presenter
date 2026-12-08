@@ -1,4 +1,4 @@
-# Projecteur Changelog
+# Swiftpoint Presenter Changelog
 
 ## v0.10.0
 

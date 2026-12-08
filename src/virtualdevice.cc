@@ -1,9 +1,9 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "virtualdevice.h"
 
-#include "projecteur_virtual_device_debug.h"
+#include "presenter_virtual_device_debug.h"
 
 #include <fcntl.h>
 #include <linux/uinput.h>
@@ -33,7 +33,7 @@ VirtualDevice::~VirtualDevice()
   {
     ioctl(m_uinpFd, UI_DEV_DESTROY);
     ::close(m_uinpFd);
-    qCDebug(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote()
+    qCDebug(PRESENTER_VIRTUAL_DEVICE_LOG).noquote()
       << QStringLiteral("uinput Device Closed (%1; %2)").arg(m_userName).arg(m_deviceName);
   }
 }
@@ -49,15 +49,15 @@ std::shared_ptr<VirtualDevice> VirtualDevice::create(Type deviceType,
 {
   const QFileInfo fi(location);
   if (!fi.exists()) {
-    qCWarning(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("File not found: %1").arg(location);
-    qCWarning(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Please check if uinput kernel module is loaded");
+    qCWarning(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("File not found: %1").arg(location);
+    qCWarning(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Please check if uinput kernel module is loaded");
     return std::shared_ptr<VirtualDevice>();
   }
 
   const int fd = ::open(location, O_WRONLY | O_NDELAY);
   if (fd < 0) {
-    qCWarning(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Unable to open: %1").arg(location);
-    qCWarning(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Please check if current user has write access");
+    qCWarning(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Unable to open: %1").arg(location);
+    qCWarning(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Please check if current user has write access");
     return std::shared_ptr<VirtualDevice>();
   }
 
@@ -105,14 +105,14 @@ std::shared_ptr<VirtualDevice> VirtualDevice::create(Type deviceType,
   if ((bytesWritten != sizeof(uinp)) || (ioctl(fd, UI_DEV_CREATE)))
   {
     ::close(fd);
-    qCWarning(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Unable to create Virtual (UINPUT) device.");
+    qCWarning(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Unable to create Virtual (UINPUT) device.");
     return std::unique_ptr<VirtualDevice>();
   }
 
   // Log the device name
   char sysfs_device_name[16]{};
   ioctl(fd, UI_GET_SYSNAME(sizeof(sysfs_device_name)), sysfs_device_name);
-  qCInfo(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Created uinput device: %1").arg(QString("%1; /sys/devices/virtual/input/%2")
+  qCInfo(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Created uinput device: %1").arg(QString("%1; /sys/devices/virtual/input/%2")
                                    .arg(name, sysfs_device_name));
 
   return std::make_shared<VirtualDevice>(Token{}, fd, name, sysfs_device_name);
@@ -126,7 +126,7 @@ void VirtualDevice::emitEvents(const struct input_event input_events[], size_t n
   if (const ssize_t sz = sizeof(input_event) * num) {
     const auto bytesWritten = write(m_uinpFd, input_events, sz);
     if (bytesWritten != sz) {
-      qCCritical(PROJECTEUR_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Error while writing to virtual device.");
+      qCCritical(PRESENTER_VIRTUAL_DEVICE_LOG).noquote() << QStringLiteral("Error while writing to virtual device.");
     }
   }
 }

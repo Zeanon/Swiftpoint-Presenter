@@ -8,13 +8,13 @@ endif()
 
 set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
 
-file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PROJECTEUR_RELEASE_VERSION
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PRESENTER_RELEASE_VERSION
      LIMIT_COUNT 1 REGEX "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-if(NOT PROJECTEUR_RELEASE_VERSION)
+if(NOT PRESENTER_RELEASE_VERSION)
   message(FATAL_ERROR "VERSION must contain one semantic version such as 1.0.0")
 endif()
 
-project(Projecteur VERSION "${PROJECTEUR_RELEASE_VERSION}" LANGUAGES C CXX)
+project(Swiftpoint-Presenter VERSION "${PRESENTER_RELEASE_VERSION}" LANGUAGES C CXX)
 
 add_compile_options(-Wall -Wextra -Werror)
 #set(CMAKE_CXX_CLANG_TIDY clang-tidy-12)
@@ -42,7 +42,7 @@ message(STATUS "Using Qt version: ${Qt6_VERSION}")
 
 qt6_add_resources(RESOURCES qml/qml.qrc resources.qrc)
 
-add_executable(projecteur
+add_executable(swiftpoint-presenter
   src/main.cc                  src/enum-helper.h
   src/device.cc                src/device.h
   src/devicescan.cc            src/devicescan.h
@@ -54,8 +54,8 @@ add_executable(projecteur
   src/preferencesdlg.cc        src/preferencesdlg.h
   src/presentationtimer.cc     src/presentationtimer.h
   src/autopresentation.cc      src/autopresentation.h
-  src/projecteurapp.cc         src/projecteurapp.h
-  src/projecteurcontrol.cc     src/projecteurcontrol.h
+  src/presenterapp.cc         src/presenterapp.h
+  src/presentercontrol.cc     src/presentercontrol.h
   src/settings.cc              src/settings.h
   src/spotlight.cc             src/spotlight.h
   src/slidefinder.cc           src/slidefinder.h
@@ -63,7 +63,7 @@ add_executable(projecteur
   src/virtualdevice.cc         src/virtualdevice.h
   ${RESOURCES})
 
-qt6_add_shaders(projecteur projecteur_shaders
+qt6_add_shaders(swiftpoint-presenter presenter_shaders
   PREFIX "/shaders"
   BASE "${CMAKE_CURRENT_SOURCE_DIR}/qml/shaders"
   FILES qml/shaders/textzoom.frag
@@ -71,105 +71,104 @@ qt6_add_shaders(projecteur projecteur_shaders
         qml/shaders/dottrail.frag
 )
 
-ecm_add_qtwayland_client_protocol(projecteur
+ecm_add_qtwayland_client_protocol(swiftpoint-presenter
   PROTOCOL "${CMAKE_CURRENT_SOURCE_DIR}/protocols/zkde-screencast-unstable-v1.xml"
   BASENAME zkde-screencast-unstable-v1
 )
 
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_main_debug.h
-  IDENTIFIER PROJECTEUR_MAIN_LOG
-  CATEGORY_NAME projecteur.mainapp
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_main_debug.h
+  IDENTIFIER PRESENTER_MAIN_LOG
+  CATEGORY_NAME swiftpoint.presenter.mainapp
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur application"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter application"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_command_debug.h
-  IDENTIFIER PROJECTEUR_COMMAND_LOG
-  CATEGORY_NAME projecteur.cmdserver
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_command_debug.h
+  IDENTIFIER PRESENTER_COMMAND_LOG
+  CATEGORY_NAME swiftpoint.presenter.cmdserver
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur command service"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter command service"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_desktop_debug.h
-  IDENTIFIER PROJECTEUR_DESKTOP_LOG
-  CATEGORY_NAME projecteur.desktop
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_desktop_debug.h
+  IDENTIFIER PRESENTER_DESKTOP_LOG
+  CATEGORY_NAME swiftpoint.presenter.desktop
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur desktop integration"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter desktop integration"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_device_debug.h
-  IDENTIFIER PROJECTEUR_DEVICE_LOG
-  CATEGORY_NAME projecteur.device
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_device_debug.h
+  IDENTIFIER PRESENTER_DEVICE_LOG
+  CATEGORY_NAME swiftpoint.presenter.device
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur device handling"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter device handling"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_hid_debug.h
-  IDENTIFIER PROJECTEUR_HID_LOG
-  CATEGORY_NAME projecteur.hid
-  OLD_CATEGORY_NAMES projecteur.HID
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_hid_debug.h
+  IDENTIFIER PRESENTER_HID_LOG
+  CATEGORY_NAME swiftpoint.presenter.hid
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur HID++ protocol"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter HID++ protocol"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_input_debug.h
-  IDENTIFIER PROJECTEUR_INPUT_LOG
-  CATEGORY_NAME projecteur.input
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_input_debug.h
+  IDENTIFIER PRESENTER_INPUT_LOG
+  CATEGORY_NAME swiftpoint.presenter.input
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur input mapping"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter input mapping"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_settings_debug.h
-  IDENTIFIER PROJECTEUR_SETTINGS_LOG
-  CATEGORY_NAME projecteur.settings
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_settings_debug.h
+  IDENTIFIER PRESENTER_SETTINGS_LOG
+  CATEGORY_NAME swiftpoint.presenter.settings
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur settings"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter settings"
+  EXPORT SwiftpointPresenter
 )
-ecm_qt_declare_logging_category(projecteur
-  HEADER projecteur_virtual_device_debug.h
-  IDENTIFIER PROJECTEUR_VIRTUAL_DEVICE_LOG
-  CATEGORY_NAME projecteur.virtualdevice
+ecm_qt_declare_logging_category(swiftpoint-presenter
+  HEADER presenter_virtual_device_debug.h
+  IDENTIFIER PRESENTER_VIRTUAL_DEVICE_LOG
+  CATEGORY_NAME swiftpoint.presenter.virtualdevice
   DEFAULT_SEVERITY Info
-  DESCRIPTION "Projecteur virtual input devices"
-  EXPORT Projecteur
+  DESCRIPTION "Swiftpoint Presenter virtual input devices"
+  EXPORT SwiftpointPresenter
 )
 ecm_qt_install_logging_categories(
-  EXPORT Projecteur
-  FILE projecteur.categories
+  EXPORT SwiftpointPresenter
+  FILE swiftpoint-presenter.categories
   DESTINATION "${KDE_INSTALL_LOGGINGCATEGORIESDIR}"
   SORT
 )
 
-set(PROJECTEUR_CONTROL_XML
+set(PRESENTER_CONTROL_XML
   "${CMAKE_CURRENT_SOURCE_DIR}/src/org.swiftpoint.Presenter.xml")
-qt_add_dbus_adaptor(PROJECTEUR_DBUS_ADAPTOR_SOURCES
-  "${PROJECTEUR_CONTROL_XML}"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/projecteurcontrol.h"
-  ProjecteurControl
-  projecteurcontroladaptor
-  ProjecteurControlAdaptor
+qt_add_dbus_adaptor(PRESENTER_DBUS_ADAPTOR_SOURCES
+  "${PRESENTER_CONTROL_XML}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/presentercontrol.h"
+  PresenterControl
+  presentercontroladaptor
+  PresenterControlAdaptor
 )
-target_sources(projecteur PRIVATE ${PROJECTEUR_DBUS_ADAPTOR_SOURCES})
+target_sources(swiftpoint-presenter PRIVATE ${PRESENTER_DBUS_ADAPTOR_SOURCES})
 
-kconfig_target_kcfg_file(projecteur
-  FILE "${CMAKE_CURRENT_SOURCE_DIR}/src/projecteurconfig.kcfg"
-  CLASS_NAME ProjecteurConfig
+kconfig_target_kcfg_file(swiftpoint-presenter
+  FILE "${CMAKE_CURRENT_SOURCE_DIR}/src/presenterconfig.kcfg"
+  CLASS_NAME PresenterConfig
   MUTATORS
   DEFAULT_VALUE_GETTERS
   KCONFIG_CONSTRUCTOR
 )
 
-target_include_directories(projecteur PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(swiftpoint-presenter PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}")
 
-target_link_libraries(projecteur
+target_link_libraries(swiftpoint-presenter
   PRIVATE Qt6::Core Qt6::DBus Qt6::Quick Qt6::WaylandClient Qt6::Widgets
           K::KPipeWire
           KF6::ConfigCore KF6::ConfigGui KF6::ConfigWidgets KF6::CoreAddons KF6::DBusAddons
@@ -178,12 +177,12 @@ target_link_libraries(projecteur
           LayerShellQt::Interface
 )
 
-target_compile_options(projecteur
+target_compile_options(swiftpoint-presenter
   PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:-Wall -Wextra>
 )
 
-target_compile_definitions(projecteur PRIVATE
+target_compile_definitions(swiftpoint-presenter PRIVATE
   CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID} CXX_COMPILER_VERSION=${CMAKE_CXX_COMPILER_VERSION})
 
 add_subdirectory(plasma)
@@ -193,7 +192,7 @@ add_subdirectory(plasma)
 # will be used. IMPORTANT - when creating a release tag with git flow:
 #  Update this information - the version numbers and the version type.
 #  VERSION_TYPE must be either 'release' or 'develop'
-set_target_properties(projecteur PROPERTIES
+set_target_properties(swiftpoint-presenter PROPERTIES
   OUTPUT_NAME "swiftpoint-presenter"
   VERSION_MAJOR "${PROJECT_VERSION_MAJOR}"
   VERSION_MINOR "${PROJECT_VERSION_MINOR}"
@@ -202,14 +201,14 @@ set_target_properties(projecteur PROPERTIES
   VERSION_TYPE release
   VERSION_DISTANCE_OFFSET 0
 )
-add_version_info(projecteur "${CMAKE_CURRENT_SOURCE_DIR}")
+add_version_info(swiftpoint-presenter "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # Create files containing generated version strings, helping package maintainers
-get_target_property(PROJECTEUR_VERSION_STRING projecteur VERSION_STRING_FULL)
+get_target_property(PRESENTER_VERSION_STRING swiftpoint-presenter VERSION_STRING_FULL)
 # Arch Linux = PKGBUILD/makepkg: '-' is not allowed in version number
-string(REPLACE "-" "" PROJECTEUR_VERSION_STRING_ARCHLINUX "${PROJECTEUR_VERSION_STRING}")
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version-string" "${PROJECTEUR_VERSION_STRING}")
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version-string.archlinux" "${PROJECTEUR_VERSION_STRING_ARCHLINUX}")
+string(REPLACE "-" "" PRESENTER_VERSION_STRING_ARCHLINUX "${PRESENTER_VERSION_STRING}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version-string" "${PRESENTER_VERSION_STRING}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version-string.archlinux" "${PRESENTER_VERSION_STRING_ARCHLINUX}")
 
 # Install gettext catalogs supplied by KDE's translation infrastructure.
 ki18n_install(po)
@@ -218,7 +217,7 @@ ki18n_install(po)
 add_custom_target(non-sources SOURCES README.md CONTRIBUTING.md LICENSE.md
                                       doc/CHANGELOG.md doc/USER-GUIDE.md
                                       doc/TROUBLESHOOTING.md devices.conf
-                                      src/extra-devices.cc.in src/projecteurconfig.kcfg
+                                      src/extra-devices.cc.in src/presenterconfig.kcfg
                                       src/org.swiftpoint.Presenter.xml
                                       qml/shaders/textzoom.frag
                                       qml/shaders/diffusedot.frag
@@ -236,8 +235,8 @@ set(CMAKE_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
   WORLD_READ WORLD_EXECUTE
 )
 
-install(TARGETS projecteur DESTINATION bin)
-set(PROJECTEUR_INSTALL_PATH "${CMAKE_INSTALL_PREFIX}/bin/swiftpoint-presenter") #used in desktop file template
+install(TARGETS swiftpoint-presenter DESTINATION bin)
+set(PRESENTER_INSTALL_PATH "${CMAKE_INSTALL_PREFIX}/bin/swiftpoint-presenter") #used in desktop file template
 
 # Use udev.pc pkg-config file to set the dir path
 if (NOT CMAKE_INSTALL_UDEVRULESDIR)
@@ -314,31 +313,31 @@ foreach(line ${CONFLINES})
 endforeach()
 
 configure_file("src/extra-devices.cc.in" "src/extra-devices.cc" @ONLY)
-set_property(TARGET projecteur APPEND PROPERTY SOURCES "${CMAKE_CURRENT_BINARY_DIR}/src/extra-devices.cc")
+set_property(TARGET swiftpoint-presenter APPEND PROPERTY SOURCES "${CMAKE_CURRENT_BINARY_DIR}/src/extra-devices.cc")
 
 configure_file("55-swiftpoint-presenter.rules.in" "55-swiftpoint-presenter.rules" @ONLY)
 install(FILES "${OUTDIR}/55-swiftpoint-presenter.rules" DESTINATION ${CMAKE_INSTALL_UDEVRULESDIR}/)
 
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/48x48/apps/ RENAME swiftpoint-presenter.svg)
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/64x64/apps/ RENAME swiftpoint-presenter.svg)
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/128x128/apps/ RENAME swiftpoint-presenter.svg)
-install(FILES icons/projecteur-tray.svg DESTINATION share/icons/hicolor/256x256/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/48x48/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/64x64/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/128x128/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/256x256/apps/ RENAME swiftpoint-presenter.svg)
 install(FILES swiftpoint-presenter.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
 install(FILES src/org.swiftpoint.Presenter.xml DESTINATION ${KDE_INSTALL_DBUSINTERFACEDIR})
 
 # Set variables for file configurations
-get_target_property(VERSION_STRING projecteur VERSION_STRING)
-get_target_property(VERSION_DATE_MONTH_YEAR projecteur VERSION_DATE_MONTH_YEAR)
+get_target_property(VERSION_STRING swiftpoint-presenter VERSION_STRING)
+get_target_property(VERSION_DATE_MONTH_YEAR swiftpoint-presenter VERSION_DATE_MONTH_YEAR)
 set(HOMEPAGE "https://github.com/Zeanon/Swiftpoint-Presenter")
 
-set(PROJECTEUR_APPLICATION_ID "org.swiftpoint.Presenter")
+set(PRESENTER_APPLICATION_ID "org.swiftpoint.Presenter")
 configure_file("${TMPLDIR}/swiftpoint-presenter.desktop.in"
-               "${PROJECTEUR_APPLICATION_ID}.desktop" @ONLY)
-install(FILES "${OUTDIR}/${PROJECTEUR_APPLICATION_ID}.desktop"
+               "${PRESENTER_APPLICATION_ID}.desktop" @ONLY)
+install(FILES "${OUTDIR}/${PRESENTER_APPLICATION_ID}.desktop"
         DESTINATION share/applications/)
 kdbusaddons_generate_dbus_service_file(
   swiftpoint-presenter
-  "${PROJECTEUR_APPLICATION_ID}"
+  "${PRESENTER_APPLICATION_ID}"
   "${KDE_INSTALL_FULL_BINDIR}"
 )
 
@@ -360,8 +359,8 @@ else()
 endif()
 
 configure_file("${TMPLDIR}/swiftpoint-presenter.metainfo.xml"
-               "${PROJECTEUR_APPLICATION_ID}.metainfo.xml" @ONLY)
-install(FILES "${OUTDIR}/${PROJECTEUR_APPLICATION_ID}.metainfo.xml"
+               "${PRESENTER_APPLICATION_ID}.metainfo.xml" @ONLY)
+install(FILES "${OUTDIR}/${PRESENTER_APPLICATION_ID}.metainfo.xml"
         DESTINATION share/metainfo/)
 
 configure_file("${TMPLDIR}/swiftpoint-presenter.bash-completion" "swiftpoint-presenter.bash-completion" @ONLY)
@@ -379,27 +378,27 @@ option(PACKAGE_TARGETS "Create packaging build targets" ON)
 
 if(PACKAGE_TARGETS)
   # Add 'source-archive' target
-  add_source_archive_target(projecteur)
+  add_source_archive_target(swiftpoint-presenter)
 
   # Add 'dist-package' target: Creates a deb/rpm/tgz package depending on the current Linux distribution
   add_dist_package_target(
     PROJECT "${CMAKE_PROJECT_NAME}"
-    TARGET projecteur
+    TARGET swiftpoint-presenter
     DESCRIPTION_BRIEF "Wayland application for the Swiftpoint ProPoint."
     DESCRIPTION_FULL
-"Projecteur is a virtual laser pointer for use with inertial pointers such as
- the Swiftpoint ProPoint. Projecteur can show a colored dot, a highlighted
+"Swiftpoint Presenter is a virtual laser pointer for use with inertial pointers such as
+ the Swiftpoint ProPoint. Swiftpoint Presenter can show a colored dot, a highlighted
  circle or a zoom effect to act as a pointer. The location of the pointer
  moves in response to moving the handheld pointer device. The effect is much
  like that of a traditional laser pointer, except that it is captured by
  recording software and works across multiple screens."
-    CONTACT "Jahn Fuchs <projecteur@jahn.textmo.de>"
+    CONTACT "Zeanon <https://github.com/Zeanon>"
     HOMEPAGE "${HOMEPAGE}"
     DEBIAN_SECTION "utils"
     # PREINST_SCRIPT "${OUTDIR}/pkg/scripts/preinst"
     POSTINST_SCRIPT "${OUTDIR}/pkg/scripts/postinst"
   )
-  add_dependencies(dist-package projecteur)
+  add_dependencies(dist-package swiftpoint-presenter)
   if(TARGET gzip-manpage)
     add_dependencies(dist-package gzip-manpage)
   endif()
@@ -407,11 +406,11 @@ if(PACKAGE_TARGETS)
   # Additional files for debian packages, adhering to some debian rules,
   # see https://manpages.debian.org/buster/lintian/lintian.1.en.html
   if ("${PKG_TYPE}" STREQUAL "DEB")
-    # TODO Lintian expects the the copyright file in /usr/share/doc/projecteur
+    # TODO Lintian expects the the copyright file in /usr/share/doc/swiftpoint-presenter
     #      This clashes with the default CMAKE_INSTALL_PREFIX /usr/local
     #      Need to check if this would clash with packages from the debian/ubuntu repos.
     #configure_file("${TMPLDIR}/copyright.in" "pkg/copyright" @ONLY)
-    #install(FILES "${OUTDIR}/pkg/copyright" DESTINATION /usr/share/doc/projecteur/)
+    #install(FILES "${OUTDIR}/pkg/copyright" DESTINATION /usr/share/doc/swiftpoint-presenter/)
 
     ## -- prevent additional lintian warnings 'non-standard-dir-perm' for the cmake install prefix
     set(DIR_TO_INSTALL "${CMAKE_INSTALL_PREFIX}")
@@ -425,5 +424,5 @@ endif()
 option(ENABLE_IWYU "Enable Include-What-You-Use" OFF)
 find_program(iwyu_path NAMES include-what-you-use iwyu)
 if(ENABLE_IWYU AND iwyu_path)
-  set_property(TARGET projecteur PROPERTY CXX_INCLUDE_WHAT_YOU_USE ${iwyu_path})
+  set_property(TARGET swiftpoint-presenter PROPERTY CXX_INCLUDE_WHAT_YOU_USE ${iwyu_path})
 endif()

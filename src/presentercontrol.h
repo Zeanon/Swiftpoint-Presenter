@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 #pragma once
 
@@ -9,13 +9,13 @@
 #include <QStringList>
 #include <QVariantMap>
 
-class ProjecteurApplication;
+class PresenterApplication;
 class PresentationTimer;
 class Settings;
 class Spotlight;
 struct DeviceId;
 
-class ProjecteurControl : public QObject
+class PresenterControl : public QObject
 {
   Q_OBJECT
   Q_CLASSINFO("D-Bus Interface", "org.swiftpoint.Presenter")
@@ -44,7 +44,7 @@ public:
   static constexpr auto ObjectPath = "/org/swiftpoint/Presenter/Control";
   static constexpr auto InterfaceName = "org.swiftpoint.Presenter";
 
-  ProjecteurControl(ProjecteurApplication* application, Settings* settings, Spotlight* spotlight,
+  PresenterControl(PresenterApplication* application, Settings* settings, Spotlight* spotlight,
                     PresentationTimer* presentationTimer, bool trayVisible);
 
   bool registerObject();
@@ -117,7 +117,7 @@ private:
   void emitPresentationSettingsChanged();
   void emitPropertiesChanged(const QVariantMap& changedProperties);
 
-  ProjecteurApplication* const m_application;
+  PresenterApplication* const m_application;
   Settings* const m_settings;
   Spotlight* const m_spotlight;
   PresentationTimer* const m_presentationTimer;

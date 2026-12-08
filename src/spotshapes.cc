@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "spotshapes.h"
@@ -24,7 +24,7 @@ SpotShapeStar::SpotShapeStar(QQuickItem* parent) : QQuickItem (parent)
 
 int SpotShapeStar::qmlRegister()
 {
-  return qmlRegisterType<SpotShapeStar>("Projecteur.Shapes", 1, 0, "Star");
+  return qmlRegisterType<SpotShapeStar>("SwiftpointPresenter.Shapes", 1, 0, "Star");
 }
 
 QSGNode* SpotShapeStar::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* updatePaintNodeData)
@@ -159,7 +159,7 @@ SpotShapeNGon::SpotShapeNGon(QQuickItem* parent) : QQuickItem (parent)
 
 int SpotShapeNGon::qmlRegister()
 {
-  return qmlRegisterType<SpotShapeNGon>("Projecteur.Shapes", 1, 0, "NGon");
+  return qmlRegisterType<SpotShapeNGon>("SwiftpointPresenter.Shapes", 1, 0, "NGon");
 }
 
 QColor SpotShapeNGon::color() const

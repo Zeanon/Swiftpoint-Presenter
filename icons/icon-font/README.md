@@ -1,6 +1,6 @@
-# Projecteur Icon Font
+# Swiftpoint Presenter Icon Font
 
-All configurations for the `fontcustom` tool to build the projecteur-icons
+All configurations for the `fontcustom` tool to build the swiftpoint-presenter-icons
 font from the command line. See: https://github.com/FontCustom/fontcustom
 
 The following files are necessary 

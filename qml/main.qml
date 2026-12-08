@@ -1,29 +1,29 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur - See LICENSE.md and README.md
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter - See LICENSE.md and README.md
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
 import org.kde.pipewire as KPipeWire
 
-import Projecteur.Utils 1.0 as Utils
+import SwiftpointPresenter.Utils 1.0 as Utils
 
 Window {
     id: mainWindow
     property var screenId: -1
     property string screenName
-    readonly property bool spotOnCurrentWindow: ProjecteurApp.currentSpotScreen === screenId
+    readonly property bool spotOnCurrentWindow: PresenterApp.currentSpotScreen === screenId
     // Presentation mode: this window shows the spot at the position that corresponds to the
     // pointer position in the preview area (e.g. the slide in the presenter view).
     readonly property rect preview: Settings.mirrorSourceRect
     // The spot is kept in the preview area, if the pointer area is set.
-    readonly property rect pointerArea: ProjecteurApp.pointerArea
+    readonly property rect pointerArea: PresenterApp.pointerArea
     readonly property bool limited: pointerArea.width > 0 && pointerArea.height > 0
     function limit(value, first, size) {
         return Math.max(first, Math.min(value, first + size - 1))
     }
     readonly property point cursor: limited
-        ? Qt.point(limit(ProjecteurApp.currentCursorPos.x, pointerArea.x, pointerArea.width),
-                   limit(ProjecteurApp.currentCursorPos.y, pointerArea.y, pointerArea.height))
-        : ProjecteurApp.currentCursorPos
+        ? Qt.point(limit(PresenterApp.currentCursorPos.x, pointerArea.x, pointerArea.width),
+                   limit(PresenterApp.currentCursorPos.y, pointerArea.y, pointerArea.height))
+        : PresenterApp.currentCursorPos
     readonly property bool mirrored: Settings.mirrorEnabled && !spotOnCurrentWindow
         && screenName === Settings.mirrorTargetScreen && preview.width > 0 && preview.height > 0
         && cursor.x >= preview.x && cursor.x < preview.x + preview.width
@@ -61,7 +61,7 @@ Window {
         rotation: Settings.spotRotationAllowed ? Settings.spotRotation : 0
 
         // In presentation mode without multi-screen overlay the other screens stay empty.
-        opacity: ProjecteurApp.overlayVisible
+        opacity: PresenterApp.overlayVisible
             && (!Settings.mirrorEnabled || Settings.multiScreenOverlayEnabled
                 || mainWindow.spotOnCurrentWindow || mainWindow.mirrored) ? 1.0 : 0.0
 
@@ -184,13 +184,13 @@ Window {
                 cursorShape: Settings.cursor
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: { ProjecteurApp.spotlightWindowClicked() }
-                onExited: { ProjecteurApp.cursorExitedWindow() }
-                onEntered: { ProjecteurApp.cursorEntered(screenId) }
+                onClicked: { PresenterApp.spotlightWindowClicked() }
+                onExited: { PresenterApp.cursorExitedWindow() }
+                onEntered: { PresenterApp.cursorEntered(screenId) }
                 onPositionChanged: (mouse) => {
 
                     if (Settings.multiScreenOverlayEnabled || Settings.mirrorEnabled) {
-                        ProjecteurApp.cursorPositionChanged(
+                        PresenterApp.cursorPositionChanged(
                             mainWindow.contentItem.mapToGlobal(mouse.x, mouse.y))
                     }
                 }
@@ -306,7 +306,7 @@ Window {
             Timer {
                 interval: 24
                 repeat: true
-                running: mainWindow.visible && ProjecteurApp.overlayVisible
+                running: mainWindow.visible && PresenterApp.overlayVisible
                          && Settings.showCenterDot && Settings.dotTrailEnabled
                 onRunningChanged: if (running) dotTrailHistory.reset()
                 onTriggered: {
@@ -398,7 +398,7 @@ Window {
                 from: 0; to: 100
                 duration: 100000
                 loops: Animation.Infinite
-                running: diffuseDotCursor.visible && ProjecteurApp.overlayVisible
+                running: diffuseDotCursor.visible && PresenterApp.overlayVisible
             }
         }
 

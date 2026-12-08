@@ -1,11 +1,11 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "device.h"
 
 #include "devicescan.h"
 #include "enum-helper.h"
-#include "projecteur_device_debug.h"
+#include "presenter_device_debug.h"
 #include "virtualdevice.h"
 
 #include <QSocketNotifier>
@@ -104,7 +104,7 @@ bool DeviceConnection::removeSubDevice(const QString& path)
   if (find_it != m_subDeviceConnections.end())
   {
     if (find_it->second) { find_it->second->disconnect(); } // Important
-    qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Disconnected sub-device: %1 (%2:%3) %4").arg(m_deviceName).arg(hexId(m_deviceId.vendorId)).arg(hexId(m_deviceId.productId)).arg(path);
+    qCDebug(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Disconnected sub-device: %1 (%2:%3) %4").arg(m_deviceName).arg(hexId(m_deviceId.vendorId)).arg(hexId(m_deviceId.productId)).arg(path);
     emit subDeviceDisconnected(m_deviceId, path);
     m_subDeviceConnections.erase(find_it);
     return true;
@@ -191,7 +191,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
   const int evfd = ::open(sd.deviceFile.toLocal8Bit().constData(), O_RDONLY, 0);
 
   if (evfd == -1) {
-    qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Cannot open event device '%1' for read.").arg(sd.deviceFile);
+    qCWarning(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Cannot open event device '%1' for read.").arg(sd.deviceFile);
     return std::shared_ptr<SubEventConnection>();
   }
 
@@ -202,7 +202,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
   if (id.vendor != dc.deviceId().vendorId || id.product != dc.deviceId().productId)
   {
     ::close(evfd);
-    qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Device id mismatch: %1 (%2:%3)").arg(sd.deviceFile).arg(hexId(id.vendor)).arg(hexId(id.product));
+    qCDebug(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Device id mismatch: %1 (%2:%3)").arg(sd.deviceFile).arg(hexId(id.vendor)).arg(hexId(id.product));
     return std::shared_ptr<SubEventConnection>();
   }
 
@@ -210,7 +210,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
   if (ioctl(evfd, EVIOCGBIT(0, sizeof(bitmask)), &bitmask) < 0)
   {
     ::close(evfd);
-    qCWarning(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Cannot get device properties: %1 (%2:%3)").arg(sd.deviceFile).arg(hexId(id.vendor)).arg(hexId(id.product));
+    qCWarning(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Cannot get device properties: %1 (%2:%3)").arg(sd.deviceFile).arg(hexId(id.vendor)).arg(hexId(id.product));
     return std::shared_ptr<SubEventConnection>();
   }
 
@@ -239,7 +239,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
       if (res == 0) { return true; }
 
       // Grab not successful
-      qCCritical(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Error grabbing device: %1 (return value: %2)").arg(sd.deviceFile).arg(res);
+      qCCritical(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Error grabbing device: %1 (return value: %2)").arg(sd.deviceFile).arg(res);
       ioctl(evfd, EVIOCGRAB, 0);
     }
     return false;
@@ -259,7 +259,7 @@ std::shared_ptr<SubEventConnection> SubEventConnection::create(const DeviceScan:
     if (grabbed) {
       ioctl(evfd, EVIOCGRAB, 0);
     }
-    qCDebug(PROJECTEUR_DEVICE_LOG).noquote() << QStringLiteral("Closing file descriptor for '%1'").arg(path);
+    qCDebug(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Closing file descriptor for '%1'").arg(path);
     ::close(evfd);
   });
 

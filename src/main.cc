@@ -1,8 +1,8 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
-#include "projecteurapp.h"
-#include "projecteur-GitVersion.h"
+#include "presenterapp.h"
+#include "swiftpoint_presenter-GitVersion.h"
 
 #include "settings.h"
 
@@ -25,25 +25,26 @@
 
 namespace {
   // -----------------------------------------------------------------------------------------------
-  constexpr int PROJECTEUR_ERROR_NO_INSTANCE_FOUND = 43;
-  constexpr int PROJECTEUR_ERROR_EMPTY_COMMAND_PROPS = 44;
+  constexpr int PRESENTER_ERROR_NO_INSTANCE_FOUND = 43;
+  constexpr int PRESENTER_ERROR_EMPTY_COMMAND_PROPS = 44;
 
   // -----------------------------------------------------------------------------------------------
-  KAboutData projecteurAboutData()
+  KAboutData presenterAboutData()
   {
     KAboutData aboutData(
       QStringLiteral("swiftpoint-presenter"),
       QStringLiteral("Swiftpoint Presenter"),
-      QString::fromUtf8(projecteur::version_string()),
+      QString::fromUtf8(swiftpoint_presenter::version_string()),
       i18n("A KDE Plasma spotlight for the Swiftpoint ProPoint."),
       KAboutLicense::MIT,
       i18n("Copyright 2018–2021 Jahn Fuchs\n"
-               "Current development copyright 2026 Guillaume Binet"),
+           "Copyright 2026 Guillaume Binet\n"
+           "Current Swiftpoint fork development copyright 2026 Zeanon"),
       {},
       QStringLiteral("https://github.com/Zeanon/Swiftpoint-Presenter"),
       QStringLiteral("https://github.com/Zeanon/Swiftpoint-Presenter/issues"));
 
-    aboutData.setOrganizationDomain("projecteur.org");
+    aboutData.setOrganizationDomain("swiftpoint.org");
     aboutData.setDesktopFileName(QStringLiteral("org.swiftpoint.Presenter"));
     aboutData.setOtherText(
       i18n("Based on Projecteur, the KDE Plasma/Wayland spotlight.\n\n"
@@ -51,10 +52,13 @@ namespace {
                "Git branch: %1\n"
                "Git hash: %2\n"
                "Build type: %3",
-             QString::fromUtf8(projecteur::version_branch()),
-             QString::fromUtf8(projecteur::version_shorthash()),
-             QString::fromUtf8(projecteur::version_buildtype())));
+             QString::fromUtf8(swiftpoint_presenter::version_branch()),
+             QString::fromUtf8(swiftpoint_presenter::version_shorthash()),
+             QString::fromUtf8(swiftpoint_presenter::version_buildtype())));
 
+    aboutData.addAuthor(
+      QStringLiteral("Zeanon"), i18n("Swiftpoint fork maintainer"), {},
+      QStringLiteral("https://github.com/Zeanon"));
     aboutData.addAuthor(
       QStringLiteral("Guillaume Binet"), i18n("Projecteur maintainer"), {},
       QStringLiteral("https://github.com/gbin"));
@@ -144,22 +148,22 @@ namespace {
   }
 
   // -----------------------------------------------------------------------------------------------
-  void printVersionInfo(const ProjecteurApplication::Options& options, bool fullVersionOption)
+  void printVersionInfo(const PresenterApplication::Options& options, bool fullVersionOption)
   {
     print() << QCoreApplication::applicationName().toStdString() << " "
-            << projecteur::version_string();
+            << swiftpoint_presenter::version_string();
 
     if (fullVersionOption ||
-        (std::string(projecteur::version_branch()) != "master" &&
-          std::string(projecteur::version_branch()) != "not-within-git-repo"))
+        (std::string(swiftpoint_presenter::version_branch()) != "master" &&
+          std::string(swiftpoint_presenter::version_branch()) != "not-within-git-repo"))
     { // Not a build from master branch, print out additional information:
-      print() << "  - git-branch: " << projecteur::version_branch();
-      print() << "  - git-hash: " << projecteur::version_fullhash();
+      print() << "  - git-branch: " << swiftpoint_presenter::version_branch();
+      print() << "  - git-hash: " << swiftpoint_presenter::version_fullhash();
     }
 
     // Show if we have a build from modified sources
-    if (projecteur::version_isdirty()) {
-      print() << "  - dirty-flag: " << projecteur::version_isdirty();
+    if (swiftpoint_presenter::version_isdirty()) {
+      print() << "  - dirty-flag: " << swiftpoint_presenter::version_isdirty();
     }
 
     // Additional useful information
@@ -167,7 +171,7 @@ namespace {
     {
       print() << "  - compiler: " << XSTRINGIFY(CXX_COMPILER_ID) << " "
                                   << XSTRINGIFY(CXX_COMPILER_VERSION);
-      print() << "  - build-type: " << projecteur::version_buildtype();
+      print() << "  - build-type: " << swiftpoint_presenter::version_buildtype();
       print() << "  - qt-version: (build: " << QT_VERSION_STR << ", runtime: " << qVersion() << ")";
 
       const auto result = DeviceScan::getDevices(options.additionalDevices);
@@ -179,11 +183,11 @@ namespace {
   }
 
   // -----------------------------------------------------------------------------------------------
-  void printDeviceInfo(const ProjecteurApplication::Options& options)
+  void printDeviceInfo(const PresenterApplication::Options& options)
   {
     const auto result = DeviceScan::getDevices(options.additionalDevices);
     print() << QCoreApplication::applicationName() << " "
-            << projecteur::version_string() << "; " << i18n("device scan") << std::endl;
+            << swiftpoint_presenter::version_string() << "; " << i18n("device scan") << std::endl;
 
     for (const auto& errmsg : result.errorMessages) {
       print() << "** " << i18n("Error: ") << errmsg;
@@ -231,7 +235,7 @@ namespace {
   }
 
   // -----------------------------------------------------------------------------------------------
-  void addDevices(ProjecteurApplication::Options& options, const QStringList& devices)
+  void addDevices(PresenterApplication::Options& options, const QStringList& devices)
   {
     for (auto& deviceValue : devices) {
       const auto devAttribs = deviceValue.split(":");
@@ -247,7 +251,7 @@ namespace {
   }
 
   // -----------------------------------------------------------------------------------------------
-  struct ProjecteurCmdLineParser
+  struct PresenterCmdLineParser
   {
     QCommandLineParser parser;
 
@@ -269,7 +273,7 @@ namespace {
                                         "e.g., -D 04b3:310c; e.g. -D 0x0c45:0x8101"), "device"};
 
     // ---------------------------------------------------------------------------------------------
-    ProjecteurCmdLineParser()
+    PresenterCmdLineParser()
     {
       parser.setApplicationDescription(i18n("Wayland application for the Swiftpoint ProPoint."));
       parser.addOptions({versionOption_, helpOption_, fullHelpOption_, commandOption_,
@@ -308,7 +312,7 @@ namespace {
         QStringList args;
         for (int i = 0; i < argc; ++i)
         { // Skip some default arguments supported by QtGuiApplication, we don't want to parse them
-          // but they will get passed through to the ProjecteurApp.
+          // but they will get passed through to the PresenterApp.
           if (qtAppKeyValueOptions.contains(argv[i])) { ++i; }
           else if (qtAppSingleOptions.contains(argv[i])) { continue; }
           else { args.push_back(argv[i]); }
@@ -328,7 +332,7 @@ namespace {
     void printHelp(bool fullHelp)
     {
       print() << QCoreApplication::applicationName() << " "
-              << projecteur::version_string() << std::endl;
+              << swiftpoint_presenter::version_string() << std::endl;
       print() << "Usage: swiftpoint-presenter [OPTION]..." << std::endl;
       print() << "<Options>";
       print() << "  -h, --help             " << helpOption_.description();
@@ -391,16 +395,16 @@ namespace {
 // -------------------------------------------------------------------------------------------------
 int main(int argc, char *argv[])
 {
-  KLocalizedString::setApplicationDomain("projecteur");
-  const auto aboutData = projecteurAboutData();
+  KLocalizedString::setApplicationDomain("swiftpoint-presenter");
+  const auto aboutData = presenterAboutData();
   QCoreApplication::setApplicationName(aboutData.componentName());
   QCoreApplication::setOrganizationDomain(aboutData.organizationDomain());
   QCoreApplication::setApplicationVersion(aboutData.version());
   QGuiApplication::setApplicationDisplayName(aboutData.displayName());
   QGuiApplication::setDesktopFileName(aboutData.desktopFileName());
-  ProjecteurApplication::Options options;
+  PresenterApplication::Options options;
   {
-    ProjecteurCmdLineParser parser;
+    PresenterCmdLineParser parser;
     parser.processArgs(argc, argv);
 
     if (parser.helpOptionSet() || parser.fullHelpOptionSet())
@@ -438,7 +442,7 @@ int main(int argc, char *argv[])
 
       if (options.commands.isEmpty()) {
         error() << i18n("Command/Properties cannot be an empty string.");
-        return PROJECTEUR_ERROR_EMPTY_COMMAND_PROPS;
+        return PRESENTER_ERROR_EMPTY_COMMAND_PROPS;
       }
     }
 
@@ -454,10 +458,10 @@ int main(int argc, char *argv[])
 
   }
 
-  ProjecteurApplication app(argc, argv, options);
+  PresenterApplication app(argc, argv, options);
   KAboutData::setApplicationData(aboutData);
   if (!app.isPrimaryInstance()) {
-    if (app.startupExitCode() == PROJECTEUR_ERROR_NO_INSTANCE_FOUND) {
+    if (app.startupExitCode() == PRESENTER_ERROR_NO_INSTANCE_FOUND) {
       error() << i18n("Cannot send commands '%1' - no running application instance found.",
                       options.commands.join("; "));
     }

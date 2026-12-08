@@ -2,9 +2,9 @@ if(NOT CMAKE_LIBRARY_OUTPUT_DIRECTORY)
   set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 endif()
 
-qt_add_dbus_interface(PROJECTEUR_DBUS_INTERFACE_SOURCES
+qt_add_dbus_interface(PRESENTER_DBUS_INTERFACE_SOURCES
   "${CMAKE_SOURCE_DIR}/src/org.swiftpoint.Presenter.xml"
-  projecteurcontrolinterface
+  presentercontrolinterface
 )
 
 plasma_add_applet(org.swiftpoint.Presenter
@@ -14,9 +14,9 @@ plasma_add_applet(org.swiftpoint.Presenter
     qml/FullRepresentation.qml
     qml/PresentationSettings.qml
   CPP_SOURCES
-    projecteurapplet.cc
-    projecteurapplet.h
-    ${PROJECTEUR_DBUS_INTERFACE_SOURCES}
+    presenterapplet.cc
+    presenterapplet.h
+    ${PRESENTER_DBUS_INTERFACE_SOURCES}
 )
 
 target_include_directories(org.swiftpoint.Presenter

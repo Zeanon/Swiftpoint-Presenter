@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 # pragma once
 
@@ -15,7 +15,7 @@
 struct DeviceId;
 class KCoreConfigSkeleton;
 class PresetModel;
-class ProjecteurConfig;
+class PresenterConfig;
 class QQmlPropertyMap;
 
 // -------------------------------------------------------------------------------------------------
@@ -276,7 +276,7 @@ signals:
   void presetLoaded(const QString& preset);
 
 private:
-  std::unique_ptr<ProjecteurConfig> m_config;
+  std::unique_ptr<PresenterConfig> m_config;
 
   PresetModel* m_presetModel = nullptr;
   std::map<QString, QQmlPropertyMap*> m_shapeSettings;

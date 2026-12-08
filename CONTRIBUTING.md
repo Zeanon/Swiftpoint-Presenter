@@ -1,4 +1,4 @@
-# Contributing to Projecteur
+# Contributing to Swiftpoint Presenter
 
 Thanks for helping make Linux presentations better. Bug fixes, device support,
 documentation, translations, and focused feature improvements are all welcome.
@@ -9,7 +9,7 @@ straight to a pull request.
 
 ## Project scope
 
-The current Projecteur development line targets:
+The current Swiftpoint Presenter development line targets:
 
 - KDE Plasma 6.7 or newer on Wayland
 - Qt 6.10 or newer
@@ -51,7 +51,7 @@ cmake --build build --parallel
 
 The binary in `build/swiftpoint-presenter` can exercise most of the application, but live
 zoom requires a proper installation. KWin authorizes the restricted capture
-interfaces by matching the executable to Projecteur's installed desktop
+interfaces by matching the executable to Swiftpoint Presenter's installed desktop
 metadata.
 
 For a complete local install:
@@ -75,11 +75,11 @@ just package
 just install
 ```
 
-- `just build` installs missing dependencies and compiles Projecteur.
+- `just build` installs missing dependencies and compiles Swiftpoint Presenter.
 - `just package` packages the current working tree—including uncommitted
   files—into `build/packages/`.
 - `just install` builds and installs that package with `pacman`, then restarts
-  Plasma Shell and Projecteur.
+  Plasma Shell and Swiftpoint Presenter.
 
 `sudo` is used only when dependencies or the finished package need to be
 installed.
@@ -130,14 +130,14 @@ CMake uses this list to generate both device definitions and udev rules. If the
 device needs special event decoding or HID++ behavior, changes in `src/` may also
 be required.
 
-For quick experiments, Projecteur accepts
+For quick experiments, Swiftpoint Presenter accepts
 `--additional-device VENDOR:PRODUCT` at runtime.
 
 ## Translations
 
-Projecteur uses KDE's KI18n/gettext system. Run `Messages.sh` through the standard
-KDE translation tooling to update `projecteur.pot`. Catalogs placed at
-`po/<locale>/projecteur.po` are compiled and installed automatically.
+Swiftpoint Presenter uses KDE's KI18n/gettext system. Run `Messages.sh` through the standard
+KDE translation tooling to update `swiftpoint-presenter.pot`. Catalogs placed at
+`po/<locale>/swiftpoint-presenter.po` are compiled and installed automatically.
 
 Keep user-visible strings translatable and avoid assembling sentences from
 fragments.

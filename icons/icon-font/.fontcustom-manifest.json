@@ -4,11 +4,11 @@
     "current": "fdceee78baa623d59e66194333bacfa5e2256cd9a60fdbb02e780f8c59cfda1e"
   },
   "fonts": [
-    "output/fonts/projecteur-icons_fdceee78baa623d59e66194333bacfa5.ttf",
-    "output/fonts/projecteur-icons_fdceee78baa623d59e66194333bacfa5.svg",
-    "output/fonts/projecteur-icons_fdceee78baa623d59e66194333bacfa5.woff",
-    "output/fonts/projecteur-icons_fdceee78baa623d59e66194333bacfa5.eot",
-    "output/fonts/projecteur-icons_fdceee78baa623d59e66194333bacfa5.woff2"
+    "output/fonts/swiftpoint-presenter-icons_fdceee78baa623d59e66194333bacfa5.ttf",
+    "output/fonts/swiftpoint-presenter-icons_fdceee78baa623d59e66194333bacfa5.svg",
+    "output/fonts/swiftpoint-presenter-icons_fdceee78baa623d59e66194333bacfa5.woff",
+    "output/fonts/swiftpoint-presenter-icons_fdceee78baa623d59e66194333bacfa5.eot",
+    "output/fonts/swiftpoint-presenter-icons_fdceee78baa623d59e66194333bacfa5.woff2"
   ],
   "glyphs": {
     "iconmonstr-arrow-73": {
@@ -116,7 +116,7 @@
     "font_descent": 64,
     "font_design_size": 16,
     "font_em": 512,
-    "font_name": "projecteur-icons",
+    "font_name": "swiftpoint-presenter-icons",
     "force": false,
     "input": {
       "templates": "templates",
@@ -131,10 +131,10 @@
     "preprocessor_path": null,
     "quiet": false,
     "templates": [
-      "projecteur-icons-def.h"
+      "swiftpoint-presenter-icons-def.h"
     ]
   },
   "templates": [
-    "output/fonts/projecteur-icons-def.h"
+    "output/fonts/swiftpoint-presenter-icons-def.h"
   ]
 }

@@ -1,4 +1,4 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
 #include "imageitem.h"
@@ -7,29 +7,29 @@
 
 namespace {
   const bool registered = [](){
-    ProjecteurImage::qmlRegister();
+    PresenterImage::qmlRegister();
     return true;
   }();
 }
 
-ProjecteurImage::ProjecteurImage(QQuickItem *parent)
+PresenterImage::PresenterImage(QQuickItem *parent)
   : QQuickPaintedItem(parent)
 {
   setRenderTarget(QQuickPaintedItem::FramebufferObject);
 }
 
-int ProjecteurImage::qmlRegister()
+int PresenterImage::qmlRegister()
 {
-  return qmlRegisterType<ProjecteurImage>("Projecteur.Utils", 1, 0, "Image");
+  return qmlRegisterType<PresenterImage>("SwiftpointPresenter.Utils", 1, 0, "Image");
 }
 
-void ProjecteurImage::setPixmap(QPixmap pm)
+void PresenterImage::setPixmap(QPixmap pm)
 {
   m_pixmap = pm;
   update();
 }
 
-void ProjecteurImage::paint(QPainter *painter)
+void PresenterImage::paint(QPainter *painter)
 {
   painter->drawPixmap(QRectF(0, 0, width(), height()), m_pixmap, m_pixmap.rect());
 }

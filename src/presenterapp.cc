@@ -1,7 +1,7 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
-#include "projecteurapp.h"
+#include "presenterapp.h"
 
 #include "autopresentation.h"
 
@@ -9,9 +9,9 @@
 #include "linuxdesktop.h"
 #include "preferencesdlg.h"
 #include "presentationtimer.h"
-#include "projecteur_command_debug.h"
-#include "projecteur_main_debug.h"
-#include "projecteurcontrol.h"
+#include "presenter_command_debug.h"
+#include "presenter_main_debug.h"
+#include "presentercontrol.h"
 #include "settings.h"
 #include "slidefinder.h"
 #include "spotlight.h"
@@ -60,32 +60,29 @@ void sendNotification(const QString& eventId, const QString& title, const QStrin
 }
 
 // -------------------------------------------------------------------------------------------------
-ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Options& options)
+PresenterApplication::PresenterApplication(int &argc, char **argv, const Options& options)
   : QApplication(argc, argv)
 {
   {
-    // KDBusService derives its D-Bus name from the organization domain and application name.
-    // It has to be "org.swiftpoint.Presenter" (see ProjecteurControl::ServiceName), while the
-    // application name stays "swiftpoint-presenter" for settings and notifications.
+    // KDBusService derives its D-Bus name from the organization domain ("swiftpoint.org") and the
+    // application name. It has to be "org.swiftpoint.Presenter" (see PresenterControl::ServiceName),
+    // while the application name stays "swiftpoint-presenter" for settings and notifications.
     const auto appName = applicationName();
-    const auto orgDomain = organizationDomain();
-    setOrganizationDomain(QStringLiteral("swiftpoint.org"));
     setApplicationName(QStringLiteral("Presenter"));
     m_dbusService = new KDBusService(
       KDBusService::Unique | KDBusService::NoExitOnFailure, this);
     setApplicationName(appName);
-    setOrganizationDomain(orgDomain);
   }
   if (!m_dbusService->isRegistered()) {
     return;
   }
   m_primaryInstance = true;
   setWindowIcon(QIcon::fromTheme(
-    QStringLiteral("swiftpoint-presenter"), QIcon(QStringLiteral(":/icons/projecteur-tray.svg"))));
+    QStringLiteral("swiftpoint-presenter"), QIcon(QStringLiteral(":/icons/swiftpoint-presenter-tray.svg"))));
 
   if (!options.commands.isEmpty()) {
     const auto commands = options.commands.join(QStringLiteral("; "));
-    qCWarning(PROJECTEUR_MAIN_LOG).noquote()
+    qCWarning(PRESENTER_MAIN_LOG).noquote()
       << QStringLiteral("Cannot send commands '%1' - no running application instance found.").arg(commands);
     m_startupExitCode = 43;
     m_dbusService->unregister();
@@ -99,7 +96,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   {
     const auto title = i18n("No Screens detected");
     const auto text = i18n("screens().size() returned a size < 1. Exiting.");
-    qCCritical(PROJECTEUR_MAIN_LOG).noquote()
+    qCCritical(PRESENTER_MAIN_LOG).noquote()
       << "No screens detected; screens().size() returned a size below one. Exiting.";
     KMessageBox::error(nullptr, text, title);
     QTimer::singleShot(0, this, [this](){ this->exit(2); });
@@ -108,7 +105,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
 
   // don't quit application when last windows (usually preferences dialog) is closed
   setQuitOnLastWindowClosed(false);
-  QFontDatabase::addApplicationFont(":/icons/projecteur-icons.ttf");
+  QFontDatabase::addApplicationFont(":/icons/swiftpoint-presenter-icons.ttf");
 
   m_settings = options.configFile.isEmpty() ? new Settings(this)
                                             : new Settings(options.configFile, this);
@@ -132,7 +129,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
     m_spotlight->setSpotActive(true);
   });
   connect(&*m_dialog, &PreferencesDialog::exitApplicationRequested, this, [this]() {
-    qCDebug(PROJECTEUR_MAIN_LOG).noquote() << QStringLiteral("Exit request from preferences dialog.");
+    qCDebug(PRESENTER_MAIN_LOG).noquote() << QStringLiteral("Exit request from preferences dialog.");
     quit();
   });
 
@@ -140,7 +137,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
                                ? QStringLiteral("KDE")
                                : QStringLiteral("Unknown");
 
-  qCDebug(PROJECTEUR_MAIN_LOG).noquote() << QStringLiteral("Qt platform plugin: %1;").arg(QGuiApplication::platformName())
+  qCDebug(PRESENTER_MAIN_LOG).noquote() << QStringLiteral("Qt platform plugin: %1;").arg(QGuiApplication::platformName())
                     << QStringLiteral("Desktop Environment: %1;").arg(desktopEnv)
                     << QStringLiteral("Wayland: %1").arg(m_linuxDesktop->isWayland() ? "true" : "false");
 
@@ -155,7 +152,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   m_qmlEngine = new QQmlApplicationEngine(this);
   m_qmlEngine->rootContext()->setContextProperty("Settings", m_settings);
   m_qmlEngine->rootContext()->setContextProperty("PreferencesDialog", &*m_dialog);
-  m_qmlEngine->rootContext()->setContextProperty("ProjecteurApp", this);
+  m_qmlEngine->rootContext()->setContextProperty("PresenterApp", this);
 
   // Create qml overlay window component
   m_windowQmlComponent = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/main.qml")), m_qmlEngine);
@@ -164,11 +161,11 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
     const auto text = i18n("Qml component has status '%1'. Exiting.",
                            static_cast<int>(m_windowQmlComponent->status()));
 
-    qCCritical(PROJECTEUR_MAIN_LOG).noquote()
+    qCCritical(PRESENTER_MAIN_LOG).noquote()
       << "Overlay QML component has unexpected status:"
       << static_cast<int>(m_windowQmlComponent->status());
     for (const auto& error : m_windowQmlComponent->errors()) {
-      qCCritical(PROJECTEUR_MAIN_LOG).noquote() << error.toString();
+      qCCritical(PRESENTER_MAIN_LOG).noquote() << error.toString();
     }
 
     KMessageBox::error(nullptr, text, title);
@@ -189,11 +186,11 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   // The D-Bus control object is registered already, so the KWin script can report right away.
   m_autoPresentation = new AutoPresentation(m_settings, m_spotlight, this);
   connect(m_autoPresentation, &AutoPresentation::activeWindowChanged,
-          this, &ProjecteurApplication::updatePointerArea);
+          this, &PresenterApplication::updatePointerArea);
   connect(m_autoPresentation, &AutoPresentation::activeWindowChanged,
-          this, &ProjecteurApplication::presentationStateChanged);
+          this, &PresenterApplication::presentationStateChanged);
   connect(m_settings, &Settings::mirrorKeepInsideChanged, this, [this](){ updatePointerArea(); });
-  connect(this, &ProjecteurApplication::previewFrameShownChanged,
+  connect(this, &PresenterApplication::previewFrameShownChanged,
           m_dialog.get(), &PreferencesDialog::setPreviewFrameShown);
   m_dialog->setRecentWindowClasses([this]() { return m_autoPresentation->recentWindowClasses(); });
   connect(m_dialog.get(), &PreferencesDialog::detectPreviewAreaRequested, this,
@@ -207,9 +204,9 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
     }
   });
   connect(m_dialog.get(), &PreferencesDialog::selectPreviewAreaRequested,
-          this, &ProjecteurApplication::selectPreviewArea);
+          this, &PresenterApplication::selectPreviewArea);
   connect(m_dialog.get(), &PreferencesDialog::previewFrameRequested,
-          this, &ProjecteurApplication::showPreviewFrame);
+          this, &PresenterApplication::showPreviewFrame);
   connect(m_settings, &Settings::overlayDisabledChanged, this, [this](bool disabled){
     if (disabled) {
       if (m_spotlight->spotActive()) { m_spotlight->setSpotActive(false); }
@@ -218,19 +215,19 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   });
 
   // Re-setup screen overlay(s) when a screen is added or removed
-  connect(this, &ProjecteurApplication::screenAdded, this, [this](){ setupScreenOverlays(); });
-  connect(this, &ProjecteurApplication::screenRemoved, this, [this](){ setupScreenOverlays(); });
+  connect(this, &PresenterApplication::screenAdded, this, [this](){ setupScreenOverlays(); });
+  connect(this, &PresenterApplication::screenRemoved, this, [this](){ setupScreenOverlays(); });
   const auto updatePreviewFrame = [this]() { // one window per screen: create them again
     if (m_previewFrames.isEmpty()) { return; }
     showPreviewFrame(false);
     showPreviewFrame(true);
   };
-  connect(this, &ProjecteurApplication::screenAdded, this, updatePreviewFrame);
-  connect(this, &ProjecteurApplication::screenRemoved, this, updatePreviewFrame);
+  connect(this, &PresenterApplication::screenAdded, this, updatePreviewFrame);
+  connect(this, &PresenterApplication::screenRemoved, this, updatePreviewFrame);
 
   setupNotifications();
 
-  connect(this, &ProjecteurApplication::aboutToQuit, this, [this](){
+  connect(this, &PresenterApplication::aboutToQuit, this, [this](){
     delete m_autoPresentation; // unloads the KWin script
     m_autoPresentation = nullptr;
     m_linuxDesktop->setShakeCursorEffectSuppressed(false);
@@ -244,7 +241,7 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
 }
 
 // -------------------------------------------------------------------------------------------------
-ProjecteurApplication::~ProjecteurApplication()
+PresenterApplication::~PresenterApplication()
 {
   if (m_control) { m_control->unregisterObject(); }
   for (const auto window : m_overlayWindows) { delete window; }
@@ -253,7 +250,7 @@ ProjecteurApplication::~ProjecteurApplication()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setupSpotlight()
+void PresenterApplication::setupSpotlight()
 {
   // Handling of spotlight window when mouse move events from spotlight device are detected
   connect(m_spotlight, &Spotlight::spotActiveChanged, this,
@@ -327,17 +324,17 @@ void ProjecteurApplication::setupSpotlight()
   });
 }
 
-void ProjecteurApplication::setupControlService(Options const& options)
+void PresenterApplication::setupControlService(Options const& options)
 {
-  m_control = new ProjecteurControl(this, m_settings, m_spotlight, m_presentationTimer,
+  m_control = new PresenterControl(this, m_settings, m_spotlight, m_presentationTimer,
                                     !options.hideSysTrayIcon);
   if (!m_control->registerObject()) {
-    qCCritical(PROJECTEUR_MAIN_LOG).noquote() << QStringLiteral("Could not register the D-Bus control object.");
+    qCCritical(PRESENTER_MAIN_LOG).noquote() << QStringLiteral("Could not register the D-Bus control object.");
   }
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setupGlobalShortcuts()
+void PresenterApplication::setupGlobalShortcuts()
 {
   m_actionCollection = new KActionCollection(this);
   m_actionCollection->setComponentDisplayName(i18n("Swiftpoint Presenter"));
@@ -349,7 +346,7 @@ void ProjecteurApplication::setupGlobalShortcuts()
       m_actionCollection->addAction(id, action);
       connect(action, &QAction::triggered, this, std::move(callback));
       if (!KGlobalAccel::setGlobalShortcut(action, QList<QKeySequence>{})) {
-        qCWarning(PROJECTEUR_MAIN_LOG).noquote() << QStringLiteral("Could not register global shortcut action '%1'.").arg(id);
+        qCWarning(PRESENTER_MAIN_LOG).noquote() << QStringLiteral("Could not register global shortcut action '%1'.").arg(id);
       }
     };
 
@@ -397,7 +394,7 @@ void ProjecteurApplication::setupGlobalShortcuts()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setupNotifications()
+void PresenterApplication::setupNotifications()
 {
   // While the notification is still visible it is updated instead of showing a new one.
   const auto overlayNotification = std::make_shared<QPointer<KNotification>>();
@@ -467,7 +464,7 @@ void ProjecteurApplication::setupNotifications()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::showAbout()
+void PresenterApplication::showAbout()
 {
   if (!m_aboutDialog) {
     m_aboutDialog = new KAboutApplicationDialog(KAboutData::applicationData());
@@ -478,7 +475,7 @@ void ProjecteurApplication::showAbout()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::showAndActivate(QWidget* widget)
+void PresenterApplication::showAndActivate(QWidget* widget)
 {
   if (!widget) { return; }
   widget->show();
@@ -490,13 +487,13 @@ void ProjecteurApplication::showAndActivate(QWidget* widget)
 }
 
 // -------------------------------------------------------------------------------------------------
-QWindow* ProjecteurApplication::createOverlayWindow()
+QWindow* PresenterApplication::createOverlayWindow()
 {
   QObject *object = m_windowQmlComponent->create();
   object->setParent(m_qmlEngine);
   const auto window = qobject_cast<QWindow*>(object);
   auto layerWindow = LayerShellQt::Window::get(window);
-  layerWindow->setScope(QStringLiteral("projecteur-overlay"));
+  layerWindow->setScope(QStringLiteral("swiftpoint-presenter-overlay"));
   layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
   auto anchors = LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop};
   anchors.setFlag(LayerShellQt::Window::AnchorBottom);
@@ -512,19 +509,19 @@ QWindow* ProjecteurApplication::createOverlayWindow()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::reportActiveWindow(const QString& windowClass)
+void PresenterApplication::reportActiveWindow(const QString& windowClass)
 {
   if (m_autoPresentation) { m_autoPresentation->reportActiveWindow(windowClass); }
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::selectPreviewArea()
+void PresenterApplication::selectPreviewArea()
 {
   if (!m_areaSelectors.isEmpty()) { return; }
 
   auto* component = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/areaselect.qml")), m_qmlEngine);
   if (component->status() != QQmlComponent::Status::Ready) {
-    qCWarning(PROJECTEUR_MAIN_LOG).noquote() << component->errorString();
+    qCWarning(PRESENTER_MAIN_LOG).noquote() << component->errorString();
     component->deleteLater();
     return;
   }
@@ -543,7 +540,7 @@ void ProjecteurApplication::selectPreviewArea()
     window->setScreen(screen);
 
     auto layerWindow = LayerShellQt::Window::get(window);
-    layerWindow->setScope(QStringLiteral("projecteur-area-selection"));
+    layerWindow->setScope(QStringLiteral("swiftpoint-presenter-area-selection"));
     layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
     auto anchors = LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop};
     anchors.setFlag(LayerShellQt::Window::AnchorBottom);
@@ -564,7 +561,7 @@ void ProjecteurApplication::selectPreviewArea()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::showPreviewFrame(bool show)
+void PresenterApplication::showPreviewFrame(bool show)
 {
   if (show != m_previewFrames.isEmpty()) { return; } // already shown or hidden
   if (!show) {
@@ -577,7 +574,7 @@ void ProjecteurApplication::showPreviewFrame(bool show)
 
   auto* component = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/areaframe.qml")), m_qmlEngine);
   if (component->status() != QQmlComponent::Status::Ready) {
-    qCWarning(PROJECTEUR_MAIN_LOG).noquote() << component->errorString();
+    qCWarning(PRESENTER_MAIN_LOG).noquote() << component->errorString();
     component->deleteLater();
     return;
   }
@@ -590,7 +587,7 @@ void ProjecteurApplication::showPreviewFrame(bool show)
     window->setScreen(screen);
 
     auto layerWindow = LayerShellQt::Window::get(window);
-    layerWindow->setScope(QStringLiteral("projecteur-area-frame"));
+    layerWindow->setScope(QStringLiteral("swiftpoint-presenter-area-frame"));
     layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
     auto anchors = LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop};
     anchors.setFlag(LayerShellQt::Window::AnchorBottom);
@@ -612,7 +609,7 @@ void ProjecteurApplication::showPreviewFrame(bool show)
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setDetectionState(const QString& state)
+void PresenterApplication::setDetectionState(const QString& state)
 {
   if (state == QLatin1String("found") || state == QLatin1String("notfound")) {
     m_dialog->showDetectionResult(state == QLatin1String("found"));
@@ -622,7 +619,7 @@ void ProjecteurApplication::setDetectionState(const QString& state)
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::detectPreviewArea(int attempts)
+void PresenterApplication::detectPreviewArea(int attempts)
 {
   if (m_detecting || !m_areaSelectors.isEmpty()) { return; }
 
@@ -662,7 +659,7 @@ void ProjecteurApplication::detectPreviewArea(int attempts)
     QMetaObject::invokeMethod(this, [this, attempts, target, area]() {
       m_detecting = false;
       if (!area.isEmpty()) {
-        qCInfo(PROJECTEUR_MAIN_LOG).noquote() << "Slide preview found:" << area << "for screen" << target;
+        qCInfo(PRESENTER_MAIN_LOG).noquote() << "Slide preview found:" << area << "for screen" << target;
         m_settings->setMirrorTargetScreen(target);
         m_settings->setMirrorSourceRect(area);
         setDetectionState(QStringLiteral("found"));
@@ -671,25 +668,25 @@ void ProjecteurApplication::detectPreviewArea(int attempts)
         QTimer::singleShot(2000, this, [this, attempts]() { detectPreviewArea(attempts - 1); });
       }
       else {
-        qCInfo(PROJECTEUR_MAIN_LOG) << "Slide preview not found.";
+        qCInfo(PRESENTER_MAIN_LOG) << "Slide preview not found.";
         setDetectionState(QStringLiteral("notfound"));
       }
     }, Qt::QueuedConnection);
   });
   connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-  connect(this, &ProjecteurApplication::aboutToQuit, thread, [thread]() { thread->wait(); });
+  connect(this, &PresenterApplication::aboutToQuit, thread, [thread]() { thread->wait(); });
   thread->start();
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::previewAreaSelected(int x, int y, int width, int height)
+void PresenterApplication::previewAreaSelected(int x, int y, int width, int height)
 {
   m_settings->setMirrorSourceRect(QRect(x, y, width, height));
   closeAreaSelection();
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::closeAreaSelection()
+void PresenterApplication::closeAreaSelection()
 {
   for (const auto window : m_areaSelectors) { window->deleteLater(); }
   m_areaSelectors.clear();
@@ -697,32 +694,32 @@ void ProjecteurApplication::closeAreaSelection()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::spotlightWindowClicked()
+void PresenterApplication::spotlightWindowClicked()
 {
   m_spotlight->setSpotActive(false);
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::cursorExitedWindow()
+void PresenterApplication::cursorExitedWindow()
 {
   if (m_spotlight->spotActive() && !m_settings->overlayOnAllScreens()) { setScreenForCursorPos(); }
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::cursorEntered(quint64 screen)
+void PresenterApplication::cursorEntered(quint64 screen)
 {
   setCurrentSpotScreen(screen);
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::cursorPositionChanged(const QPoint& pos)
+void PresenterApplication::cursorPositionChanged(const QPoint& pos)
 {
   m_spotlight->setPointerPosition(pos);
   setCurrentCursorPos(pos);
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::updatePointerArea()
+void PresenterApplication::updatePointerArea()
 {
   // In presentation mode spot and pointer stay in the preview area. With the automatic mode only
   // while one of the presentation applications is in the foreground, otherwise always. Never while
@@ -744,12 +741,12 @@ void ProjecteurApplication::updatePointerArea()
   m_spotlight->setPointerArea(area);
   if (m_pointerArea == area) { return; }
   m_pointerArea = area;
-  qCInfo(PROJECTEUR_MAIN_LOG).noquote() << "Pointer limited to:" << area;
+  qCInfo(PRESENTER_MAIN_LOG).noquote() << "Pointer limited to:" << area;
   emit pointerAreaChanged();
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::updateOverlayWindow(QWindow* window, QScreen* screen)
+void PresenterApplication::updateOverlayWindow(QWindow* window, QScreen* screen)
 {
   if (screen == nullptr) {
     return;
@@ -786,19 +783,19 @@ void ProjecteurApplication::updateOverlayWindow(QWindow* window, QScreen* screen
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setScreenForCursorPos()
+void PresenterApplication::setScreenForCursorPos()
 {
   updateOverlayWindow(m_overlayWindows.first(), screenAtCursorPos());
 }
 
 // -------------------------------------------------------------------------------------------------
-QScreen* ProjecteurApplication::screenAtCursorPos() const
+QScreen* PresenterApplication::screenAtCursorPos() const
 {
   return this->screenAt(QCursor::pos());
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setupScreenOverlays()
+void PresenterApplication::setupScreenOverlays()
 {
   m_screenWindowMap.clear();
 
@@ -873,13 +870,13 @@ void ProjecteurApplication::setupScreenOverlays()
 }
 
 // -------------------------------------------------------------------------------------------------
-quint64 ProjecteurApplication::currentSpotScreen() const
+quint64 PresenterApplication::currentSpotScreen() const
 {
   return m_currentSpotScreen;
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setCurrentSpotScreen(quint64 screen)
+void PresenterApplication::setCurrentSpotScreen(quint64 screen)
 {
   if (m_currentSpotScreen == screen) { return; }
   m_currentSpotScreen = screen;
@@ -887,13 +884,13 @@ void ProjecteurApplication::setCurrentSpotScreen(quint64 screen)
 }
 
 // -------------------------------------------------------------------------------------------------
-QPoint ProjecteurApplication::currentCursorPos() const
+QPoint PresenterApplication::currentCursorPos() const
 {
   return m_currentCursorPos;
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::setCurrentCursorPos(const QPoint& pos)
+void PresenterApplication::setCurrentCursorPos(const QPoint& pos)
 {
   if (pos == m_currentCursorPos) { return; }
   m_currentCursorPos = pos;
@@ -901,7 +898,7 @@ void ProjecteurApplication::setCurrentCursorPos(const QPoint& pos)
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::activate()
+void PresenterApplication::activate()
 {
   if (m_dialog) {
     showPreferences(true);
@@ -909,7 +906,7 @@ void ProjecteurApplication::activate()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::applyCommands(const QStringList& commands)
+void PresenterApplication::applyCommands(const QStringList& commands)
 {
   for (const auto& command : commands) {
     const auto trimmedCommand = command.trimmed();
@@ -920,14 +917,14 @@ void ProjecteurApplication::applyCommands(const QStringList& commands)
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::applyCommand(const QString& command)
+void PresenterApplication::applyCommand(const QString& command)
 {
   const QString cmdKey = command.section('=', 0, 0).trimmed();
   const QString cmdValue = command.section('=', 1).trimmed();
 
   if (cmdKey == "quit")
   {
-    qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received quit command.");
+    qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received quit command.");
     this->quit();
   }
   else if (cmdKey == "spot.size.adjust")
@@ -935,16 +932,16 @@ void ProjecteurApplication::applyCommand(const QString& command)
     bool ok = false;
     int const sizeAdjust = cmdValue.toInt(&ok);
     if (ok) {
-      qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received command spot.size.adjust = %1%2").arg(sizeAdjust > 0 ? "+" : "").arg(sizeAdjust);
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command spot.size.adjust = %1%2").arg(sizeAdjust > 0 ? "+" : "").arg(sizeAdjust);
       m_settings->setSpotSize(m_settings->spotSize() + sizeAdjust);
     } else {
-      qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received invalid value for command spot.size.adjust");
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received invalid value for command spot.size.adjust");
     }
   }
   else if (cmdKey == "spot")
   {
     if (cmdValue.isEmpty()) {
-      qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received empty command value for command spot");
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received empty command value for command spot");
     } else if (cmdValue.toLower() == "toggle") {
       m_spotlight->setSpotActive(!m_spotlight->spotActive());
     }
@@ -952,19 +949,19 @@ void ProjecteurApplication::applyCommand(const QString& command)
       const bool active = (cmdValue.toLower() == "on"
                             || cmdValue == "1"
                             || cmdValue.toLower() == "true");
-      qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received command spot = %1").arg(active);
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command spot = %1").arg(active);
       m_spotlight->setSpotActive(active);
     }
   }
   else if (cmdKey == "settings" || cmdKey == "preferences")
   {
     const bool show = !(cmdValue.toLower() == "hide" || cmdValue == "0");
-    qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received command settings = %1").arg(show);
+    qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command settings = %1").arg(show);
     showPreferences(show);
   }
   else if (cmdKey == "preset")
   {
-    qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received command preset = %1").arg(cmdValue);
+    qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command preset = %1").arg(cmdValue);
     if (!cmdValue.isEmpty()) { m_settings->loadPreset(cmdValue); }
   }
   else if (cmdValue.size())
@@ -975,18 +972,18 @@ void ProjecteurApplication::applyCommand(const QString& command)
       return (pair.first == cmdKey);
     });
     if (it != m_settings->stringProperties().cend()) {
-      qCDebug(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received command '%1'='%2'").arg(cmdKey).arg(cmdValue);
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command '%1'='%2'").arg(cmdKey).arg(cmdValue);
       it->second.setFunction(cmdValue);
     }
     else {
       // string property not found...
-      qCWarning(PROJECTEUR_COMMAND_LOG).noquote() << QStringLiteral("Received unknown command key (%1)").arg(cmdKey);
+      qCWarning(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received unknown command key (%1)").arg(cmdKey);
     }
   }
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::showPreferences(bool show)
+void PresenterApplication::showPreferences(bool show)
 {
   if (show)
   {

@@ -1,13 +1,13 @@
-// This file is part of Projecteur - https://github.com/jahnf/projecteur
+// This file is part of Swiftpoint Presenter - https://github.com/Zeanon/Swiftpoint-Presenter
 // - See LICENSE.md and README.md
 
-#include "projecteurcontrol.h"
+#include "presentercontrol.h"
 
 #include "autopresentation.h"
 #include "device.h"
 #include "presentationtimer.h"
-#include "projecteurapp.h"
-#include "projecteurcontroladaptor.h"
+#include "presenterapp.h"
+#include "presentercontroladaptor.h"
 #include "settings.h"
 #include "spotlight.h"
 
@@ -62,7 +62,7 @@ int bluezBatteryLevel(const std::shared_ptr<DeviceConnection>& connection)
 
 }
 
-ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Settings* settings,
+PresenterControl::PresenterControl(PresenterApplication* application, Settings* settings,
                                      Spotlight* spotlight, PresentationTimer* presentationTimer,
                                      bool trayVisible)
   : QObject(application)
@@ -72,7 +72,7 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
   , m_presentationTimer(presentationTimer)
   , m_trayVisible(trayVisible)
 {
-  new ProjecteurControlAdaptor(this);
+  new PresenterControlAdaptor(this);
 
   connect(m_settings, &Settings::overlayDisabledChanged, this, [this](bool disabled) {
     const bool enabled = !disabled;
@@ -87,7 +87,7 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
     emit overlayToggleNotificationChanged(enabled);
     emitPropertiesChanged({{QStringLiteral("OverlayToggleNotification"), enabled}});
   });
-  const auto presentation = &ProjecteurControl::emitPresentationSettingsChanged;
+  const auto presentation = &PresenterControl::emitPresentationSettingsChanged;
   connect(m_settings, &Settings::mirrorEnabledChanged, this, presentation);
   connect(m_settings, &Settings::mirrorSourceRectChanged, this, presentation);
   connect(m_settings, &Settings::mirrorTargetScreenChanged, this, presentation);
@@ -95,7 +95,7 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
   connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoPresentationOnlyChanged, this, presentation);
-  connect(m_application, &ProjecteurApplication::presentationStateChanged, this, presentation);
+  connect(m_application, &PresenterApplication::presentationStateChanged, this, presentation);
   connect(m_application, &QGuiApplication::screenAdded, this, presentation);
   connect(m_application, &QGuiApplication::screenRemoved, this, presentation, Qt::QueuedConnection);
   connect(m_spotlight, &Spotlight::spotActiveChanged, this, [this](bool active) {
@@ -130,7 +130,7 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
   };
   connect(m_spotlight, &Spotlight::deviceConnected, this, updateConnectedDevices);
   connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
-          this, &ProjecteurControl::watchBatteryChanges);
+          this, &PresenterControl::watchBatteryChanges);
   watchBatteryChanges(m_spotlight->anySpotlightDeviceConnected());
   // deviceDisconnected is emitted before the device is removed from the list, so defer the update.
   connect(m_spotlight, &Spotlight::deviceDisconnected, this,
@@ -184,7 +184,7 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
   });
 }
 
-bool ProjecteurControl::registerObject()
+bool PresenterControl::registerObject()
 {
   auto connection = QDBusConnection::sessionBus();
   m_objectRegistered = connection.registerObject(
@@ -193,7 +193,7 @@ bool ProjecteurControl::registerObject()
   return m_objectRegistered;
 }
 
-void ProjecteurControl::unregisterObject()
+void PresenterControl::unregisterObject()
 {
   auto connection = QDBusConnection::sessionBus();
   if (m_objectRegistered) {
@@ -202,17 +202,17 @@ void ProjecteurControl::unregisterObject()
   }
 }
 
-bool ProjecteurControl::overlayEnabled() const
+bool PresenterControl::overlayEnabled() const
 {
   return !m_settings->overlayDisabled();
 }
 
-bool ProjecteurControl::spotlightActive() const
+bool PresenterControl::spotlightActive() const
 {
   return m_spotlight->spotActive();
 }
 
-QStringList ProjecteurControl::connectedDevices() const
+QStringList PresenterControl::connectedDevices() const
 {
   QStringList result;
   for (const auto& device : m_spotlight->connectedDevices()) {
@@ -221,7 +221,7 @@ QStringList ProjecteurControl::connectedDevices() const
   return result;
 }
 
-QList<int> ProjecteurControl::connectedDeviceBatteryLevels() const
+QList<int> PresenterControl::connectedDeviceBatteryLevels() const
 {
   QList<int> result;
   for (const auto& device : m_spotlight->connectedDevices())
@@ -232,13 +232,13 @@ QList<int> ProjecteurControl::connectedDeviceBatteryLevels() const
   return result;
 }
 
-QStringList ProjecteurControl::connectedDeviceBatteryStatuses() const
+QStringList PresenterControl::connectedDeviceBatteryStatuses() const
 {
   // The battery status (charging etc.) is not reported by BlueZ, only the level.
   return QStringList(static_cast<qsizetype>(m_spotlight->connectedDevices().size()));
 }
 
-QStringList ProjecteurControl::presets() const
+QStringList PresenterControl::presets() const
 {
   QStringList result;
   for (const auto& preset : m_settings->presets()) {
@@ -247,57 +247,57 @@ QStringList ProjecteurControl::presets() const
   return result;
 }
 
-bool ProjecteurControl::timerEnabled() const
+bool PresenterControl::timerEnabled() const
 {
   return m_presentationTimer->enabled();
 }
 
-QString ProjecteurControl::timerState() const
+QString PresenterControl::timerState() const
 {
   return m_presentationTimer->stateName();
 }
 
-int ProjecteurControl::timerDurationSeconds() const
+int PresenterControl::timerDurationSeconds() const
 {
   return m_presentationTimer->durationSeconds();
 }
 
-int ProjecteurControl::timerRemainingSeconds() const
+int PresenterControl::timerRemainingSeconds() const
 {
   return m_presentationTimer->remainingSeconds();
 }
 
-bool ProjecteurControl::deviceNotification() const
+bool PresenterControl::deviceNotification() const
 {
   return m_settings->deviceNotification();
 }
 
-void ProjecteurControl::SetDeviceNotification(bool enabled)
+void PresenterControl::SetDeviceNotification(bool enabled)
 {
   m_settings->setDeviceNotification(enabled);
 }
 
-bool ProjecteurControl::overlayToggleNotification() const
+bool PresenterControl::overlayToggleNotification() const
 {
   return m_settings->overlayToggleNotification();
 }
 
-void ProjecteurControl::SetOverlayToggleNotification(bool enabled)
+void PresenterControl::SetOverlayToggleNotification(bool enabled)
 {
   m_settings->setOverlayToggleNotification(enabled);
 }
 
-void ProjecteurControl::SetOverlayEnabled(bool enabled)
+void PresenterControl::SetOverlayEnabled(bool enabled)
 {
   m_settings->setOverlayDisabled(!enabled);
 }
 
-void ProjecteurControl::ReportActiveWindow(const QString& windowClass)
+void PresenterControl::ReportActiveWindow(const QString& windowClass)
 {
   m_application->reportActiveWindow(windowClass);
 }
 
-QVariantMap ProjecteurControl::presentationSettings() const
+QVariantMap PresenterControl::presentationSettings() const
 {
   QStringList screens, screenLabels;
   const auto area = m_settings->mirrorSourceRect();
@@ -328,7 +328,7 @@ QVariantMap ProjecteurControl::presentationSettings() const
   };
 }
 
-void ProjecteurControl::SetPresentationSetting(const QString& key, const QDBusVariant& value)
+void PresenterControl::SetPresentationSetting(const QString& key, const QDBusVariant& value)
 {
   const auto v = value.variant();
   if (key == QLatin1String("enabled")) { m_settings->setMirrorEnabled(v.toBool()); }
@@ -357,13 +357,13 @@ void ProjecteurControl::SetPresentationSetting(const QString& key, const QDBusVa
   emitPresentationSettingsChanged(); // also if rejected, so that clients show the stored value
 }
 
-void ProjecteurControl::SelectPreviewArea()
+void PresenterControl::SelectPreviewArea()
 {
   // Wait for the calling popup to close.
-  QTimer::singleShot(400, m_application, &ProjecteurApplication::selectPreviewArea);
+  QTimer::singleShot(400, m_application, &PresenterApplication::selectPreviewArea);
 }
 
-void ProjecteurControl::DetectPreviewArea()
+void PresenterControl::DetectPreviewArea()
 {
   m_application->setDetectionState(QStringLiteral("searching"));
   // Wait for the calling popup to close: it must not cover the slide preview.
@@ -372,81 +372,81 @@ void ProjecteurControl::DetectPreviewArea()
   });
 }
 
-void ProjecteurControl::emitPresentationSettingsChanged()
+void PresenterControl::emitPresentationSettingsChanged()
 {
   const auto settings = presentationSettings();
   emit presentationSettingsChanged(settings);
   emitPropertiesChanged({{QStringLiteral("PresentationSettings"), settings}});
 }
 
-void ProjecteurControl::SetSpotlightActive(bool active)
+void PresenterControl::SetSpotlightActive(bool active)
 {
   m_spotlight->setSpotActive(active);
 }
 
-bool ProjecteurControl::LoadPreset(const QString& preset)
+bool PresenterControl::LoadPreset(const QString& preset)
 {
   if (!m_settings->presetModel()->hasPreset(preset)) { return false; }
   m_settings->loadPreset(preset);
   return true;
 }
 
-void ProjecteurControl::SetTimerEnabled(bool enabled)
+void PresenterControl::SetTimerEnabled(bool enabled)
 {
   m_presentationTimer->setEnabled(enabled);
 }
 
-void ProjecteurControl::StartTimer()
+void PresenterControl::StartTimer()
 {
   m_presentationTimer->start();
 }
 
-void ProjecteurControl::RestartTimer()
+void PresenterControl::RestartTimer()
 {
   m_presentationTimer->restart();
 }
 
-void ProjecteurControl::ResetTimer()
+void PresenterControl::ResetTimer()
 {
   m_presentationTimer->reset();
 }
 
-void ProjecteurControl::SetTimerDurationSeconds(int seconds)
+void PresenterControl::SetTimerDurationSeconds(int seconds)
 {
   m_presentationTimer->setDurationSeconds(seconds);
 }
 
-void ProjecteurControl::loadNextPreset()
+void PresenterControl::loadNextPreset()
 {
   loadRelativePreset(1);
 }
 
-void ProjecteurControl::loadPreviousPreset()
+void PresenterControl::loadPreviousPreset()
 {
   loadRelativePreset(-1);
 }
 
-void ProjecteurControl::ShowPreferences()
+void PresenterControl::ShowPreferences()
 {
   m_application->showPreferences(true);
 }
 
-void ProjecteurControl::ShowAbout()
+void PresenterControl::ShowAbout()
 {
   m_application->showAbout();
 }
 
-void ProjecteurControl::ApplyCommands(const QStringList& commands)
+void PresenterControl::ApplyCommands(const QStringList& commands)
 {
   m_application->applyCommands(commands);
 }
 
-void ProjecteurControl::Quit()
+void PresenterControl::Quit()
 {
   QCoreApplication::quit();
 }
 
-void ProjecteurControl::loadRelativePreset(int offset)
+void PresenterControl::loadRelativePreset(int offset)
 {
   const auto presetNames = presets();
   if (presetNames.isEmpty()) { return; }
@@ -463,7 +463,7 @@ void ProjecteurControl::loadRelativePreset(int offset)
   LoadPreset(presetNames.at(targetIndex));
 }
 
-void ProjecteurControl::clearCurrentPreset()
+void PresenterControl::clearCurrentPreset()
 {
   if (m_currentPreset.isEmpty()) { return; }
   m_currentPreset.clear();
@@ -473,7 +473,7 @@ void ProjecteurControl::clearCurrentPreset()
 
 // Battery level changes of Bluetooth devices (BlueZ Battery1 interface). BlueZ reports changes
 // of every Bluetooth device, so only listen while a presenter is connected.
-void ProjecteurControl::watchBatteryChanges(bool watch)
+void PresenterControl::watchBatteryChanges(bool watch)
 {
   if (watch == m_watchingBattery) { return; }
   m_watchingBattery = watch;
@@ -491,13 +491,13 @@ void ProjecteurControl::watchBatteryChanges(bool watch)
   }
 }
 
-void ProjecteurControl::onBluezPropertiesChanged(const QString& interface, const QVariantMap&,
+void PresenterControl::onBluezPropertiesChanged(const QString& interface, const QVariantMap&,
                                                  const QStringList&)
 {
   if (interface == QLatin1String("org.bluez.Battery1")) { emitBatteryPropertiesChanged(); }
 }
 
-void ProjecteurControl::emitBatteryPropertiesChanged()
+void PresenterControl::emitBatteryPropertiesChanged()
 {
   const auto levels = connectedDeviceBatteryLevels();
   const auto statuses = connectedDeviceBatteryStatuses();
@@ -509,7 +509,7 @@ void ProjecteurControl::emitBatteryPropertiesChanged()
   });
 }
 
-void ProjecteurControl::emitPropertiesChanged(const QVariantMap& changedProperties)
+void PresenterControl::emitPropertiesChanged(const QVariantMap& changedProperties)
 {
   if (!m_objectRegistered) { return; }
   auto message = QDBusMessage::createSignal(

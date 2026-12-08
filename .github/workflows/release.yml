@@ -94,8 +94,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          actual="$("build/ci-${{ matrix.id }}/projecteur" --version | sed -n '1p')"
-          test "$actual" = "Projecteur $(<VERSION)"
+          actual="$("build/ci-${{ matrix.id }}/swiftpoint-presenter" --version | sed -n '1p')"
+          test "$actual" = "swiftpoint-presenter $(<VERSION)"
 
       - name: Stage release package
         if: matrix.package
@@ -154,6 +154,6 @@ jobs:
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --draft --generate-notes --title "Projecteur ${tag#v}"
+            --draft --generate-notes --title "Swiftpoint Presenter ${tag#v}"
           gh release upload "$tag" release-assets/* --repo "$GITHUB_REPOSITORY"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
