@@ -60,6 +60,11 @@ Window {
         height: rotation === 0 ? mainWindow.height : width
         rotation: Settings.spotRotationAllowed ? Settings.spotRotation : 0
 
+        // Shade and zoom end a bit inside of a border. Their edge would otherwise lie on top of
+        // the antialiased edge of the border and show as light pixels around it.
+        readonly property Item spotMask: Settings.showBorder && Settings.borderSize > 0
+            ? spotInsetMask : spotShapeLoader
+
         // In presentation mode without multi-screen overlay the other screens stay empty.
         opacity: PresenterApp.overlayVisible
             && (!Settings.mirrorEnabled || Settings.multiScreenOverlayEnabled
@@ -154,7 +159,8 @@ Window {
             anchors.fill: centerRect
             source: Settings.zoomMode === "text" ? textZoom : desktopTexture
             maskEnabled: true
-            maskSource: spotShapeLoader
+            maskSource: rotationItem.spotMask
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 // antialiased edge
             enabled: false
         }
 
@@ -220,6 +226,27 @@ Window {
             onLoaded: item.visible = true
         }
 
+        Item {
+            id: spotInsetMask
+            anchors.centerIn: centerRect
+            width: centerRect.width;  height: width
+            enabled: false; visible: false
+            layer.enabled: true
+            Item {
+                id: spotShapeInset
+                anchors.centerIn: parent
+                width: parent.width; height: width
+                // 1.5 pixels, but not more than the width of the border
+                scale: width > 0 ? 1.0 - Math.min(3.0 / width, Settings.borderSize / 100.0) : 1.0
+                property Component component: spotShapeLoader.sourceComponent
+                property QtObject innerObject
+                onComponentChanged: {
+                    if (innerObject) innerObject.destroy()
+                    innerObject = component.createObject(spotShapeInset, {visible: true})
+                }
+            }
+        }
+
         MultiEffect {
             id: spot
             visible: Settings.showSpotShade
@@ -228,7 +255,8 @@ Window {
             source: centerRect
             maskEnabled: true
             maskInverted: true
-            maskSource: spotShapeLoader
+            maskSource: rotationItem.spotMask
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 // antialiased edge
             enabled: false
         }
 
@@ -274,6 +302,7 @@ Window {
             maskEnabled: true
             maskInverted: true
             maskSource: borderShapeMask
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 // antialiased edge
             enabled: false
         }
 

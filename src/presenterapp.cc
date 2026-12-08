@@ -259,6 +259,17 @@ PresenterApplication::~PresenterApplication()
 // -------------------------------------------------------------------------------------------------
 void PresenterApplication::setupSpotlight()
 {
+  // KWin's Shake Cursor effect would enlarge the cursor while pointing. It stays unloaded as long
+  // as the overlay can appear: loading it again whenever the overlay disappears makes the screens
+  // flicker.
+  const auto updateShakeCursor = [this]() {
+    m_linuxDesktop->setShakeCursorEffectSuppressed(
+      m_spotlight->anySpotlightDeviceConnected() && !m_settings->overlayDisabled());
+  };
+  connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged, this, updateShakeCursor);
+  connect(m_settings, &Settings::overlayDisabledChanged, this, updateShakeCursor);
+  updateShakeCursor();
+
   // Handling of spotlight window when mouse move events from spotlight device are detected
   connect(m_spotlight, &Spotlight::spotActiveChanged, this,
   [this](bool active)
@@ -266,8 +277,6 @@ void PresenterApplication::setupSpotlight()
     if (active) { updatePointerArea(); }
     if (active && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty())
     {
-      m_linuxDesktop->setShakeCursorEffectSuppressed(true);
-
       QScreen* const cursorScreen = screenAtCursorPos();
       if (!m_settings->overlayOnAllScreens()) {
         updateOverlayWindow(m_overlayWindows.first(), cursorScreen);
@@ -315,8 +324,6 @@ void PresenterApplication::setupSpotlight()
     }
     else
     {
-      m_linuxDesktop->setShakeCursorEffectSuppressed(false);
-
       m_overlayVisible = false;
       emit overlayVisibleChanged(false);
       for (const auto window : m_overlayWindows)

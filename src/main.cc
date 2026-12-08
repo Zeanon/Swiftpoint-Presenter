@@ -114,7 +114,7 @@ namespace {
 
   void ctrl_c_signal_handler(int sig)
   {
-    if (sig == SIGINT) {
+    if (sig == SIGINT || sig == SIGTERM) {
       print() << "...";
       if (qApp) { QCoreApplication::quit(); }
     }
@@ -494,5 +494,6 @@ int main(int argc, char *argv[])
     });
 
   signal(SIGINT, ctrl_c_signal_handler);
+  signal(SIGTERM, ctrl_c_signal_handler); // quit properly, to restore what was changed in KWin
   return app.exec();
 }

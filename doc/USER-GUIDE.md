@@ -18,6 +18,9 @@ their battery level, and provides quick access to:
 
 The tray icon is red while the overlay is enabled and white while it is disabled.
 
+While a ProPoint is connected and the overlay is enabled, KWin's **Shake Cursor** effect
+is switched off, so that pointing does not enlarge the cursor.
+
 Connection, battery, access-error, and timer notifications use Plasma's native
 notification system. Customize them under **System Settings → Notifications →
 Applications → Swiftpoint Presenter**. The messages for a connected or disconnected
