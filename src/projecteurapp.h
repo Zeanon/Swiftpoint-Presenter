@@ -29,6 +29,7 @@ class ProjecteurApplication : public QApplication
   Q_PROPERTY(bool overlayVisible READ overlayVisible NOTIFY overlayVisibleChanged)
   Q_PROPERTY(quint64 currentSpotScreen READ currentSpotScreen NOTIFY currentSpotScreenChanged)
   Q_PROPERTY(QPoint currentCursorPos READ currentCursorPos NOTIFY currentCursorPosChanged)
+  Q_PROPERTY(QRect pointerArea READ pointerArea NOTIFY pointerAreaChanged)
 
 public:
   struct Options {
@@ -51,12 +52,16 @@ public:
   bool overlayVisible() const { return m_overlayVisible; }
   void activate();
   void applyCommands(const QStringList& commands);
-  void reportActiveWindow(const QString& windowClass, bool fullScreen);
+  void reportActiveWindow(const QString& windowClass);
 
 signals:
+  /// Preview frame, detection result or recently used applications changed.
+  void presentationStateChanged();
+  void previewFrameShownChanged(bool shown);
   void overlayVisibleChanged(bool visible);
   void currentSpotScreenChanged(quint64 screen);
   void currentCursorPosChanged(const QPoint& pos);
+  void pointerAreaChanged();
 
 public slots:
   void cursorExitedWindow();
@@ -66,6 +71,7 @@ public slots:
   void selectPreviewArea();
   void showPreviewFrame(bool show);
   void detectPreviewArea(int attempts = 1);
+  void setDetectionState(const QString& state);
   void previewAreaSelected(int x, int y, int width, int height);
   void closeAreaSelection();
 
@@ -84,6 +90,8 @@ private:
   quint64 currentSpotScreen() const;
   void setCurrentSpotScreen(quint64 screen);
   QPoint currentCursorPos() const;
+  QRect pointerArea() const { return m_pointerArea; }
+  void updatePointerArea();
   void setCurrentCursorPos(const QPoint& pos);
 
   void setupControlService(Options const& options);
@@ -112,8 +120,10 @@ private:
   bool m_restoreDialog = false;
   QList<QWindow*> m_previewFrames; // frame around the preview area, if it is shown
   bool m_detecting = false;
+  QString m_detectionState; // result of the last preview detection: "", searching, found, notfound
   AutoPresentation* m_autoPresentation = nullptr;
   std::map<QScreen*, QWindow*> m_screenWindowMap;
   quint64 m_currentSpotScreen = 0;
   QPoint m_currentCursorPos;
+  QRect m_pointerArea; // spot and pointer are kept in it (presentation mode)
 };

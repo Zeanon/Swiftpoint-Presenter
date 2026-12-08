@@ -98,291 +98,304 @@ PlasmaExtras.Representation {
     focus: true
     collapseMarginsHint: true
 
-    ColumnLayout {
-        id: content
+    // Scrolls if the popup is too small, as with the expanded presentation settings.
+    PlasmaComponents3.ScrollView {
+        id: scroll
 
-        spacing: Kirigami.Units.largeSpacing
+        anchors.fill: parent
+        contentWidth: availableWidth
 
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: parent.top
-            margins: Kirigami.Units.largeSpacing
-        }
+        PlasmaComponents3.ScrollBar.horizontal.policy: PlasmaComponents3.ScrollBar.AlwaysOff
 
         ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            id: content
 
-            RowLayout {
+            spacing: Kirigami.Units.largeSpacing
+            x: Kirigami.Units.largeSpacing
+            y: Kirigami.Units.largeSpacing
+            width: scroll.availableWidth - 2 * Kirigami.Units.largeSpacing
+
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
-                PlasmaComponents3.Label {
-                    text: i18n("Connected presenters")
-                    font.bold: true
-                }
-
-                Kirigami.Separator {
+                RowLayout {
                     Layout.fillWidth: true
-                }
-            }
-
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                visible: !root.backend || root.backend.connectedDevices.length === 0
-                text: i18n("No compatible presenter connected")
-                opacity: 0.7
-                wrapMode: Text.WordWrap
-            }
-
-            Repeater {
-                model: root.backend ? root.backend.connectedDevices : []
-
-                delegate: RowLayout {
-                    required property int index
-                    required property string modelData
-
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                    Layout.rightMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
 
-                    Kirigami.Icon {
-                        source: "input-mouse-symbolic"
-                        implicitWidth: Kirigami.Units.iconSizes.medium
-                        implicitHeight: implicitWidth
-                    }
-
                     PlasmaComponents3.Label {
+                        text: i18n("Connected presenters")
+                        font.bold: true
+                    }
+
+                    Kirigami.Separator {
                         Layout.fillWidth: true
-                        text: modelData
-                        elide: Text.ElideRight
-                    }
-
-                    Kirigami.Icon {
-                        id: batteryIcon
-
-                        readonly property string iconName: root.batteryIconName(index)
-                        readonly property string toolTipText: root.batteryToolTip(index)
-
-                        visible: iconName.length > 0
-                        source: iconName
-                        implicitWidth: Kirigami.Units.iconSizes.smallMedium
-                        implicitHeight: implicitWidth
-                        Accessible.name: toolTipText
-
-                        MouseArea {
-                            id: batteryHover
-
-                            anchors.fill: parent
-                            acceptedButtons: Qt.NoButton
-                            hoverEnabled: true
-                        }
-
-                        PlasmaComponents3.ToolTip {
-                            text: batteryIcon.toolTipText
-                            visible: batteryHover.containsMouse && text.length > 0
-                        }
                     }
                 }
-            }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents3.CheckBox {
-                    text: i18n("Presentation timer")
-                    font.bold: true
-                    checked: root.backend && root.backend.timerEnabled
-                    enabled: root.backend && root.backend.serviceAvailable
-                             && root.backend.timerAvailable
-                    onClicked: root.backend.setTimerEnabled(checked)
-                }
-
-                Kirigami.Separator {
+                PlasmaComponents3.Label {
                     Layout.fillWidth: true
+                    visible: !root.backend || root.backend.connectedDevices.length === 0
+                    text: i18n("No compatible presenter connected")
+                    opacity: 0.7
+                    wrapMode: Text.WordWrap
+                }
+
+                Repeater {
+                    model: root.backend ? root.backend.connectedDevices : []
+
+                    delegate: RowLayout {
+                        required property int index
+                        required property string modelData
+
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.smallSpacing
+                        Layout.rightMargin: Kirigami.Units.smallSpacing
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Kirigami.Icon {
+                            source: "input-mouse-symbolic"
+                            implicitWidth: Kirigami.Units.iconSizes.medium
+                            implicitHeight: implicitWidth
+                        }
+
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            text: modelData
+                            elide: Text.ElideRight
+                        }
+
+                        Kirigami.Icon {
+                            id: batteryIcon
+
+                            readonly property string iconName: root.batteryIconName(index)
+                            readonly property string toolTipText: root.batteryToolTip(index)
+
+                            visible: iconName.length > 0
+                            source: iconName
+                            implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                            implicitHeight: implicitWidth
+                            Accessible.name: toolTipText
+
+                            MouseArea {
+                                id: batteryHover
+
+                                anchors.fill: parent
+                                acceptedButtons: Qt.NoButton
+                                hoverEnabled: true
+                            }
+
+                            PlasmaComponents3.ToolTip {
+                                text: batteryIcon.toolTipText
+                                visible: batteryHover.containsMouse && text.length > 0
+                            }
+                        }
+                    }
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                enabled: !root.backend || !root.backend.timerAvailable
-                         || root.backend.timerEnabled
-
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    visible: root.backend && root.backend.serviceAvailable && !root.backend.timerAvailable
-                    text: i18n("Restart Swiftpoint Presenter to load the timer controls.")
-                    wrapMode: Text.WordWrap
-                }
-
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    visible: root.backend && root.backend.timerAvailable
-                             && root.backend.timerState === "idle"
-                    text: i18n("Ready — starts on the next presenter button press")
-                    opacity: 0.8
-                    wrapMode: Text.WordWrap
-                }
-
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    visible: root.backend && root.backend.timerAvailable
-                             && root.backend.timerState !== "idle"
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.backend && root.backend.timerState === "completed"
-                          ? i18n("Time’s up")
-                          : root.formatTimer(root.backend ? root.backend.timerRemainingSeconds : 0)
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.8
-                    font.bold: true
-                }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: root.backend && root.backend.timerAvailable
-                             && root.backend.timerState === "idle"
                     spacing: Kirigami.Units.smallSpacing
 
-                    PlasmaComponents3.Label {
-                        text: i18n("Duration:")
+                    PlasmaComponents3.CheckBox {
+                        text: i18n("Presentation timer")
+                        font.bold: true
+                        checked: root.backend && root.backend.timerEnabled
+                        enabled: root.backend && root.backend.serviceAvailable
+                                 && root.backend.timerAvailable
+                        onClicked: root.backend.setTimerEnabled(checked)
                     }
 
-                    PlasmaComponents3.SpinBox {
+                    Kirigami.Separator {
                         Layout.fillWidth: true
-                        from: 1
-                        to: 180
-                        editable: true
-                        value: root.backend ? Math.round(root.backend.timerDurationSeconds / 60) : 15
-                        enabled: root.backend && root.backend.serviceAvailable
-                        onValueModified: root.backend.setTimerDurationSeconds(value * 60)
-                    }
-
-                    PlasmaComponents3.Label {
-                        text: i18n("min")
-                    }
-
-                    PlasmaComponents3.Button {
-                        enabled: root.backend && root.backend.serviceAvailable
-                        text: i18n("Start now")
-                        icon.name: "media-playback-start-symbolic"
-                        onClicked: root.backend.startTimer()
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    visible: root.backend && root.backend.timerAvailable
-                             && root.backend.timerState !== "idle"
                     spacing: Kirigami.Units.smallSpacing
+                    enabled: !root.backend || !root.backend.timerAvailable
+                             || root.backend.timerEnabled
 
-                    PlasmaComponents3.Button {
+                    PlasmaComponents3.Label {
                         Layout.fillWidth: true
-                        enabled: root.backend && root.backend.serviceAvailable
-                        text: i18n("Restart")
-                        icon.name: "view-refresh-symbolic"
-                        onClicked: root.backend.restartTimer()
+                        visible: root.backend && root.backend.serviceAvailable && !root.backend.timerAvailable
+                        text: i18n("Restart Swiftpoint Presenter to load the timer controls.")
+                        wrapMode: Text.WordWrap
                     }
 
-                    PlasmaComponents3.Button {
+                    PlasmaComponents3.Label {
                         Layout.fillWidth: true
-                        enabled: root.backend && root.backend.serviceAvailable
-                        text: i18n("Reset")
-                        icon.name: "edit-clear-symbolic"
-                        onClicked: root.backend.resetTimer()
+                        visible: root.backend && root.backend.timerAvailable
+                                 && root.backend.timerState === "idle"
+                        text: i18n("Ready — starts on the next presenter button press")
+                        opacity: 0.8
+                        wrapMode: Text.WordWrap
                     }
-                }
-            }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        visible: root.backend && root.backend.timerAvailable
+                                 && root.backend.timerState !== "idle"
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.backend && root.backend.timerState === "completed"
+                              ? i18n("Time’s up")
+                              : root.formatTimer(root.backend ? root.backend.timerRemainingSeconds : 0)
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.8
+                        font.bold: true
+                    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.backend && root.backend.timerAvailable
+                                 && root.backend.timerState === "idle"
+                        spacing: Kirigami.Units.smallSpacing
 
-                PlasmaComponents3.Label {
-                    text: i18n("Spotlight")
-                    font.bold: true
-                }
+                        PlasmaComponents3.Label {
+                            text: i18n("Duration:")
+                        }
 
-                Kirigami.Separator {
-                    Layout.fillWidth: true
+                        PlasmaComponents3.SpinBox {
+                            Layout.fillWidth: true
+                            from: 1
+                            to: 180
+                            editable: true
+                            value: root.backend ? Math.round(root.backend.timerDurationSeconds / 60) : 15
+                            enabled: root.backend && root.backend.serviceAvailable
+                            onValueModified: root.backend.setTimerDurationSeconds(value * 60)
+                        }
+
+                        PlasmaComponents3.Label {
+                            text: i18n("min")
+                        }
+
+                        PlasmaComponents3.Button {
+                            enabled: root.backend && root.backend.serviceAvailable
+                            text: i18n("Start now")
+                            icon.name: "media-playback-start-symbolic"
+                            onClicked: root.backend.startTimer()
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.backend && root.backend.timerAvailable
+                                 && root.backend.timerState !== "idle"
+                        spacing: Kirigami.Units.smallSpacing
+
+                        PlasmaComponents3.Button {
+                            Layout.fillWidth: true
+                            enabled: root.backend && root.backend.serviceAvailable
+                            text: i18n("Restart")
+                            icon.name: "view-refresh-symbolic"
+                            onClicked: root.backend.restartTimer()
+                        }
+
+                        PlasmaComponents3.Button {
+                            Layout.fillWidth: true
+                            enabled: root.backend && root.backend.serviceAvailable
+                            text: i18n("Reset")
+                            icon.name: "edit-clear-symbolic"
+                            onClicked: root.backend.resetTimer()
+                        }
+                    }
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
                     PlasmaComponents3.Label {
-                        text: i18n("Preset:")
+                        text: i18n("Spotlight")
+                        font.bold: true
                     }
 
-                    PlasmaComponents3.ComboBox {
-                        id: presetCombo
-
+                    Kirigami.Separator {
                         Layout.fillWidth: true
-                        enabled: root.backend && root.backend.serviceAvailable
-                        model: [i18n("Current Settings")].concat(root.backend ? root.backend.presets : [])
-                        currentIndex: {
-                            if (!root.backend || root.backend.currentPreset.length === 0)
-                                return 0;
-
-                            const index = root.backend.presets.indexOf(root.backend.currentPreset);
-                            return index < 0 ? 0 : index + 1;
-                        }
-                        onActivated: (index) => {
-                            if (index > 0)
-                                root.backend.loadPreset(root.backend.presets[index - 1]);
-                        }
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.largeSpacing
 
-                    PlasmaComponents3.Button {
-                        // The spotlight is only visible while the overlay is enabled, even though
-                        // the application also tracks the active state while it is disabled.
-                        readonly property bool spotVisible: root.backend
-                            && root.backend.overlayEnabled && root.backend.spotlightActive
-
+                    RowLayout {
                         Layout.fillWidth: true
-                        enabled: root.backend && root.backend.serviceAvailable
-                        text: spotVisible ? i18n("Hide Spotlight") : i18n("Test Spotlight")
-                        icon.name: spotVisible ? "visibility-hidden-symbolic" : "visibility-symbolic"
-                        onClicked: root.backend.setSpotlightActive(!spotVisible)
+                        spacing: Kirigami.Units.smallSpacing
+
+                        PlasmaComponents3.Label {
+                            text: i18n("Preset:")
+                        }
+
+                        PlasmaComponents3.ComboBox {
+                            id: presetCombo
+
+                            Layout.fillWidth: true
+                            enabled: root.backend && root.backend.serviceAvailable
+                            model: [i18n("Current Settings")].concat(root.backend ? root.backend.presets : [])
+                            currentIndex: {
+                                if (!root.backend || root.backend.currentPreset.length === 0)
+                                    return 0;
+
+                                const index = root.backend.presets.indexOf(root.backend.currentPreset);
+                                return index < 0 ? 0 : index + 1;
+                            }
+                            onActivated: (index) => {
+                                if (index > 0)
+                                    root.backend.loadPreset(root.backend.presets[index - 1]);
+                            }
+                        }
                     }
 
-                    PlasmaComponents3.Button {
+                    RowLayout {
                         Layout.fillWidth: true
-                        enabled: root.backend && root.backend.serviceAvailable
-                        text: i18n("Preferences…")
-                        icon.name: "configure-symbolic"
-                        onClicked: {
-                            root.plasmoidItem.expanded = false;
-                            root.backend.showPreferences();
+                        spacing: Kirigami.Units.smallSpacing
+
+                        PlasmaComponents3.Button {
+                            // The spotlight is only visible while the overlay is enabled, even though
+                            // the application also tracks the active state while it is disabled.
+                            readonly property bool spotVisible: root.backend
+                                && root.backend.overlayEnabled && root.backend.spotlightActive
+
+                            Layout.fillWidth: true
+                            enabled: root.backend && root.backend.serviceAvailable
+                            text: spotVisible ? i18n("Hide Spotlight") : i18n("Test Spotlight")
+                            icon.name: spotVisible ? "visibility-hidden-symbolic" : "visibility-symbolic"
+                            onClicked: root.backend.setSpotlightActive(!spotVisible)
+                        }
+
+                        PlasmaComponents3.Button {
+                            Layout.fillWidth: true
+                            enabled: root.backend && root.backend.serviceAvailable
+                            text: i18n("Preferences…")
+                            icon.name: "configure-symbolic"
+                            onClicked: {
+                                root.plasmoidItem.expanded = false;
+                                root.backend.showPreferences();
+                            }
                         }
                     }
                 }
             }
-        }
 
+            PresentationSettings {
+                Layout.fillWidth: true
+                Layout.bottomMargin: Kirigami.Units.largeSpacing
+                backend: root.backend
+                plasmoidItem: root.plasmoidItem
+            }
+
+        }
     }
 
     footer: PlasmaExtras.PlasmoidHeading {

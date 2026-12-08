@@ -12,6 +12,7 @@ plasma_add_applet(org.swiftpoint.Presenter
     qml/CompactRepresentation.qml
     qml/main.qml
     qml/FullRepresentation.qml
+    qml/PresentationSettings.qml
   CPP_SOURCES
     projecteurapplet.cc
     projecteurapplet.h

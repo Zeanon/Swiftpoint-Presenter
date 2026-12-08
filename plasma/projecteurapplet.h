@@ -6,6 +6,7 @@
 
 #include <QList>
 #include <QStringList>
+#include <QVariantMap>
 
 class QDBusServiceWatcher;
 class OrgSwiftpointPresenterInterface;
@@ -31,6 +32,7 @@ class ProjecteurApplet : public Plasma::Applet
   Q_PROPERTY(QString timerState READ timerState NOTIFY timerStateChanged)
   Q_PROPERTY(int timerDurationSeconds READ timerDurationSeconds NOTIFY timerDurationSecondsChanged)
   Q_PROPERTY(int timerRemainingSeconds READ timerRemainingSeconds NOTIFY timerRemainingSecondsChanged)
+  Q_PROPERTY(QVariantMap presentation READ presentation NOTIFY presentationChanged)
 
 public:
   ProjecteurApplet(QObject* parent, const KPluginMetaData& data, const QVariantList& args);
@@ -50,6 +52,11 @@ public:
   QString timerState() const { return m_timerState; }
   int timerDurationSeconds() const { return m_timerDurationSeconds; }
   int timerRemainingSeconds() const { return m_timerRemainingSeconds; }
+  QVariantMap presentation() const { return m_presentation; }
+
+  Q_INVOKABLE void setPresentationSetting(const QString& key, const QVariant& value);
+  Q_INVOKABLE void selectPreviewArea();
+  Q_INVOKABLE void detectPreviewArea();
 
   Q_INVOKABLE void setOverlayEnabled(bool enabled);
   Q_INVOKABLE void setOverlayToggleNotification(bool enabled);
@@ -80,6 +87,7 @@ signals:
   void timerStateChanged();
   void timerDurationSecondsChanged();
   void timerRemainingSecondsChanged();
+  void presentationChanged();
 
 private slots:
   void serviceRegistered(const QString& service);
@@ -96,6 +104,7 @@ private slots:
   void remoteTimerStateChanged(const QString& state);
   void remoteTimerDurationSecondsChanged(int seconds);
   void remoteTimerRemainingSecondsChanged(int seconds);
+  void remotePresentationSettingsChanged(const QVariantMap& settings);
 
 private:
   void createInterface();
@@ -119,4 +128,5 @@ private:
   QString m_timerState = QStringLiteral("idle");
   int m_timerDurationSeconds = 15 * 60;
   int m_timerRemainingSeconds = 15 * 60;
+  QVariantMap m_presentation; // empty while the application is not running
 };

@@ -312,9 +312,9 @@ void Settings::init()
   m_mirrorSourceRect = m_config->mirrorSourceRect();
   m_mirrorTargetScreen = m_config->mirrorTargetScreen();
   m_mirrorAutoEnabled = m_config->mirrorAutoEnabled();
-  m_mirrorAutoFullScreen = m_config->mirrorAutoFullScreen();
   m_mirrorAutoApps = m_config->mirrorAutoApps();
   m_mirrorAutoPresentationOnly = m_config->mirrorAutoPresentationOnly();
+  m_mirrorKeepInside = m_config->mirrorKeepInside();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
   initializeStringProperties();
 }
@@ -1187,16 +1187,6 @@ void Settings::setMirrorAutoEnabled(bool enabled)
 }
 
 // -------------------------------------------------------------------------------------------------
-void Settings::setMirrorAutoFullScreen(bool fullScreenOnly)
-{
-  if (m_mirrorAutoFullScreen == fullScreenOnly) { return; }
-  m_mirrorAutoFullScreen = fullScreenOnly;
-  m_config->setMirrorAutoFullScreen(m_mirrorAutoFullScreen);
-  save();
-  emit mirrorAutoFullScreenChanged(m_mirrorAutoFullScreen);
-}
-
-// -------------------------------------------------------------------------------------------------
 void Settings::setMirrorAutoApps(const QStringList& apps)
 {
   if (m_mirrorAutoApps == apps) { return; }
@@ -1214,6 +1204,16 @@ void Settings::setMirrorAutoPresentationOnly(bool presentationOnly)
   m_config->setMirrorAutoPresentationOnly(m_mirrorAutoPresentationOnly);
   save();
   emit mirrorAutoPresentationOnlyChanged(m_mirrorAutoPresentationOnly);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorKeepInside(bool keepInside)
+{
+  if (m_mirrorKeepInside == keepInside) { return; }
+  m_mirrorKeepInside = keepInside;
+  m_config->setMirrorKeepInside(m_mirrorKeepInside);
+  save();
+  emit mirrorKeepInsideChanged(m_mirrorKeepInside);
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -14,7 +14,16 @@ Window {
     // Presentation mode: this window shows the spot at the position that corresponds to the
     // pointer position in the preview area (e.g. the slide in the presenter view).
     readonly property rect preview: Settings.mirrorSourceRect
-    readonly property point cursor: ProjecteurApp.currentCursorPos
+    // The spot is kept in the preview area, if the pointer area is set.
+    readonly property rect pointerArea: ProjecteurApp.pointerArea
+    readonly property bool limited: pointerArea.width > 0 && pointerArea.height > 0
+    function limit(value, first, size) {
+        return Math.max(first, Math.min(value, first + size - 1))
+    }
+    readonly property point cursor: limited
+        ? Qt.point(limit(ProjecteurApp.currentCursorPos.x, pointerArea.x, pointerArea.width),
+                   limit(ProjecteurApp.currentCursorPos.y, pointerArea.y, pointerArea.height))
+        : ProjecteurApp.currentCursorPos
     readonly property bool mirrored: Settings.mirrorEnabled && !spotOnCurrentWindow
         && screenName === Settings.mirrorTargetScreen && preview.width > 0 && preview.height > 0
         && cursor.x >= preview.x && cursor.x < preview.x + preview.width
@@ -156,11 +165,20 @@ Window {
 
                 readonly property bool calculateMapping: (Settings.multiScreenOverlayEnabled || Settings.mirrorEnabled)
                     && !mainWindow.spotOnCurrentWindow
-                readonly property point globalPos: calculateMapping ? ProjecteurApp.currentCursorPos : Qt.point(0,0)
+                readonly property point globalPos: calculateMapping ? mainWindow.cursor : Qt.point(0,0)
                 readonly property point mappedPos: calculateMapping ? mainWindow.contentItem.mapFromGlobal(globalPos.x, globalPos.y) : globalPos
-                readonly property int posX: spotOnCurrentWindow ? mouseX
+                // Position of the pointer area in this window, if it is on this screen
+                readonly property point areaPos: mainWindow.limited
+                    ? mainWindow.contentItem.mapFromGlobal(mainWindow.pointerArea.x, mainWindow.pointerArea.y)
+                    : Qt.point(0,0)
+                readonly property bool areaHere: mainWindow.limited
+                    && areaPos.x >= 0 && areaPos.x < mainWindow.width
+                    && areaPos.y >= 0 && areaPos.y < mainWindow.height
+                readonly property int posX: spotOnCurrentWindow
+                    ? (areaHere ? mainWindow.limit(mouseX, areaPos.x, mainWindow.pointerArea.width) : mouseX)
                     : (mainWindow.mirrored ? mainWindow.mirrorX : mappedPos.x)
-                readonly property int posY: spotOnCurrentWindow ? mouseY
+                readonly property int posY: spotOnCurrentWindow
+                    ? (areaHere ? mainWindow.limit(mouseY, areaPos.y, mainWindow.pointerArea.height) : mouseY)
                     : (mainWindow.mirrored ? mainWindow.mirrorY : mappedPos.y)
 
                 cursorShape: Settings.cursor

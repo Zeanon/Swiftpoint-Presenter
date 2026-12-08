@@ -37,6 +37,10 @@
     <property name="TimerDurationSeconds" type="i" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
+    <property name="PresentationSettings" type="a{sv}" access="read">
+      <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+      <annotation name="org.qtproject.QtDBus.QtTypeName" value="QVariantMap"/>
+    </property>
     <property name="TimerRemainingSeconds" type="i" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
@@ -47,9 +51,14 @@
     <method name="SetOverlayToggleNotification">
       <arg name="enabled" type="b" direction="in"/>
     </method>
+    <method name="SetPresentationSetting">
+      <arg name="key" type="s" direction="in"/>
+      <arg name="value" type="v" direction="in"/>
+    </method>
+    <method name="SelectPreviewArea"/>
+    <method name="DetectPreviewArea"/>
     <method name="ReportActiveWindow">
       <arg name="windowClass" type="s" direction="in"/>
-      <arg name="fullScreen" type="b" direction="in"/>
     </method>
     <method name="SetSpotlightActive">
       <arg name="active" type="b" direction="in"/>
@@ -111,6 +120,10 @@
     </signal>
     <signal name="timerRemainingSecondsChanged">
       <arg name="seconds" type="i"/>
+    </signal>
+    <signal name="presentationSettingsChanged">
+      <arg name="settings" type="a{sv}"/>
+      <annotation name="org.qtproject.QtDBus.QtTypeName.Out0" value="QVariantMap"/>
     </signal>
   </interface>
 </node>

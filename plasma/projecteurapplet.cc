@@ -10,6 +10,7 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QTimer>
 
 namespace {
@@ -95,6 +96,28 @@ void ProjecteurApplet::showAbout()
 void ProjecteurApplet::quitProjecteur()
 {
   if (m_interface) { m_interface->Quit(); }
+}
+
+void ProjecteurApplet::setPresentationSetting(const QString& key, const QVariant& value)
+{
+  if (m_interface) { m_interface->SetPresentationSetting(key, QDBusVariant(value)); }
+}
+
+void ProjecteurApplet::selectPreviewArea()
+{
+  if (m_interface) { m_interface->SelectPreviewArea(); }
+}
+
+void ProjecteurApplet::detectPreviewArea()
+{
+  if (m_interface) { m_interface->DetectPreviewArea(); }
+}
+
+void ProjecteurApplet::remotePresentationSettingsChanged(const QVariantMap& settings)
+{
+  if (m_presentation == settings) { return; }
+  m_presentation = settings;
+  emit presentationChanged();
 }
 
 void ProjecteurApplet::serviceRegistered(const QString& service)
@@ -237,6 +260,8 @@ void ProjecteurApplet::createInterface()
           this, &ProjecteurApplet::remoteTimerDurationSecondsChanged);
   connect(m_interface, &OrgSwiftpointPresenterInterface::timerRemainingSecondsChanged,
           this, &ProjecteurApplet::remoteTimerRemainingSecondsChanged);
+  connect(m_interface, &OrgSwiftpointPresenterInterface::presentationSettingsChanged,
+          this, &ProjecteurApplet::remotePresentationSettingsChanged);
 }
 
 void ProjecteurApplet::refresh()
@@ -264,6 +289,7 @@ void ProjecteurApplet::refresh()
   remoteTimerStateChanged(m_interface->timerState());
   remoteTimerDurationSecondsChanged(m_interface->timerDurationSeconds());
   remoteTimerRemainingSecondsChanged(m_interface->timerRemainingSeconds());
+  remotePresentationSettingsChanged(m_interface->presentationSettings());
 }
 
 void ProjecteurApplet::resetState()
@@ -288,6 +314,7 @@ void ProjecteurApplet::resetState()
   remoteTimerStateChanged(QStringLiteral("idle"));
   remoteTimerDurationSecondsChanged(15 * 60);
   remoteTimerRemainingSecondsChanged(15 * 60);
+  remotePresentationSettingsChanged({});
 }
 
 K_PLUGIN_CLASS_WITH_JSON(ProjecteurApplet, "metadata.json")

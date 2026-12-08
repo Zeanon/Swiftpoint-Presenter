@@ -13,6 +13,7 @@
 
 class QComboBox;
 class QLabel;
+class QPushButton;
 class QGroupBox;
 class KActionCollection;
 class KShortcutsEditor;
@@ -62,6 +63,7 @@ signals:
 public:
   /// Provider for the applications offered in the "Add application" menu.
   void showDetectionResult(bool found);
+  void setPreviewFrameShown(bool shown);
   void setRecentWindowClasses(std::function<QStringList()> provider)
   { m_recentWindowClasses = std::move(provider); }
 
@@ -107,6 +109,7 @@ private:
   QComboBox* m_presetCombo = nullptr;
   std::function<QStringList()> m_recentWindowClasses;
   QLabel* m_detectionLabel = nullptr;
+  QPushButton* m_frameButton = nullptr;
   DevicesWidget* m_deviceswidget = nullptr;
   KShortcutsEditor* m_shortcutsEditor = nullptr;
   bool m_active = false;

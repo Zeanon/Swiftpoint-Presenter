@@ -92,10 +92,10 @@
     <entry name="MirrorAutoEnabled" key="mirrorAutoEnabled" type="Bool">
       <default>false</default>
     </entry>
-    <entry name="MirrorAutoFullScreen" key="mirrorAutoFullScreen" type="Bool">
-      <default>false</default>
-    </entry>
     <entry name="MirrorAutoPresentationOnly" key="mirrorAutoPresentationOnly" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="MirrorKeepInside" key="mirrorKeepInside" type="Bool">
       <default>true</default>
     </entry>
     <entry name="MirrorAutoApps" key="mirrorAutoApps" type="StringList">

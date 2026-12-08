@@ -235,6 +235,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   });
   const auto areaRow = new QHBoxLayout();
   const auto frameButton = new QPushButton(page);
+  m_frameButton = frameButton;
   frameButton->setObjectName(QStringLiteral("previewFrameButton"));
   frameButton->setToolTip(i18n("Draw a frame around the preview area on the screen."));
   frameButton->setCheckable(true);
@@ -286,6 +287,15 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   });
   layout->addLayout(form);
 
+  const auto keepInsideCb = new QCheckBox(i18n("Keep spot and pointer inside the preview area"), page);
+  keepInsideCb->setChecked(settings->mirrorKeepInside());
+  keepInsideCb->setToolTip(i18n("The presenter cannot leave the preview area while presentation mode "
+                                "is on. With the automatic mode below this applies only while one "
+                                "of its applications is in the foreground. Not while the preferences "
+                                "have the focus. Other mice and the touchpad are not limited."));
+  connect(keepInsideCb, &QCheckBox::toggled, settings, &Settings::setMirrorKeepInside);
+  layout->addWidget(keepInsideCb);
+
   const auto autoGroup = new QGroupBox(i18n("Enable automatically for these applications"), page);
   autoGroup->setCheckable(true);
   autoGroup->setChecked(settings->mirrorAutoEnabled());
@@ -308,9 +318,6 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   connect(presentationCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoPresentationOnly);
   autoLayout->addWidget(presentationCb);
 
-  const auto fullScreenCb = new QCheckBox(i18n("Only while the window is fullscreen"), autoGroup);
-  fullScreenCb->setChecked(settings->mirrorAutoFullScreen());
-  autoLayout->addWidget(fullScreenCb);
   layout->addWidget(autoGroup);
   layout->addStretch(1);
 
@@ -322,8 +329,14 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     settings->setMirrorAutoApps(apps);
   };
   connect(autoGroup, &QGroupBox::toggled, settings, &Settings::setMirrorAutoEnabled);
+  // The settings can be changed elsewhere too (system tray applet, automatic mode).
+  connect(settings, &Settings::mirrorAutoEnabledChanged, autoGroup, &QGroupBox::setChecked);
+  connect(settings, &Settings::mirrorKeepInsideChanged, keepInsideCb, &QCheckBox::setChecked);
+  connect(settings, &Settings::mirrorAutoPresentationOnlyChanged, presentationCb, &QCheckBox::setChecked);
+  connect(settings, &Settings::mirrorAutoAppsChanged, appsEdit, [appsEdit](const QStringList& apps) {
+    appsEdit->setText(apps.join(QStringLiteral(", ")));
+  });
   connect(appsEdit, &QLineEdit::editingFinished, settings, storeApps);
-  connect(fullScreenCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoFullScreen);
   connect(addAppMenu, &QMenu::aboutToShow, this, [this, addAppMenu, appsEdit, storeApps]() {
     addAppMenu->clear();
     const auto classes = m_recentWindowClasses ? m_recentWindowClasses() : QStringList();
@@ -385,6 +398,12 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
           [resetButton](const QRect& r) { resetButton->setEnabled(!r.isEmpty()); });
   connect(areaButton, &QPushButton::clicked, this, &PreferencesDialog::selectPreviewAreaRequested);
   return page;
+}
+
+// -------------------------------------------------------------------------------------------------
+void PreferencesDialog::setPreviewFrameShown(bool shown)
+{
+  if (m_frameButton) { m_frameButton->setChecked(shown); }
 }
 
 // -------------------------------------------------------------------------------------------------

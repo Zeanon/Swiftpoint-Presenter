@@ -3,6 +3,8 @@
 #pragma once
 
 #include <QObject>
+#include <QPoint>
+#include <QRect>
 
 #include <map>
 #include <memory>
@@ -34,6 +36,11 @@ public:
 
   bool spotActive() const { return m_spotActive; }
   void setSpotActive(bool active);
+
+  /// Area the pointer is kept in while moving the device (empty: no limit).
+  void setPointerArea(const QRect& area) { m_pointerArea = area; }
+  /// Current global pointer position, as far as the overlay knows it.
+  void setPointerPosition(const QPoint& pos) { m_pointerPosition = pos; m_pointerKnown = true; }
 
   struct ConnectedDeviceInfo {
     DeviceId id;
@@ -74,6 +81,9 @@ private:
   QTimer* m_activeTimer = nullptr;
   QTimer* m_connectionTimer = nullptr;
   bool m_spotActive = false;
+  QRect m_pointerArea;
+  QPoint m_pointerPosition;
+  bool m_pointerKnown = false;
   std::shared_ptr<VirtualDevice> m_virtualMouseDevice;
   std::shared_ptr<VirtualDevice> m_virtualKeyDevice;
   Settings* m_settings = nullptr;

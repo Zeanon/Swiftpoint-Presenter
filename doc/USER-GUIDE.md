@@ -127,7 +127,7 @@ again afterwards. It only switches on with extended screens, not with a single o
 duplicated screen, and nothing is detected while no ProPoint is connected. By default it also requires a running presentation: the program has to
 block the screen locking for it, which LibreOffice Impress does during a slide show.
 Plasma reports this a few seconds after the start. For programs that do not, switch off
-**Only while a presentation is running** (and optionally require a fullscreen window). This uses a small KWin
+**Only while a presentation is running**. This uses a small KWin
 script that is loaded while the option is enabled.
 
 For LibreOffice Impress the preview area and the presentation screen are detected
@@ -140,6 +140,17 @@ The text field next to **Select preview area…** shows the area as `x, y, width
 height` in desktop coordinates. Edit the values and press Enter to adjust it by hand.
 **Show frame** draws a frame around the area on the screen while you do this.
 **Reset** removes the selected area.
+
+With **Keep spot and pointer inside the preview area** (on by default) the ProPoint
+cannot leave the preview while presentation mode is on. With the automatic mode (see
+below) this applies only while one of its applications is in the foreground, so
+switching to another window releases it. Without the automatic mode it always applies:
+switch presentation mode off with its shortcut to use the ProPoint elsewhere. It never
+applies while the preferences have the focus. Other mice and the touchpad are not
+limited.
+
+The system tray applet offers the same settings: tick **Presentation mode** to switch it
+and open the arrow next to it for the rest.
 
 Select the area again if the presenter view layout or the screen arrangement changes.
 

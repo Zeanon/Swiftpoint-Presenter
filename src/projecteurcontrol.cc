@@ -3,6 +3,7 @@
 
 #include "projecteurcontrol.h"
 
+#include "autopresentation.h"
 #include "device.h"
 #include "presentationtimer.h"
 #include "projecteurapp.h"
@@ -16,6 +17,9 @@
 #include <QDBusMessage>
 #include <QDBusVariant>
 #include <QFile>
+#include <QGuiApplication>
+#include <QRegularExpression>
+#include <QScreen>
 #include <QQmlPropertyMap>
 #include <QTimer>
 #include <QVariantMap>
@@ -79,6 +83,17 @@ ProjecteurControl::ProjecteurControl(ProjecteurApplication* application, Setting
     emit overlayToggleNotificationChanged(enabled);
     emitPropertiesChanged({{QStringLiteral("OverlayToggleNotification"), enabled}});
   });
+  const auto presentation = &ProjecteurControl::emitPresentationSettingsChanged;
+  connect(m_settings, &Settings::mirrorEnabledChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorSourceRectChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorTargetScreenChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorKeepInsideChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorAutoAppsChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorAutoPresentationOnlyChanged, this, presentation);
+  connect(m_application, &ProjecteurApplication::presentationStateChanged, this, presentation);
+  connect(m_application, &QGuiApplication::screenAdded, this, presentation);
+  connect(m_application, &QGuiApplication::screenRemoved, this, presentation, Qt::QueuedConnection);
   connect(m_spotlight, &Spotlight::spotActiveChanged, this, [this](bool active) {
     emit spotlightActiveChanged(active);
     emitPropertiesChanged({{QStringLiteral("SpotlightActive"), active}});
@@ -263,9 +278,91 @@ void ProjecteurControl::SetOverlayEnabled(bool enabled)
   m_settings->setOverlayDisabled(!enabled);
 }
 
-void ProjecteurControl::ReportActiveWindow(const QString& windowClass, bool fullScreen)
+void ProjecteurControl::ReportActiveWindow(const QString& windowClass)
 {
-  m_application->reportActiveWindow(windowClass, fullScreen);
+  m_application->reportActiveWindow(windowClass);
+}
+
+QVariantMap ProjecteurControl::presentationSettings() const
+{
+  QStringList screens, screenLabels;
+  const auto area = m_settings->mirrorSourceRect();
+  bool areaVisible = false;
+  for (const auto screen : QGuiApplication::screens()) {
+    const auto size = screen->geometry().size();
+    screens.push_back(screen->name());
+    screenLabels.push_back(QStringLiteral("%1 (%2×%3)").arg(screen->name()).arg(size.width())
+                             .arg(size.height()));
+    areaVisible = areaVisible || screen->geometry().intersects(area);
+  }
+  return {
+    {QStringLiteral("enabled"), m_settings->mirrorEnabled()},
+    {QStringLiteral("screens"), screens},
+    {QStringLiteral("screenLabels"), screenLabels},
+    {QStringLiteral("targetScreen"), m_settings->mirrorTargetScreen()},
+    {QStringLiteral("area"), area.isEmpty() ? QString() : QStringLiteral("%1, %2, %3, %4")
+       .arg(area.x()).arg(area.y()).arg(area.width()).arg(area.height())},
+    {QStringLiteral("areaOutside"), !area.isEmpty() && !areaVisible},
+    {QStringLiteral("frameShown"), !m_application->m_previewFrames.isEmpty()},
+    {QStringLiteral("detection"), m_application->m_detectionState},
+    {QStringLiteral("keepInside"), m_settings->mirrorKeepInside()},
+    {QStringLiteral("autoEnabled"), m_settings->mirrorAutoEnabled()},
+    {QStringLiteral("apps"), m_settings->mirrorAutoApps()},
+    {QStringLiteral("recentApps"), m_application->m_autoPresentation
+       ? m_application->m_autoPresentation->recentWindowClasses() : QStringList()},
+    {QStringLiteral("presentationOnly"), m_settings->mirrorAutoPresentationOnly()},
+  };
+}
+
+void ProjecteurControl::SetPresentationSetting(const QString& key, const QDBusVariant& value)
+{
+  const auto v = value.variant();
+  if (key == QLatin1String("enabled")) { m_settings->setMirrorEnabled(v.toBool()); }
+  else if (key == QLatin1String("targetScreen")) { m_settings->setMirrorTargetScreen(v.toString()); }
+  else if (key == QLatin1String("keepInside")) { m_settings->setMirrorKeepInside(v.toBool()); }
+  else if (key == QLatin1String("autoEnabled")) { m_settings->setMirrorAutoEnabled(v.toBool()); }
+  else if (key == QLatin1String("presentationOnly")) { m_settings->setMirrorAutoPresentationOnly(v.toBool()); }
+  else if (key == QLatin1String("frameShown")) { m_application->showPreviewFrame(v.toBool()); }
+  else if (key == QLatin1String("apps")) {
+    QStringList apps;
+    for (const auto& app : v.toString().split(QLatin1Char(','))) {
+      if (!app.trimmed().isEmpty()) { apps.push_back(app.trimmed()); }
+    }
+    m_settings->setMirrorAutoApps(apps);
+  }
+  else if (key == QLatin1String("area")) { // "x, y, width, height", empty removes the area
+    static const QRegularExpression format(QStringLiteral(
+      "^\\s*(-?\\d{1,6})\\s*,\\s*(-?\\d{1,6})\\s*,\\s*(\\d{1,6})\\s*,\\s*(\\d{1,6})\\s*$"));
+    const auto text = v.toString();
+    const auto match = format.match(text);
+    const QRect area(match.captured(1).toInt(), match.captured(2).toInt(),
+                     match.captured(3).toInt(), match.captured(4).toInt());
+    if (text.trimmed().isEmpty()) { m_settings->setMirrorSourceRect(QRect()); }
+    else if (match.hasMatch() && !area.isEmpty()) { m_settings->setMirrorSourceRect(area); }
+  }
+  emitPresentationSettingsChanged(); // also if rejected, so that clients show the stored value
+}
+
+void ProjecteurControl::SelectPreviewArea()
+{
+  // Wait for the calling popup to close.
+  QTimer::singleShot(400, m_application, &ProjecteurApplication::selectPreviewArea);
+}
+
+void ProjecteurControl::DetectPreviewArea()
+{
+  m_application->setDetectionState(QStringLiteral("searching"));
+  // Wait for the calling popup to close: it must not cover the slide preview.
+  QTimer::singleShot(600, m_application, [application = m_application]() {
+    application->detectPreviewArea();
+  });
+}
+
+void ProjecteurControl::emitPresentationSettingsChanged()
+{
+  const auto settings = presentationSettings();
+  emit presentationSettingsChanged(settings);
+  emitPropertiesChanged({{QStringLiteral("PresentationSettings"), settings}});
 }
 
 void ProjecteurControl::SetSpotlightActive(bool active)

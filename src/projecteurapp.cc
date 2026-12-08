@@ -182,8 +182,19 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   // React to multi-screen and overlay disabled changes in settings.
   connect(m_settings, &Settings::multiScreenOverlayEnabledChanged, this, [this](){ setupScreenOverlays(); });
   connect(m_settings, &Settings::mirrorEnabledChanged, this, [this](){ setupScreenOverlays(); });
+  connect(m_settings, &Settings::mirrorEnabledChanged, this, [this](){ updatePointerArea(); });
+  // Queued: the active widget window is updated after this signal.
+  connect(this, &QGuiApplication::focusWindowChanged, this, [this](){ updatePointerArea(); },
+          Qt::QueuedConnection);
   // The D-Bus control object is registered already, so the KWin script can report right away.
   m_autoPresentation = new AutoPresentation(m_settings, m_spotlight, this);
+  connect(m_autoPresentation, &AutoPresentation::activeWindowChanged,
+          this, &ProjecteurApplication::updatePointerArea);
+  connect(m_autoPresentation, &AutoPresentation::activeWindowChanged,
+          this, &ProjecteurApplication::presentationStateChanged);
+  connect(m_settings, &Settings::mirrorKeepInsideChanged, this, [this](){ updatePointerArea(); });
+  connect(this, &ProjecteurApplication::previewFrameShownChanged,
+          m_dialog.get(), &PreferencesDialog::setPreviewFrameShown);
   m_dialog->setRecentWindowClasses([this]() { return m_autoPresentation->recentWindowClasses(); });
   connect(m_dialog.get(), &PreferencesDialog::detectPreviewAreaRequested, this,
           [this]() { detectPreviewArea(); });
@@ -209,7 +220,11 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   // Re-setup screen overlay(s) when a screen is added or removed
   connect(this, &ProjecteurApplication::screenAdded, this, [this](){ setupScreenOverlays(); });
   connect(this, &ProjecteurApplication::screenRemoved, this, [this](){ setupScreenOverlays(); });
-  const auto updatePreviewFrame = [this]() { if (!m_previewFrames.isEmpty()) { showPreviewFrame(true); } };
+  const auto updatePreviewFrame = [this]() { // one window per screen: create them again
+    if (m_previewFrames.isEmpty()) { return; }
+    showPreviewFrame(false);
+    showPreviewFrame(true);
+  };
   connect(this, &ProjecteurApplication::screenAdded, this, updatePreviewFrame);
   connect(this, &ProjecteurApplication::screenRemoved, this, updatePreviewFrame);
 
@@ -244,6 +259,7 @@ void ProjecteurApplication::setupSpotlight()
   connect(m_spotlight, &Spotlight::spotActiveChanged, this,
   [this](bool active)
   {
+    if (active) { updatePointerArea(); }
     if (active && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty())
     {
       m_linuxDesktop->setShakeCursorEffectSuppressed(true);
@@ -494,9 +510,9 @@ QWindow* ProjecteurApplication::createOverlayWindow()
 }
 
 // -------------------------------------------------------------------------------------------------
-void ProjecteurApplication::reportActiveWindow(const QString& windowClass, bool fullScreen)
+void ProjecteurApplication::reportActiveWindow(const QString& windowClass)
 {
-  if (m_autoPresentation) { m_autoPresentation->reportActiveWindow(windowClass, fullScreen); }
+  if (m_autoPresentation) { m_autoPresentation->reportActiveWindow(windowClass); }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -548,9 +564,14 @@ void ProjecteurApplication::selectPreviewArea()
 // -------------------------------------------------------------------------------------------------
 void ProjecteurApplication::showPreviewFrame(bool show)
 {
-  for (const auto window : m_previewFrames) { window->deleteLater(); }
-  m_previewFrames.clear();
-  if (!show) { return; }
+  if (show != m_previewFrames.isEmpty()) { return; } // already shown or hidden
+  if (!show) {
+    for (const auto window : m_previewFrames) { window->deleteLater(); }
+    m_previewFrames.clear();
+    emit previewFrameShownChanged(false);
+    emit presentationStateChanged();
+    return;
+  }
 
   auto* component = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/areaframe.qml")), m_qmlEngine);
   if (component->status() != QQmlComponent::Status::Ready) {
@@ -584,6 +605,18 @@ void ProjecteurApplication::showPreviewFrame(bool show)
     window->show();
   }
   component->deleteLater();
+  emit previewFrameShownChanged(!m_previewFrames.isEmpty());
+  emit presentationStateChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void ProjecteurApplication::setDetectionState(const QString& state)
+{
+  if (state == QLatin1String("found") || state == QLatin1String("notfound")) {
+    m_dialog->showDetectionResult(state == QLatin1String("found"));
+  }
+  m_detectionState = state;
+  emit presentationStateChanged();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -630,14 +663,14 @@ void ProjecteurApplication::detectPreviewArea(int attempts)
         qCInfo(PROJECTEUR_MAIN_LOG).noquote() << "Slide preview found:" << area << "for screen" << target;
         m_settings->setMirrorTargetScreen(target);
         m_settings->setMirrorSourceRect(area);
-        m_dialog->showDetectionResult(true);
+        setDetectionState(QStringLiteral("found"));
       }
       else if (attempts > 1) {
         QTimer::singleShot(2000, this, [this, attempts]() { detectPreviewArea(attempts - 1); });
       }
       else {
         qCInfo(PROJECTEUR_MAIN_LOG) << "Slide preview not found.";
-        m_dialog->showDetectionResult(false);
+        setDetectionState(QStringLiteral("notfound"));
       }
     }, Qt::QueuedConnection);
   });
@@ -682,7 +715,35 @@ void ProjecteurApplication::cursorEntered(quint64 screen)
 // -------------------------------------------------------------------------------------------------
 void ProjecteurApplication::cursorPositionChanged(const QPoint& pos)
 {
+  m_spotlight->setPointerPosition(pos);
   setCurrentCursorPos(pos);
+}
+
+// -------------------------------------------------------------------------------------------------
+void ProjecteurApplication::updatePointerArea()
+{
+  // In presentation mode spot and pointer stay in the preview area. With the automatic mode only
+  // while one of the presentation applications is in the foreground, otherwise always. Never while
+  // the preferences (or one of their dialogs) have the focus; the overlay is not a widget.
+  QRect area;
+  if (m_settings->mirrorEnabled() && m_settings->mirrorKeepInside() && !activeWindow()
+      && (!m_settings->mirrorAutoEnabled()
+          || (m_autoPresentation && m_autoPresentation->appInForeground()))
+      && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty())
+  {
+    // Only if the area is on a screen at all, otherwise the pointer could never reach it.
+    const auto currentScreens = screens();
+    const auto preview = m_settings->mirrorSourceRect();
+    const bool previewVisible = std::any_of(currentScreens.cbegin(), currentScreens.cend(),
+      [&preview](const QScreen* s) { return s->geometry().intersects(preview); });
+    if (previewVisible) { area = preview; }
+  }
+
+  m_spotlight->setPointerArea(area);
+  if (m_pointerArea == area) { return; }
+  m_pointerArea = area;
+  qCInfo(PROJECTEUR_MAIN_LOG).noquote() << "Pointer limited to:" << area;
+  emit pointerAreaChanged();
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -116,10 +116,10 @@ public:
   /// against the window class) is in the foreground.
   bool mirrorAutoEnabled() const { return m_mirrorAutoEnabled; }
   void setMirrorAutoEnabled(bool enabled);
-  bool mirrorAutoFullScreen() const { return m_mirrorAutoFullScreen; }
-  void setMirrorAutoFullScreen(bool fullScreenOnly);
   bool mirrorAutoPresentationOnly() const { return m_mirrorAutoPresentationOnly; }
   void setMirrorAutoPresentationOnly(bool presentationOnly);
+  bool mirrorKeepInside() const { return m_mirrorKeepInside; }
+  void setMirrorKeepInside(bool keepInside);
   QStringList mirrorAutoApps() const { return m_mirrorAutoApps; }
   void setMirrorAutoApps(const QStringList& apps);
   /// One overlay window per screen is needed (multi-screen overlay or presentation mode).
@@ -259,9 +259,9 @@ signals:
   void mirrorSourceRectChanged(const QRect& rect);
   void mirrorTargetScreenChanged(const QString& screenName);
   void mirrorAutoEnabledChanged(bool enabled);
-  void mirrorAutoFullScreenChanged(bool fullScreenOnly);
   void mirrorAutoAppsChanged(const QStringList& apps);
   void mirrorAutoPresentationOnlyChanged(bool presentationOnly);
+  void mirrorKeepInsideChanged(bool keepInside);
   void overlayToggleNotificationChanged(bool enabled);
 
   void presetLoaded(const QString& preset);
@@ -300,8 +300,8 @@ private:
   QRect m_mirrorSourceRect;
   QString m_mirrorTargetScreen;
   bool m_mirrorAutoEnabled = false;
-  bool m_mirrorAutoFullScreen = false;
   bool m_mirrorAutoPresentationOnly = true;
+  bool m_mirrorKeepInside = true;
   QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;
 

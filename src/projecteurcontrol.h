@@ -2,6 +2,7 @@
 // - See LICENSE.md and README.md
 #pragma once
 
+#include <QDBusVariant>
 #include <QList>
 #include <QObject>
 #include <QSet>
@@ -34,6 +35,8 @@ class ProjecteurControl : public QObject
   Q_PROPERTY(QString TimerState READ timerState NOTIFY timerStateChanged)
   Q_PROPERTY(int TimerDurationSeconds READ timerDurationSeconds NOTIFY timerDurationSecondsChanged)
   Q_PROPERTY(int TimerRemainingSeconds READ timerRemainingSeconds NOTIFY timerRemainingSecondsChanged)
+  Q_PROPERTY(QVariantMap PresentationSettings READ presentationSettings
+             NOTIFY presentationSettingsChanged)
 
 public:
   static constexpr auto ServiceName = "org.swiftpoint.Presenter";
@@ -59,6 +62,7 @@ public:
   QString timerState() const;
   int timerDurationSeconds() const;
   int timerRemainingSeconds() const;
+  QVariantMap presentationSettings() const;
   void loadNextPreset();
   void loadPreviousPreset();
 
@@ -66,7 +70,10 @@ public slots:
   void SetOverlayEnabled(bool enabled);
   void SetOverlayToggleNotification(bool enabled);
   void SetSpotlightActive(bool active);
-  void ReportActiveWindow(const QString& windowClass, bool fullScreen); // from the KWin script
+  void ReportActiveWindow(const QString& windowClass); // from the KWin script
+  void SetPresentationSetting(const QString& key, const QDBusVariant& value);
+  void SelectPreviewArea();
+  void DetectPreviewArea();
   bool LoadPreset(const QString& preset);
   void SetTimerEnabled(bool enabled);
   void StartTimer();
@@ -91,6 +98,7 @@ signals:
   void timerStateChanged(const QString& state);
   void timerDurationSecondsChanged(int seconds);
   void timerRemainingSecondsChanged(int seconds);
+  void presentationSettingsChanged(const QVariantMap& settings);
 
 private slots:
   void onBluezPropertiesChanged(const QString& interface, const QVariantMap& changed,
@@ -102,6 +110,7 @@ private:
   void loadRelativePreset(int offset);
   void clearCurrentPreset();
   void emitBatteryPropertiesChanged();
+  void emitPresentationSettingsChanged();
   void emitPropertiesChanged(const QVariantMap& changedProperties);
 
   ProjecteurApplication* const m_application;

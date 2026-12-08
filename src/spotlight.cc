@@ -2,6 +2,7 @@
 // - See LICENSE.md and README.md
 
 #include "spotlight.h"
+#include "pointerlimit.h"
 
 #include "device.h"
 #include "projecteur_device_debug.h"
@@ -350,6 +351,26 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
             const int whole = static_cast<int>(scaled);
             remainder = scaled - whole;
             e.value = whole;
+          }
+        }
+        // Keep the pointer in the given area (presentation mode). The position is advanced here
+        // until the overlay reports the real one again.
+        if (!m_pointerArea.isEmpty() && m_pointerKnown)
+        {
+          for (size_t i = 0; i < buf.pos(); ++i)
+          {
+            auto& e = buf[i];
+            if (e.type != EV_REL) { continue; }
+            if (e.code == REL_X) {
+              e.value = limitMovement(m_pointerPosition.x(), e.value,
+                                      m_pointerArea.left(), m_pointerArea.right());
+              m_pointerPosition.rx() += e.value;
+            }
+            else if (e.code == REL_Y) {
+              e.value = limitMovement(m_pointerPosition.y(), e.value,
+                                      m_pointerArea.top(), m_pointerArea.bottom());
+              m_pointerPosition.ry() += e.value;
+            }
           }
         }
         if (m_virtualMouseDevice) {

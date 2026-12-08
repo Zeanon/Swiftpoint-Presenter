@@ -9,9 +9,9 @@ class QScreen;
 class Settings;
 class Spotlight;
 
-/// Switches the presentation mode on while one of the configured applications is in the
-/// foreground. The active window is reported by a KWin script loaded at runtime. Nothing is
-/// detected while no presenter device is connected.
+/// Knows whether one of the configured applications is in the foreground and, if enabled,
+/// switches the presentation mode on meanwhile. The active window is reported by a KWin script
+/// loaded at runtime. Nothing is detected while no presenter device is connected.
 class AutoPresentation : public QObject
 {
   Q_OBJECT
@@ -20,13 +20,16 @@ public:
   AutoPresentation(Settings* settings, Spotlight* spotlight, QObject* parent = nullptr);
   ~AutoPresentation() override;
 
-  void reportActiveWindow(const QString& windowClass, bool fullScreen);
+  void reportActiveWindow(const QString& windowClass);
   /// Window classes that were in the foreground since the start, most recent first.
   const QStringList& recentWindowClasses() const { return m_recent; }
+  /// One of the configured applications is in the foreground.
+  bool appInForeground() const;
 
 signals:
   /// One of the configured applications came to the foreground.
   void matched(const QString& windowClass);
+  void activeWindowChanged();
 
 private slots:
   void updateInhibitions();
@@ -44,7 +47,6 @@ private:
   Spotlight* const m_spotlight;
   QStringList m_recent;
   QString m_windowClass;
-  bool m_fullScreen = false;
   bool m_scriptLoaded = false;
   bool m_watching = false;
   bool m_presentationRunning = false;
