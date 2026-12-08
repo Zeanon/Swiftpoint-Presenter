@@ -28,6 +28,9 @@ cmake -S "$root" -B "$build_dir" \
   -DPACKAGE_TARGETS=OFF
 cmake --build "$build_dir" --parallel
 
+# Icons in fixed size directories, installed by earlier versions, would take precedence.
+sudo rm -f "$prefix"/share/icons/hicolor/*x*/apps/swiftpoint-presenter.{svg,png}
+
 # Remove files of the former application name ("projecteur").
 sudo rm -f "$prefix/bin/projecteur" \
   "$prefix/share/applications/org.projecteur.Projecteur.desktop" \

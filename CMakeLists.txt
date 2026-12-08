@@ -318,10 +318,8 @@ set_property(TARGET swiftpoint-presenter APPEND PROPERTY SOURCES "${CMAKE_CURREN
 configure_file("55-swiftpoint-presenter.rules.in" "55-swiftpoint-presenter.rules" @ONLY)
 install(FILES "${OUTDIR}/55-swiftpoint-presenter.rules" DESTINATION ${CMAKE_INSTALL_UDEVRULESDIR}/)
 
-install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/48x48/apps/ RENAME swiftpoint-presenter.svg)
-install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/64x64/apps/ RENAME swiftpoint-presenter.svg)
-install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/128x128/apps/ RENAME swiftpoint-presenter.svg)
-install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/256x256/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/swiftpoint-presenter-tray.svg DESTINATION share/icons/hicolor/scalable/apps/ RENAME swiftpoint-presenter.svg)
+install(FILES icons/swiftpoint-presenter-tray-overlay-on.svg DESTINATION share/icons/hicolor/scalable/apps/ RENAME swiftpoint-presenter-overlay-on.svg)
 install(FILES swiftpoint-presenter.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
 install(FILES src/org.swiftpoint.Presenter.xml DESTINATION ${KDE_INSTALL_DBUSINTERFACEDIR})
 
