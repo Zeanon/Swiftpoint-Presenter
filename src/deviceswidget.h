@@ -6,7 +6,10 @@
 
 #include <QWidget>
 
+#include <functional>
+
 class QComboBox;
+class QLabel;
 class QPushButton;
 class Settings;
 class Spotlight;
@@ -23,6 +26,9 @@ public:
   DeviceId currentDeviceId() const;
   /// Resets the settings of the selected device. Shown in the button box of the preferences.
   QPushButton* defaultsButton() const { return m_defaultsButton; }
+  /// Provider for the battery level of a device in percent, -1 if unknown.
+  void setBatteryLevelProvider(std::function<int(const DeviceId&)> provider);
+  void updateBattery();
 
 signals:
   void currentDeviceChanged(const DeviceId&);
@@ -36,4 +42,7 @@ private:
 
   QComboBox* m_devicesCombo = nullptr;
   QPushButton* m_defaultsButton = nullptr;
+  QLabel* m_batteryIcon = nullptr;
+  QLabel* m_batteryLabel = nullptr;
+  std::function<int(const DeviceId&)> m_batteryLevel;
 };

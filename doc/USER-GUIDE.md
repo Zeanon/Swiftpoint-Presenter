@@ -114,6 +114,9 @@ or presenter mode, so the overlay also appears in mouse mode.
 A disabled overlay stays disabled when the pointer is only moved, also after a restart.
 Holding a button with a preset enables it again.
 
+The battery level of the selected device is shown next to the device list, if the
+device reports it (Bluetooth).
+
 **Defaults** resets the button presets, the timeout and the cursor speed of the
 selected device after a confirmation. The saved presets themselves are kept.
 

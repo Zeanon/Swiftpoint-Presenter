@@ -232,6 +232,12 @@ QList<int> PresenterControl::connectedDeviceBatteryLevels() const
   return result;
 }
 
+int PresenterControl::batteryLevel(const DeviceId& id) const
+{
+  const auto connection = m_spotlight->deviceConnection(id);
+  return connection ? bluezBatteryLevel(connection) : -1;
+}
+
 QStringList PresenterControl::connectedDeviceBatteryStatuses() const
 {
   // The battery status (charging etc.) is not reported by BlueZ, only the level.

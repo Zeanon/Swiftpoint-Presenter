@@ -42,6 +42,15 @@ DevicesWidget::DevicesWidget(Settings* settings, Spotlight* spotlight, QWidget* 
   layout->addLayout(deviceRow);
   deviceRow->addWidget(new QLabel(i18n("Device"), this));
   deviceRow->addWidget(m_devicesCombo, 1);
+  m_batteryIcon = new QLabel(this);
+  m_batteryLabel = new QLabel(this);
+  m_batteryLabel->setObjectName(QStringLiteral("deviceBatteryLabel"));
+  for (const auto label : {m_batteryIcon, m_batteryLabel}) {
+    label->setToolTip(i18n("Battery level"));
+    label->hide(); // until the level is known
+    deviceRow->addWidget(label);
+  }
+  connect(this, &DevicesWidget::currentDeviceChanged, this, &DevicesWidget::updateBattery);
   const auto notifyButton = new QToolButton(this);
   notifyButton->setObjectName(QStringLiteral("deviceNotifyButton"));
   notifyButton->setAutoRaise(true);
@@ -89,6 +98,31 @@ DevicesWidget::DevicesWidget(Settings* settings, Spotlight* spotlight, QWidget* 
     m_devicesCombo->setEnabled(anyConnected);
     updateDefaultsButton(settings);
   });
+}
+
+// -------------------------------------------------------------------------------------------------
+void DevicesWidget::setBatteryLevelProvider(std::function<int(const DeviceId&)> provider)
+{
+  m_batteryLevel = std::move(provider);
+  updateBattery();
+}
+
+// -------------------------------------------------------------------------------------------------
+void DevicesWidget::updateBattery()
+{
+  const auto id = currentDeviceId();
+  const int level = (m_batteryLevel && !(id == invalidDeviceId)) ? m_batteryLevel(id) : -1;
+  m_batteryIcon->setVisible(level >= 0);
+  m_batteryLabel->setVisible(level >= 0);
+  if (level < 0) { return; }
+
+  // The same icons as in the system tray applet.
+  const auto name = level <= 5 ? QStringLiteral("battery-empty-symbolic")
+    : level <= 10 ? QStringLiteral("battery-caution-symbolic")
+    : level <= 20 ? QStringLiteral("battery-low-symbolic")
+    : QStringLiteral("battery-%1-symbolic").arg(qMin(100, qRound(level / 10.0) * 10), 3, 10, QLatin1Char('0'));
+  m_batteryIcon->setPixmap(QIcon::fromTheme(name).pixmap(22, 22));
+  m_batteryLabel->setText(i18n("%1%", level));
 }
 
 // -------------------------------------------------------------------------------------------------

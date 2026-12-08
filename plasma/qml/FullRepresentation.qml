@@ -51,7 +51,7 @@ PlasmaExtras.Representation {
         return "battery-" + roundedLevel.toString().padStart(3, "0") + suffix;
     }
 
-    function batteryToolTip(index) {
+    function batteryDescription(index) {
         const level = batteryLevel(index);
         const status = batteryStatus(index);
         if (status === "invalid-battery")
@@ -177,30 +177,23 @@ PlasmaExtras.Representation {
                             elide: Text.ElideRight
                         }
 
+                        PlasmaComponents3.Label {
+                            readonly property int level: root.batteryLevel(index)
+
+                            visible: level >= 0
+                            text: i18n("%1%", level)
+                        }
+
                         Kirigami.Icon {
                             id: batteryIcon
 
                             readonly property string iconName: root.batteryIconName(index)
-                            readonly property string toolTipText: root.batteryToolTip(index)
 
                             visible: iconName.length > 0
                             source: iconName
                             implicitWidth: Kirigami.Units.iconSizes.smallMedium
                             implicitHeight: implicitWidth
-                            Accessible.name: toolTipText
-
-                            MouseArea {
-                                id: batteryHover
-
-                                anchors.fill: parent
-                                acceptedButtons: Qt.NoButton
-                                hoverEnabled: true
-                            }
-
-                            PlasmaComponents3.ToolTip {
-                                text: batteryIcon.toolTipText
-                                visible: batteryHover.containsMouse && text.length > 0
-                            }
+                            Accessible.name: root.batteryDescription(index)
                         }
                     }
                 }

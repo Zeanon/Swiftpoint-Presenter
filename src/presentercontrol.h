@@ -57,6 +57,8 @@ public:
   bool spotlightActive() const;
   QStringList connectedDevices() const;
   QList<int> connectedDeviceBatteryLevels() const;
+  /// Battery level in percent, -1 if unknown.
+  int batteryLevel(const DeviceId& id) const;
   QStringList connectedDeviceBatteryStatuses() const;
   QStringList presets() const;
   QString currentPreset() const { return m_currentPreset; }

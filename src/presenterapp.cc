@@ -3,6 +3,8 @@
 
 #include "presenterapp.h"
 
+#include "deviceswidget.h"
+
 #include "autopresentation.h"
 
 #include "imageitem.h"
@@ -192,6 +194,11 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   connect(m_settings, &Settings::mirrorKeepInsideChanged, this, [this](){ updatePointerArea(); });
   connect(this, &PresenterApplication::previewFrameShownChanged,
           m_dialog.get(), &PreferencesDialog::setPreviewFrameShown);
+  const auto devicesWidget = m_dialog->devicesWidget();
+  devicesWidget->setBatteryLevelProvider(
+    [this](const DeviceId& id) { return m_control->batteryLevel(id); });
+  connect(m_control, &PresenterControl::connectedDeviceBatteryLevelsChanged,
+          devicesWidget, &DevicesWidget::updateBattery);
   m_dialog->setRecentWindowClasses([this]() { return m_autoPresentation->recentWindowClasses(); });
   connect(m_dialog.get(), &PreferencesDialog::detectPreviewAreaRequested, this,
           [this]() { detectPreviewArea(); });
