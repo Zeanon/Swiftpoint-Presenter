@@ -64,6 +64,7 @@ public slots:
   void spotlightWindowClicked();
   void cursorPositionChanged(const QPoint& pos);
   void selectPreviewArea();
+  void showPreviewFrame(bool show);
   void detectPreviewArea(int attempts = 1);
   void previewAreaSelected(int x, int y, int width, int height);
   void closeAreaSelection();
@@ -109,6 +110,7 @@ private:
   QList<QWindow*> m_overlayWindows;
   QList<QWindow*> m_areaSelectors; // open while the preview area is selected
   bool m_restoreDialog = false;
+  QList<QWindow*> m_previewFrames; // frame around the preview area, if it is shown
   bool m_detecting = false;
   AutoPresentation* m_autoPresentation = nullptr;
   std::map<QScreen*, QWindow*> m_screenWindowMap;

@@ -197,6 +197,8 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   });
   connect(m_dialog.get(), &PreferencesDialog::selectPreviewAreaRequested,
           this, &ProjecteurApplication::selectPreviewArea);
+  connect(m_dialog.get(), &PreferencesDialog::previewFrameRequested,
+          this, &ProjecteurApplication::showPreviewFrame);
   connect(m_settings, &Settings::overlayDisabledChanged, this, [this](bool disabled){
     if (disabled) {
       if (m_spotlight->spotActive()) { m_spotlight->setSpotActive(false); }
@@ -207,6 +209,9 @@ ProjecteurApplication::ProjecteurApplication(int &argc, char **argv, const Optio
   // Re-setup screen overlay(s) when a screen is added or removed
   connect(this, &ProjecteurApplication::screenAdded, this, [this](){ setupScreenOverlays(); });
   connect(this, &ProjecteurApplication::screenRemoved, this, [this](){ setupScreenOverlays(); });
+  const auto updatePreviewFrame = [this]() { if (!m_previewFrames.isEmpty()) { showPreviewFrame(true); } };
+  connect(this, &ProjecteurApplication::screenAdded, this, updatePreviewFrame);
+  connect(this, &ProjecteurApplication::screenRemoved, this, updatePreviewFrame);
 
   setupNotifications();
 
@@ -480,7 +485,8 @@ QWindow* ProjecteurApplication::createOverlayWindow()
   anchors.setFlag(LayerShellQt::Window::AnchorLeft);
   anchors.setFlag(LayerShellQt::Window::AnchorRight);
   layerWindow->setAnchors(anchors);
-  layerWindow->setExclusiveZone(0);
+  // Cover panels too: zoom and presentation mode assume that the window is the whole screen.
+  layerWindow->setExclusiveZone(-1);
   layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
   layerWindow->setActivateOnShow(false);
   layerWindow->setCloseOnDismissed(false);
@@ -533,6 +539,47 @@ void ProjecteurApplication::selectPreviewArea()
     connect(window, SIGNAL(selected(int,int,int,int)), this, SLOT(previewAreaSelected(int,int,int,int)));
     connect(window, SIGNAL(cancelled()), this, SLOT(closeAreaSelection()));
     m_areaSelectors.push_back(window);
+    window->setGeometry(screen->geometry());
+    window->show();
+  }
+  component->deleteLater();
+}
+
+// -------------------------------------------------------------------------------------------------
+void ProjecteurApplication::showPreviewFrame(bool show)
+{
+  for (const auto window : m_previewFrames) { window->deleteLater(); }
+  m_previewFrames.clear();
+  if (!show) { return; }
+
+  auto* component = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/areaframe.qml")), m_qmlEngine);
+  if (component->status() != QQmlComponent::Status::Ready) {
+    qCWarning(PROJECTEUR_MAIN_LOG).noquote() << component->errorString();
+    component->deleteLater();
+    return;
+  }
+
+  for (const auto screen : screens())
+  {
+    auto* window = qobject_cast<QWindow*>(component->create());
+    if (!window) { continue; }
+    window->setProperty("screenOrigin", screen->geometry().topLeft());
+    window->setScreen(screen);
+
+    auto layerWindow = LayerShellQt::Window::get(window);
+    layerWindow->setScope(QStringLiteral("projecteur-area-frame"));
+    layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
+    auto anchors = LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop};
+    anchors.setFlag(LayerShellQt::Window::AnchorBottom);
+    anchors.setFlag(LayerShellQt::Window::AnchorLeft);
+    anchors.setFlag(LayerShellQt::Window::AnchorRight);
+    layerWindow->setAnchors(anchors);
+    layerWindow->setExclusiveZone(-1);
+    layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    layerWindow->setActivateOnShow(false);
+    layerWindow->setScreen(screen);
+
+    m_previewFrames.push_back(window);
     window->setGeometry(screen->geometry());
     window->show();
   }

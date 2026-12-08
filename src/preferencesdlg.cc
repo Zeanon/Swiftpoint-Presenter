@@ -41,6 +41,7 @@
 #include <QToolButton>
 #include <QStyle>
 
+#include <algorithm>
 #include <map>
 
 // -------------------------------------------------------------------------------------------------
@@ -233,9 +234,43 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     if (m_detectionLabel) { m_detectionLabel->clear(); }
   });
   const auto areaRow = new QHBoxLayout();
+  const auto frameButton = new QPushButton(page);
+  frameButton->setObjectName(QStringLiteral("previewFrameButton"));
+  frameButton->setToolTip(i18n("Draw a frame around the preview area on the screen."));
+  frameButton->setCheckable(true);
+  // The button names what a click does.
+  const auto updateFrameButton = [frameButton](bool shown) {
+    frameButton->setText(shown ? i18n("Hide frame") : i18n("Show frame"));
+    frameButton->setIcon(QIcon::fromTheme(shown ? QStringLiteral("view-hidden")
+                                                : QStringLiteral("view-visible")));
+  };
+  updateFrameButton(false);
+  connect(frameButton, &QPushButton::toggled, frameButton, updateFrameButton);
+  connect(frameButton, &QPushButton::toggled, this, &PreferencesDialog::previewFrameRequested);
+  // Do not leave the frame behind when the preferences are closed.
+  connect(this, &QDialog::finished, frameButton, [frameButton]() { frameButton->setChecked(false); });
   areaRow->addWidget(areaEdit, 1);
+  areaRow->addWidget(frameButton);
   areaRow->addWidget(resetButton);
   form->addRow(areaButton, areaRow);
+  // The area is in desktop coordinates: after changing screens it may not be visible anymore.
+  const auto outsideLabel = new QLabel(i18n("The preview area is outside of the connected screens. "
+                                            "Select or detect it again."), page);
+  outsideLabel->setObjectName(QStringLiteral("previewOutsideLabel"));
+  outsideLabel->setWordWrap(true);
+  form->addRow(QString(), outsideLabel);
+  const auto updateOutside = [settings, outsideLabel]() {
+    const auto area = settings->mirrorSourceRect();
+    const auto screens = QGuiApplication::screens();
+    outsideLabel->setVisible(!area.isEmpty() && std::none_of(screens.cbegin(), screens.cend(),
+      [&area](const QScreen* screen) { return screen->geometry().intersects(area); }));
+  };
+  updateOutside();
+  connect(settings, &Settings::mirrorSourceRectChanged, outsideLabel, updateOutside);
+  connect(qApp, &QGuiApplication::screenAdded, outsideLabel, updateOutside);
+  connect(qApp, &QGuiApplication::screenRemoved, outsideLabel, updateOutside);
+  // Also covers screens that only moved.
+  connect(frameButton, &QPushButton::toggled, outsideLabel, updateOutside);
   const auto detectButton = new QPushButton(i18n("Detect automatically"), page);
   detectButton->setToolTip(i18n("Start the slide show first: the slide on the presentation screen "
                                 "is searched in the presenter view. Done automatically for "

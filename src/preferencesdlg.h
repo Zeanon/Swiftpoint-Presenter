@@ -56,6 +56,7 @@ signals:
   void dialogActiveChanged(bool active);
   void testButtonClicked();
   void selectPreviewAreaRequested();
+  void previewFrameRequested(bool show);
   void detectPreviewAreaRequested();
 
 public:

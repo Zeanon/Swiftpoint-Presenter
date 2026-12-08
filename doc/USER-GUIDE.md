@@ -138,6 +138,7 @@ be located; steps 2 and 3 above set the area by hand.
 
 The text field next to **Select preview area…** shows the area as `x, y, width,
 height` in desktop coordinates. Edit the values and press Enter to adjust it by hand.
+**Show frame** draws a frame around the area on the screen while you do this.
 **Reset** removes the selected area.
 
 Select the area again if the presenter view layout or the screen arrangement changes.
