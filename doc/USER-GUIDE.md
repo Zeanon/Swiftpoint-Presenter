@@ -111,6 +111,9 @@ ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default pre
 away and does not forward it. The device does not report whether it is in mouse
 or presenter mode, so the overlay also appears in mouse mode.
 
+A disabled overlay stays disabled when the pointer is only moved, also after a restart.
+Holding a button with a preset enables it again.
+
 **Defaults** resets the button presets, the timeout and the cursor speed of the
 selected device after a confirmation. The saved presets themselves are kept.
 

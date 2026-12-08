@@ -322,7 +322,8 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
             QTimer::singleShot(defaultPresetDelayMs, this, [this, defaultPreset]() {
               const bool presetActionRecent = lastPresetAction.isValid()
                 && lastPresetAction.elapsed() < presetActionGraceMs;
-              if (!spotActive() || presetActionRecent) { return; }
+              // Moving the pointer must not switch on an overlay that was disabled.
+              if (!spotActive() || presetActionRecent || m_settings->overlayDisabled()) { return; }
               applyPreset(defaultPreset);
             });
           }
