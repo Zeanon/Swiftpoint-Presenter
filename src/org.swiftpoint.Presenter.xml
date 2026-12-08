@@ -5,6 +5,7 @@
     <property name="OverlayEnabled" type="b" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
+    <property name="DeviceNotification" type="b" access="read"/>
     <property name="OverlayToggleNotification" type="b" access="read">
       <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
     </property>
@@ -51,6 +52,9 @@
     <method name="SetOverlayToggleNotification">
       <arg name="enabled" type="b" direction="in"/>
     </method>
+    <method name="SetDeviceNotification">
+      <arg name="enabled" type="b" direction="in"/>
+    </method>
     <method name="SetPresentationSetting">
       <arg name="key" type="s" direction="in"/>
       <arg name="value" type="v" direction="in"/>
@@ -87,6 +91,9 @@
       <arg name="enabled" type="b"/>
     </signal>
     <signal name="overlayToggleNotificationChanged">
+      <arg name="enabled" type="b"/>
+    </signal>
+    <signal name="deviceNotificationChanged">
       <arg name="enabled" type="b"/>
     </signal>
     <signal name="spotlightActiveChanged">

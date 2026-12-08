@@ -126,6 +126,14 @@ public:
   bool overlayOnAllScreens() const { return m_multiScreenOverlayEnabled || m_mirrorEnabled; }
   bool overlayToggleNotification() const { return m_overlayToggleNotification; }
   void setOverlayToggleNotification(bool enabled);
+  bool deviceNotification() const { return m_deviceNotification; }
+  void setDeviceNotification(bool enabled);
+  /// Resets all settings of the presentation mode, including the preview area.
+  void setMirrorDefaults();
+  bool mirrorIsDefault() const;
+  /// Resets the button presets, timeout and cursor speed of a device.
+  void setDeviceDefaults(const DeviceId& dId);
+  bool deviceIsDefault(const DeviceId& dId) const;
 
   template <typename T> struct SettingRange {
     const T min;
@@ -263,6 +271,7 @@ signals:
   void mirrorAutoPresentationOnlyChanged(bool presentationOnly);
   void mirrorKeepInsideChanged(bool keepInside);
   void overlayToggleNotificationChanged(bool enabled);
+  void deviceNotificationChanged(bool enabled);
 
   void presetLoaded(const QString& preset);
 
@@ -304,6 +313,7 @@ private:
   bool m_mirrorKeepInside = true;
   QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;
+  bool m_deviceNotification = true;
 
   std::vector<std::pair<QString, StringProperty>> m_stringPropertyMap;
 

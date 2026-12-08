@@ -23,6 +23,7 @@ class ProjecteurControl : public QObject
   Q_PROPERTY(bool OverlayEnabled READ overlayEnabled NOTIFY overlayEnabledChanged)
   Q_PROPERTY(bool OverlayToggleNotification READ overlayToggleNotification
              NOTIFY overlayToggleNotificationChanged)
+  Q_PROPERTY(bool DeviceNotification READ deviceNotification NOTIFY deviceNotificationChanged)
   Q_PROPERTY(bool SpotlightActive READ spotlightActive NOTIFY spotlightActiveChanged)
   Q_PROPERTY(QStringList ConnectedDevices READ connectedDevices NOTIFY connectedDevicesChanged)
   Q_PROPERTY(QList<int> ConnectedDeviceBatteryLevels READ connectedDeviceBatteryLevels
@@ -52,6 +53,7 @@ public:
   bool trayVisible() const { return m_trayVisible; }
   bool overlayEnabled() const;
   bool overlayToggleNotification() const;
+  bool deviceNotification() const;
   bool spotlightActive() const;
   QStringList connectedDevices() const;
   QList<int> connectedDeviceBatteryLevels() const;
@@ -69,6 +71,7 @@ public:
 public slots:
   void SetOverlayEnabled(bool enabled);
   void SetOverlayToggleNotification(bool enabled);
+  void SetDeviceNotification(bool enabled);
   void SetSpotlightActive(bool active);
   void ReportActiveWindow(const QString& windowClass); // from the KWin script
   void SetPresentationSetting(const QString& key, const QDBusVariant& value);
@@ -88,6 +91,7 @@ public slots:
 signals:
   void overlayEnabledChanged(bool enabled);
   void overlayToggleNotificationChanged(bool enabled);
+  void deviceNotificationChanged(bool enabled);
   void spotlightActiveChanged(bool active);
   void connectedDevicesChanged(const QStringList& devices);
   void connectedDeviceBatteryLevelsChanged(const QList<int>& levels);

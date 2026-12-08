@@ -78,6 +78,7 @@ protected slots:
 protected:
   bool event(QEvent* event) override;
   void closeEvent(QCloseEvent* e) override;
+  bool eventFilter(QObject* watched, QEvent* event) override;
   void keyPressEvent(QKeyEvent* e) override;
   bool hasChanged() override;
   bool isDefault() override;
@@ -110,6 +111,7 @@ private:
   std::function<QStringList()> m_recentWindowClasses;
   QLabel* m_detectionLabel = nullptr;
   QPushButton* m_frameButton = nullptr;
+  QPushButton* m_presentationDefaults = nullptr;
   DevicesWidget* m_deviceswidget = nullptr;
   KShortcutsEditor* m_shortcutsEditor = nullptr;
   bool m_active = false;

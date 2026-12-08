@@ -131,6 +131,18 @@ PlasmaExtras.Representation {
                     Kirigami.Separator {
                         Layout.fillWidth: true
                     }
+
+                    PlasmaComponents3.ToolButton {
+                        readonly property bool notify: root.backend ? root.backend.deviceNotification : true
+                        icon.name: notify ? "notification-active" : "notification-disabled"
+                        enabled: root.backend && root.backend.serviceAvailable
+                        display: PlasmaComponents3.AbstractButton.IconOnly
+                        text: i18n("Notify when a presenter is connected or disconnected")
+                        onClicked: root.backend.setDeviceNotification(!notify)
+
+                        PlasmaComponents3.ToolTip.text: text
+                        PlasmaComponents3.ToolTip.visible: hovered
+                    }
                 }
 
                 PlasmaComponents3.Label {
@@ -417,13 +429,12 @@ PlasmaExtras.Representation {
             }
 
             PlasmaComponents3.ToolButton {
-                icon.name: checked ? "notification-active" : "notification-disabled"
-                checkable: true
-                checked: root.backend ? root.backend.overlayToggleNotification : true
+                readonly property bool notify: root.backend ? root.backend.overlayToggleNotification : true
+                icon.name: notify ? "notification-active" : "notification-disabled"
                 enabled: root.backend && root.backend.serviceAvailable
                 display: PlasmaComponents3.AbstractButton.IconOnly
                 text: i18n("Notify when the overlay is switched on or off")
-                onToggled: root.backend.setOverlayToggleNotification(checked)
+                onClicked: root.backend.setOverlayToggleNotification(!notify)
 
                 PlasmaComponents3.ToolTip.text: text
                 PlasmaComponents3.ToolTip.visible: hovered

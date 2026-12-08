@@ -18,6 +18,7 @@ class ProjecteurApplet : public Plasma::Applet
   Q_PROPERTY(bool timerAvailable READ timerAvailable NOTIFY timerAvailableChanged)
   Q_PROPERTY(bool trayVisible READ trayVisible NOTIFY trayVisibleChanged)
   Q_PROPERTY(bool overlayEnabled READ overlayEnabled NOTIFY overlayEnabledChanged)
+  Q_PROPERTY(bool deviceNotification READ deviceNotification NOTIFY deviceNotificationChanged)
   Q_PROPERTY(bool overlayToggleNotification READ overlayToggleNotification
              NOTIFY overlayToggleNotificationChanged)
   Q_PROPERTY(bool spotlightActive READ spotlightActive NOTIFY spotlightActiveChanged)
@@ -42,6 +43,7 @@ public:
   bool trayVisible() const { return m_trayVisible; }
   bool overlayEnabled() const { return m_overlayEnabled; }
   bool overlayToggleNotification() const { return m_overlayToggleNotification; }
+  bool deviceNotification() const { return m_deviceNotification; }
   bool spotlightActive() const { return m_spotlightActive; }
   QStringList connectedDevices() const { return m_connectedDevices; }
   QList<int> connectedDeviceBatteryLevels() const { return m_connectedDeviceBatteryLevels; }
@@ -60,6 +62,7 @@ public:
 
   Q_INVOKABLE void setOverlayEnabled(bool enabled);
   Q_INVOKABLE void setOverlayToggleNotification(bool enabled);
+  Q_INVOKABLE void setDeviceNotification(bool enabled);
   Q_INVOKABLE void setSpotlightActive(bool active);
   Q_INVOKABLE void loadPreset(const QString& preset);
   Q_INVOKABLE void setTimerEnabled(bool enabled);
@@ -77,6 +80,7 @@ signals:
   void trayVisibleChanged();
   void overlayEnabledChanged();
   void overlayToggleNotificationChanged();
+  void deviceNotificationChanged();
   void spotlightActiveChanged();
   void connectedDevicesChanged();
   void connectedDeviceBatteryLevelsChanged();
@@ -94,6 +98,7 @@ private slots:
   void serviceUnregistered(const QString& service);
   void remoteOverlayEnabledChanged(bool enabled);
   void remoteOverlayToggleNotificationChanged(bool enabled);
+  void remoteDeviceNotificationChanged(bool enabled);
   void remoteSpotlightActiveChanged(bool active);
   void remoteConnectedDevicesChanged(const QStringList& devices);
   void remoteConnectedDeviceBatteryLevelsChanged(const QList<int>& levels);
@@ -118,6 +123,7 @@ private:
   bool m_trayVisible = true;
   bool m_overlayEnabled = true;
   bool m_overlayToggleNotification = true;
+  bool m_deviceNotification = true;
   bool m_spotlightActive = false;
   QStringList m_connectedDevices;
   QList<int> m_connectedDeviceBatteryLevels;

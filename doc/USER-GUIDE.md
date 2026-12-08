@@ -18,7 +18,9 @@ their battery level, and provides quick access to:
 
 Connection, battery, access-error, and timer notifications use Plasma's native
 notification system. Customize them under **System Settings → Notifications →
-Applications → Swiftpoint Presenter**.
+Applications → Swiftpoint Presenter**. The messages for a connected or disconnected
+presenter can also be switched off with the bell button under **Preferences →
+Devices** or next to **Connected presenters** in the system tray applet.
 
 Swiftpoint Presenter stores its settings in `~/.config/swiftpoint-presenterrc`.
 
@@ -107,6 +109,9 @@ ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default pre
 away and does not forward it. The device does not report whether it is in mouse
 or presenter mode, so the overlay also appears in mouse mode.
 
+**Defaults** resets the button presets, the timeout and the cursor speed of the
+selected device after a confirmation. The saved presets themselves are kept.
+
 ## Presentation mode
 
 For presenting on a second screen with a presenter view (for example LibreOffice
@@ -151,6 +156,9 @@ limited.
 
 The system tray applet offers the same settings: tick **Presentation mode** to switch it
 and open the arrow next to it for the rest.
+
+**Defaults** on the Presentation page resets all settings of the presentation mode,
+including the preview area, after a confirmation.
 
 Select the area again if the presenter view layout or the screen arrangement changes.
 

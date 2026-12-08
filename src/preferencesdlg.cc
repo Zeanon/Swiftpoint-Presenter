@@ -12,6 +12,9 @@
 #include <KGlobalAccel>
 #include <KLazyLocalizedString>
 #include <KLocalizedString>
+#include <KMessageBox>
+#include <KStandardGuiItem>
+#include <KPageWidgetModel>
 #include <KShortcutsEditor>
 
 #include <QCheckBox>
@@ -83,7 +86,6 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   const auto overlayCheckBox = new QCheckBox(i18n("Enable"), spotlightPage);
   overlayCheckBox->setChecked(!settings->overlayDisabled());
   const auto notifyButton = new QToolButton(spotlightPage);
-  notifyButton->setCheckable(true);
   notifyButton->setAutoRaise(true);
   notifyButton->setIconSize(QSize(24, 24));
   notifyButton->setToolTip(i18n("Show a notification when the overlay is switched on or off"));
@@ -91,14 +93,11 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
     notifyButton->setIcon(QIcon::fromTheme(enabled ? QStringLiteral("notification-active")
                                                    : QStringLiteral("notification-disabled")));
   };
-  notifyButton->setChecked(settings->overlayToggleNotification());
-  updateNotifyIcon(notifyButton->isChecked());
-  connect(notifyButton, &QToolButton::toggled, settings, &Settings::setOverlayToggleNotification);
-  connect(settings, &Settings::overlayToggleNotificationChanged, notifyButton,
-          [notifyButton, updateNotifyIcon](bool enabled) {
-    notifyButton->setChecked(enabled);
-    updateNotifyIcon(enabled);
+  updateNotifyIcon(settings->overlayToggleNotification());
+  connect(notifyButton, &QToolButton::clicked, settings, [settings]() {
+    settings->setOverlayToggleNotification(!settings->overlayToggleNotification());
   });
+  connect(settings, &Settings::overlayToggleNotificationChanged, notifyButton, updateNotifyIcon);
   const auto overlayRow = new QHBoxLayout();
   overlayRow->addWidget(overlayCheckBox);
   overlayRow->addStretch();
@@ -108,10 +107,11 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
 
   addPage(spotlightPage, i18n("Overlay"), QStringLiteral("preferences-desktop-display"),
           QString(), false);
-  addPage(createPresentationPage(settings), i18n("Presentation"), QStringLiteral("view-presentation"),
-          QString(), false);
+  const auto presentationPage = addPage(createPresentationPage(settings), i18n("Presentation"),
+                                        QStringLiteral("view-presentation"), QString(), false);
   m_deviceswidget = new DevicesWidget(settings, spotlight, this);
-  addPage(m_deviceswidget, i18n("Devices"), QStringLiteral("input-mouse"), QString(), false);
+  const auto devicesPage = addPage(m_deviceswidget, i18n("Devices"), QStringLiteral("input-mouse"),
+                                   QString(), false);
   m_shortcutsEditor = new KShortcutsEditor(
     actionCollection, this, KShortcutsEditor::GlobalAction,
     KShortcutsEditor::LetterShortcutsDisallowed);
@@ -121,6 +121,37 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   if (auto* helpButton = buttonBox()->button(QDialogButtonBox::Help)) {
     helpButton->hide();
   }
+  // Enter must not press OK, see eventFilter() and keyPressEvent().
+  if (auto* okButton = buttonBox()->button(QDialogButtonBox::Ok)) {
+    okButton->installEventFilter(this);
+  }
+
+  // The settings on these pages apply right away: only their own "Defaults" button is shown
+  // there. A window without close button keeps the others: they are needed to get rid of it.
+  const auto devicesDefaults = m_deviceswidget->defaultsButton();
+  for (const auto button : {m_presentationDefaults, devicesDefaults}) {
+    buttonBox()->addButton(button, QDialogButtonBox::ResetRole);
+    button->hide();
+  }
+  connect(this, &KPageDialog::currentPageChanged, this,
+          [this, presentationPage, devicesPage, devicesDefaults](KPageWidgetItem* page) {
+    const bool immediate = page == presentationPage || page == devicesPage;
+    m_presentationDefaults->setVisible(page == presentationPage);
+    devicesDefaults->setVisible(page == devicesPage);
+    if (auto* button = buttonBox()->button(QDialogButtonBox::RestoreDefaults)) {
+      // Look exactly like the button of the other pages.
+      for (const auto own : {m_presentationDefaults, devicesDefaults}) {
+        own->setText(button->text());
+        own->setIcon(button->icon());
+      }
+      button->setVisible(!immediate);
+    }
+    for (const auto role : {QDialogButtonBox::Ok, QDialogButtonBox::Apply, QDialogButtonBox::Cancel}) {
+      if (auto* button = buttonBox()->button(role)) {
+        button->setVisible(!immediate || m_dialogMode == Mode::MinimizeOnlyDialog);
+      }
+    }
+  });
 
   connect(overlayCheckBox, &QCheckBox::toggled, this, [settings](bool checked){
     settings->setOverlayDisabled(!checked);
@@ -278,6 +309,10 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
                                 "LibreOffice Impress if it is enabled below."));
   m_detectionLabel = new QLabel(page);
   form->addRow(detectButton, m_detectionLabel);
+  // Both buttons are in the label column: with the same width their edges line up.
+  const int buttonWidth = std::max(areaButton->sizeHint().width(), detectButton->sizeHint().width());
+  areaButton->setMinimumWidth(buttonWidth);
+  detectButton->setMinimumWidth(buttonWidth);
   connect(detectButton, &QPushButton::clicked, this, [this]() {
     m_detectionLabel->setText(i18n("Searching…"));
     emit detectPreviewAreaRequested();
@@ -320,6 +355,35 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
 
   layout->addWidget(autoGroup);
   layout->addStretch(1);
+
+  // Added to the button box of the dialog, see the constructor.
+  const auto defaultsButton = new QPushButton(page);
+  m_presentationDefaults = defaultsButton;
+  KStandardGuiItem::assign(defaultsButton, KStandardGuiItem::Defaults);
+  defaultsButton->setObjectName(QStringLiteral("presentationDefaultsButton"));
+  // Like on the other pages the button is only enabled if there is something to reset.
+  const auto updateDefaultsButton = [settings, defaultsButton]() {
+    defaultsButton->setEnabled(!settings->mirrorIsDefault());
+  };
+  updateDefaultsButton();
+  for (const auto signal : {&Settings::mirrorEnabledChanged, &Settings::mirrorAutoEnabledChanged,
+                            &Settings::mirrorAutoPresentationOnlyChanged,
+                            &Settings::mirrorKeepInsideChanged}) {
+    connect(settings, signal, defaultsButton, updateDefaultsButton);
+  }
+  connect(settings, &Settings::mirrorSourceRectChanged, defaultsButton, updateDefaultsButton);
+  connect(settings, &Settings::mirrorTargetScreenChanged, defaultsButton, updateDefaultsButton);
+  connect(settings, &Settings::mirrorAutoAppsChanged, defaultsButton, updateDefaultsButton);
+  defaultsButton->setToolTip(i18n("Reset all settings of the presentation mode."));
+  connect(defaultsButton, &QPushButton::clicked, this, [this, settings, frameButton]() {
+    const auto answer = KMessageBox::warningContinueCancel(this,
+      i18n("Reset all settings of the presentation mode? This also removes the preview area."),
+      i18n("Defaults"), KStandardGuiItem::reset());
+    if (answer != KMessageBox::Continue) { return; }
+    frameButton->setChecked(false);
+    settings->setMirrorDefaults();
+    m_detectionLabel->clear();
+  });
 
   const auto storeApps = [settings, appsEdit]() {
     QStringList apps;
@@ -1071,13 +1135,21 @@ void PreferencesDialog::keyPressEvent(QKeyEvent* e)
       return;
     }
   }
-  // Enter only applies a text field; it must not press the default button and close the dialog.
-  if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter)
-      && qobject_cast<QLineEdit*>(focusWidget()))
-  {
-    return;
-  }
+  // Enter must not press the default button (OK) and close the dialog.
+  if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) { return; }
   KConfigDialog::keyPressEvent(e);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool PreferencesDialog::eventFilter(QObject* watched, QEvent* event)
+{
+  // A focused button handles Enter itself: ignore it on OK (the space bar still works).
+  if (event->type() == QEvent::KeyPress && watched == buttonBox()->button(QDialogButtonBox::Ok))
+  {
+    const auto key = static_cast<QKeyEvent*>(event)->key();
+    if (key == Qt::Key_Return || key == Qt::Key_Enter) { return true; }
+  }
+  return KConfigDialog::eventFilter(watched, event);
 }
 
 // -------------------------------------------------------------------------------------------------

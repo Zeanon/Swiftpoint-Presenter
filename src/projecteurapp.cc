@@ -431,6 +431,7 @@ void ProjecteurApplication::setupNotifications()
 
   connect(m_spotlight, &Spotlight::deviceConnected, this,
           [this](const DeviceId&, const QString& name) {
+    if (!m_settings->deviceNotification()) { return; }
     sendNotification(
       QStringLiteral("presenterConnected"),
       i18n("Presenter connected"),
@@ -439,6 +440,7 @@ void ProjecteurApplication::setupNotifications()
   });
   connect(m_spotlight, &Spotlight::deviceDisconnected, this,
           [this](const DeviceId&, const QString& name) {
+    if (!m_settings->deviceNotification()) { return; }
     sendNotification(
       QStringLiteral("presenterDisconnected"),
       i18n("Presenter disconnected"),

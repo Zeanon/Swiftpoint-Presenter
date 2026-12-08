@@ -316,6 +316,7 @@ void Settings::init()
   m_mirrorAutoPresentationOnly = m_config->mirrorAutoPresentationOnly();
   m_mirrorKeepInside = m_config->mirrorKeepInside();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
+  m_deviceNotification = m_config->deviceNotification();
   initializeStringProperties();
 }
 
@@ -1224,6 +1225,77 @@ void Settings::setOverlayToggleNotification(bool enabled)
   m_config->setOverlayToggleNotification(m_overlayToggleNotification);
   save();
   emit overlayToggleNotificationChanged(m_overlayToggleNotification);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceNotification(bool enabled)
+{
+  if (m_deviceNotification == enabled) { return; }
+  m_deviceNotification = enabled;
+  m_config->setDeviceNotification(m_deviceNotification);
+  save();
+  emit deviceNotificationChanged(m_deviceNotification);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorDefaults()
+{
+  m_config->useDefaults(true);
+  const auto enabled = m_config->mirrorEnabled();
+  const auto sourceRect = m_config->mirrorSourceRect();
+  const auto targetScreen = m_config->mirrorTargetScreen();
+  const auto autoEnabled = m_config->mirrorAutoEnabled();
+  const auto autoApps = m_config->mirrorAutoApps();
+  const auto presentationOnly = m_config->mirrorAutoPresentationOnly();
+  const auto keepInside = m_config->mirrorKeepInside();
+  m_config->useDefaults(false);
+
+  // The automatic mode first, so that it does not switch the presentation mode on again.
+  setMirrorAutoEnabled(autoEnabled);
+  setMirrorEnabled(enabled);
+  setMirrorSourceRect(sourceRect);
+  setMirrorTargetScreen(targetScreen);
+  setMirrorAutoApps(autoApps);
+  setMirrorAutoPresentationOnly(presentationOnly);
+  setMirrorKeepInside(keepInside);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::mirrorIsDefault() const
+{
+  m_config->useDefaults(true);
+  const bool isDefault = m_mirrorEnabled == m_config->mirrorEnabled()
+    && m_mirrorSourceRect == m_config->mirrorSourceRect()
+    && m_mirrorTargetScreen == m_config->mirrorTargetScreen()
+    && m_mirrorAutoEnabled == m_config->mirrorAutoEnabled()
+    && m_mirrorAutoApps == m_config->mirrorAutoApps()
+    && m_mirrorAutoPresentationOnly == m_config->mirrorAutoPresentationOnly()
+    && m_mirrorKeepInside == m_config->mirrorKeepInside();
+  m_config->useDefaults(false);
+  return isDefault;
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::deviceIsDefault(const DeviceId& dId) const
+{
+  for (const auto button : {DeviceButton::Front, DeviceButton::Middle, DeviceButton::Back}) {
+    // A preset that does not exist anymore counts as none, as it is shown that way.
+    const auto preset = deviceButtonPreset(dId, button);
+    const auto& names = presets();
+    if (std::find(names.begin(), names.end(), preset) != names.end()) { return false; }
+  }
+  return deviceMovePresetTimeout(dId) == ::settings::defaultValue::movePresetTimeout
+    && deviceCursorSpeed(dId) == ::settings::defaultValue::cursorSpeed;
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceDefaults(const DeviceId& dId)
+{
+  for (const auto button : {DeviceButton::Front, DeviceButton::Middle, DeviceButton::Back}) {
+    setDeviceButtonPreset(dId, button, QString());
+  }
+  setDeviceMovePresetTimeout(dId, ::settings::defaultValue::movePresetTimeout);
+  setDeviceCursorSpeed(dId, ::settings::defaultValue::cursorSpeed);
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -7,16 +7,20 @@
 #include "spotlight.h"
 
 #include <KLocalizedString>
+#include <KMessageBox>
+#include <KStandardGuiItem>
 
 #include <QAbstractItemModel>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLayout>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedLayout>
 #include <QStyle>
+#include <QToolButton>
 
 // -------------------------------------------------------------------------------------------------
 namespace {
@@ -33,7 +37,29 @@ DevicesWidget::DevicesWidget(Settings* settings, Spotlight* spotlight, QWidget* 
 {
   createDeviceComboBox(spotlight);
 
-  const auto stackLayout = new QStackedLayout(this);
+  const auto layout = new QVBoxLayout(this);
+  const auto deviceRow = new QHBoxLayout();
+  layout->addLayout(deviceRow);
+  deviceRow->addWidget(new QLabel(i18n("Device"), this));
+  deviceRow->addWidget(m_devicesCombo, 1);
+  const auto notifyButton = new QToolButton(this);
+  notifyButton->setObjectName(QStringLiteral("deviceNotifyButton"));
+  notifyButton->setAutoRaise(true);
+  notifyButton->setIconSize(QSize(24, 24));
+  notifyButton->setToolTip(i18n("Show a notification when a presenter is connected or disconnected"));
+  const auto updateNotify = [notifyButton](bool enabled) {
+    notifyButton->setIcon(QIcon::fromTheme(enabled ? QStringLiteral("notification-active")
+                                                   : QStringLiteral("notification-disabled")));
+  };
+  updateNotify(settings->deviceNotification());
+  connect(notifyButton, &QToolButton::clicked, settings, [settings]() {
+    settings->setDeviceNotification(!settings->deviceNotification());
+  });
+  connect(settings, &Settings::deviceNotificationChanged, notifyButton, updateNotify);
+  deviceRow->addWidget(notifyButton);
+
+  const auto stackLayout = new QStackedLayout();
+  layout->addLayout(stackLayout, 1);
   const auto disconnectedWidget = createDisconnectedStateWidget();
   stackLayout->addWidget(disconnectedWidget);
   const auto deviceWidget = createDevicesWidget(settings);
@@ -42,10 +68,36 @@ DevicesWidget::DevicesWidget(Settings* settings, Spotlight* spotlight, QWidget* 
   stackLayout->setCurrentWidget(
     spotlight->anySpotlightDeviceConnected() ? deviceWidget : disconnectedWidget);
 
-  connect(spotlight, &Spotlight::anySpotlightDeviceConnectedChanged, this,
-  [stackLayout, deviceWidget, disconnectedWidget](bool anyConnected){
-    stackLayout->setCurrentWidget(anyConnected ? deviceWidget : disconnectedWidget);
+  const auto defaultsButton = new QPushButton(this);
+  m_defaultsButton = defaultsButton;
+  KStandardGuiItem::assign(defaultsButton, KStandardGuiItem::Defaults);
+  defaultsButton->setObjectName(QStringLiteral("deviceDefaultsButton"));
+  defaultsButton->setToolTip(i18n("Reset the settings of the selected device."));
+  updateDefaultsButton(settings);
+  m_devicesCombo->setEnabled(spotlight->anySpotlightDeviceConnected());
+  connect(defaultsButton, &QPushButton::clicked, this, [this, settings]() {
+    const auto answer = KMessageBox::warningContinueCancel(this,
+      i18n("Reset the button presets, the timeout and the cursor speed of this device?"),
+      i18n("Defaults"), KStandardGuiItem::reset());
+    if (answer != KMessageBox::Continue || currentDeviceId() == invalidDeviceId) { return; }
+    settings->setDeviceDefaults(currentDeviceId());
+    emit currentDeviceChanged(currentDeviceId()); // reloads the widgets
   });
+  connect(spotlight, &Spotlight::anySpotlightDeviceConnectedChanged, this,
+  [this, settings, stackLayout, deviceWidget, disconnectedWidget](bool anyConnected){
+    stackLayout->setCurrentWidget(anyConnected ? deviceWidget : disconnectedWidget);
+    m_devicesCombo->setEnabled(anyConnected);
+    updateDefaultsButton(settings);
+  });
+}
+
+// -------------------------------------------------------------------------------------------------
+void DevicesWidget::updateDefaultsButton(Settings* settings)
+{
+  // The widgets are filled before the button exists.
+  if (!m_defaultsButton) { return; }
+  const auto id = currentDeviceId();
+  m_defaultsButton->setEnabled(!(id == invalidDeviceId) && !settings->deviceIsDefault(id));
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -60,12 +112,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
 {
   const auto dw = new QWidget(this);
   const auto vLayout = new QVBoxLayout(dw);
-  const auto devHLayout = new QHBoxLayout();
-  vLayout->addLayout(devHLayout);
-  devHLayout->addWidget(new QLabel(i18n("Device"), dw));
-  devHLayout->addWidget(m_devicesCombo);
-  devHLayout->setStretch(1, 1);
-  vLayout->addSpacing(10);
+  vLayout->setContentsMargins(0, 10, 0, 0);
 
   const auto info = new QLabel(
     i18n("Assign a preset to each button. It is applied as soon as the button is held. "
@@ -94,6 +141,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     connect(cb, QOverload<int>::of(&QComboBox::activated), this,
     [this, settings, cb, button = row.button](int idx) {
       settings->setDeviceButtonPreset(currentDeviceId(), button, cb->itemData(idx).toString());
+      updateDefaultsButton(settings);
     });
   }
 
@@ -105,7 +153,10 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
                              "the default preset is active."));
   form->addRow(i18n("Default preset timeout"), timeoutSb);
   connect(timeoutSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
-  [this, settings](int ms) { settings->setDeviceMovePresetTimeout(currentDeviceId(), ms); });
+  [this, settings](int ms) {
+    settings->setDeviceMovePresetTimeout(currentDeviceId(), ms);
+    updateDefaultsButton(settings);
+  });
 
   const auto speedSb = new QSpinBox(dw);
   speedSb->setRange(settings->cursorSpeedRange().min, settings->cursorSpeedRange().max);
@@ -115,7 +166,10 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
                            "100 % leaves the movement unchanged."));
   form->addRow(i18n("Cursor speed"), speedSb);
   connect(speedSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
-  [this, settings](int percent) { settings->setDeviceCursorSpeed(currentDeviceId(), percent); });
+  [this, settings](int percent) {
+    settings->setDeviceCursorSpeed(currentDeviceId(), percent);
+    updateDefaultsButton(settings);
+  });
 
   const auto refill = [this, settings, combos, timeoutSb, speedSb]() {
     for (const auto& c : combos)
@@ -131,6 +185,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     timeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
     const QSignalBlocker speedBlocker(speedSb);
     speedSb->setValue(settings->deviceCursorSpeed(currentDeviceId()));
+    updateDefaultsButton(settings);
   };
   refill();
 
