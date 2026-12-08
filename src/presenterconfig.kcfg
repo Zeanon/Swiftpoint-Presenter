@@ -92,6 +92,7 @@
     <entry name="MirrorAutoEnabled" key="mirrorAutoEnabled" type="Bool">
       <default>false</default>
     </entry>
+    <!-- Only read: replaced by a condition per entry of MirrorAutoApps. -->
     <entry name="MirrorAutoPresentationOnly" key="mirrorAutoPresentationOnly" type="Bool">
       <default>true</default>
     </entry>

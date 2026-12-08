@@ -4,6 +4,7 @@
 #include "preferencesdlg.h"
 
 #include "deviceswidget.h"
+#include "nowheelwidgets.h"
 #include "iconwidgets.h"
 #include "settings.h"
 
@@ -22,6 +23,9 @@
 #include <QMenu>
 #include <QSignalBlocker>
 #include <QScreen>
+#include <QTimer>
+#include <QScrollBar>
+#include <QScrollArea>
 #include <QGuiApplication>
 #include <QFormLayout>
 #include <QComboBox>
@@ -29,6 +33,7 @@
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QGroupBox>
+#include <QGridLayout>
 #include <QIcon>
 #include <QInputDialog>
 #include <QKeyEvent>
@@ -39,12 +44,12 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QQmlPropertyMap>
-#include <QRegularExpression>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QStyle>
 
 #include <algorithm>
+#include <array>
 #include <map>
 
 // -------------------------------------------------------------------------------------------------
@@ -248,14 +253,31 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   layout->addWidget(enableCb);
 
   const auto form = new QFormLayout();
-  const auto screenCombo = new QComboBox(page);
+  const auto screenCombo = new NoWheelComboBox(page);
   form->addRow(i18n("Presentation screen"), screenCombo);
   const auto areaButton = new QPushButton(i18n("Select preview area…"), page);
-  const auto areaEdit = new QLineEdit(page);
-  areaEdit->setObjectName(QStringLiteral("previewAreaEdit"));
-  areaEdit->setPlaceholderText(i18n("No area selected (x, y, width, height)"));
-  areaEdit->setToolTip(i18n("Preview area as x, y, width, height in desktop coordinates. "
-                            "Press Enter to apply, leave empty to remove the area."));
+  // The preview area in desktop coordinates: x, y, width and height.
+  const auto areaRow = new QHBoxLayout();
+  std::array<QSpinBox*, 4> areaBoxes{};
+  const std::array<QString, 4> areaPrefixes{i18n("X: "), i18n("Y: "), i18n("W: "), i18n("H: ")};
+  const std::array<const char*, 4> areaNames{"previewAreaX", "previewAreaY",
+                                             "previewAreaWidth", "previewAreaHeight"};
+  for (size_t i = 0; i < areaBoxes.size(); ++i) {
+    const auto box = new NoWheelSpinBox(page);
+    box->setObjectName(QLatin1String(areaNames[i]));
+    box->setPrefix(areaPrefixes[i]);
+    box->setRange(i < 2 ? -100000 : 0, 100000);
+    box->setKeyboardTracking(false); // not with every digit that is typed
+    box->setToolTip(i18n("Preview area in desktop coordinates. It is set as soon as width and "
+                         "height are not zero."));
+    // Only as wide as screen coordinates need it (five characters and the arrows).
+    box->setFixedWidth(box->fontMetrics().horizontalAdvance(areaPrefixes[i]
+                       + QStringLiteral("00000")) + 28);
+    areaRow->addWidget(box);
+    areaBoxes[i] = box;
+  }
+  areaRow->addStretch(1);
+  form->addRow(areaButton, areaRow);
   const auto resetButton = new QPushButton(i18n("Reset"), page);
   resetButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear")));
   resetButton->setToolTip(i18n("Remove the selected preview area."));
@@ -264,7 +286,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     settings->setMirrorSourceRect(QRect());
     if (m_detectionLabel) { m_detectionLabel->clear(); }
   });
-  const auto areaRow = new QHBoxLayout();
+  const auto frameRow = new QHBoxLayout();
   const auto frameButton = new QPushButton(page);
   m_frameButton = frameButton;
   frameButton->setObjectName(QStringLiteral("previewFrameButton"));
@@ -281,10 +303,8 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   connect(frameButton, &QPushButton::toggled, this, &PreferencesDialog::previewFrameRequested);
   // Do not leave the frame behind when the preferences are closed.
   connect(this, &QDialog::finished, frameButton, [frameButton]() { frameButton->setChecked(false); });
-  areaRow->addWidget(areaEdit, 1);
-  areaRow->addWidget(frameButton);
-  areaRow->addWidget(resetButton);
-  form->addRow(areaButton, areaRow);
+  frameRow->addWidget(frameButton);
+  frameRow->addWidget(resetButton);
   // The area is in desktop coordinates: after changing screens it may not be visible anymore.
   const auto outsideLabel = new QLabel(i18n("The preview area is outside of the connected screens. "
                                             "Select or detect it again."), page);
@@ -308,7 +328,8 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
                                 "is searched in the presenter view. Done automatically for "
                                 "LibreOffice Impress if it is enabled below."));
   m_detectionLabel = new QLabel(page);
-  form->addRow(detectButton, m_detectionLabel);
+  frameRow->addWidget(m_detectionLabel, 1);
+  form->addRow(detectButton, frameRow);
   // Both buttons are in the label column: with the same width their edges line up.
   const int buttonWidth = std::max(areaButton->sizeHint().width(), detectButton->sizeHint().width());
   areaButton->setMinimumWidth(buttonWidth);
@@ -336,25 +357,76 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   autoGroup->setChecked(settings->mirrorAutoEnabled());
   const auto autoLayout = new QVBoxLayout(autoGroup);
 
-  const auto appsRow = new QHBoxLayout();
-  const auto appsEdit = new QLineEdit(settings->mirrorAutoApps().join(QStringLiteral(", ")), autoGroup);
-  appsEdit->setToolTip(i18n("Window classes, separated by commas. A part of the name is enough."));
+  // One row per application: name, condition and a button to remove it. Only this list
+  // scrolls, the check box of the group and the button to add applications stay in place.
+  const auto appsScroll = new QScrollArea(autoGroup);
+  appsScroll->setFrameShape(QFrame::NoFrame);
+  appsScroll->setWidgetResizable(true);
+  appsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  appsScroll->setMinimumHeight(3 * QComboBox().sizeHint().height());
+  // Takes the space that is left on the page, however long the list is.
+  appsScroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+  const auto appsWidget = new QWidget();
+  const auto appsLayout = new QVBoxLayout(appsWidget);
+  appsLayout->setContentsMargins(0, 0, 0, 0);
+  const auto appsGrid = new QGridLayout();
+  appsGrid->setColumnStretch(0, 1);
+  appsLayout->addLayout(appsGrid);
+  appsLayout->addStretch(1);
+  appsScroll->setWidget(appsWidget);
+  appsScroll->viewport()->setAutoFillBackground(false);
+  appsWidget->setAutoFillBackground(false);
+  autoLayout->addWidget(appsScroll, 1);
+  const auto fillApps = [settings, appsScroll, appsWidget, appsGrid]() {
+    const auto scrollBar = appsScroll->verticalScrollBar();
+    const int position = scrollBar->value();
+    const int previousCount = appsGrid->count() / 3;
+    while (const auto item = appsGrid->takeAt(0)) {
+      if (const auto widget = item->widget()) {
+        widget->hide();
+        widget->deleteLater(); // may be the sender of the signal that led here
+      }
+      delete item;
+    }
+    int row = 0;
+    for (const auto& entry : settings->mirrorAutoApps()) {
+      const auto name = auto_app::name(entry);
+      const auto combo = new NoWheelComboBox(appsWidget);
+      combo->addItem(i18n("Presentation running"), auto_app::presentation);
+      combo->setItemData(0, i18n("The program blocks the screen locking for a presentation, as "
+                                 "LibreOffice Impress does during a slide show."), Qt::ToolTipRole);
+      combo->addItem(i18n("Fullscreen"), auto_app::fullscreen);
+      combo->addItem(i18n("In foreground"), auto_app::foreground);
+      combo->setCurrentIndex(combo->findData(auto_app::condition(entry)));
+      connect(combo, &QComboBox::activated, settings, [settings, combo, name]() {
+        settings->setMirrorAutoAppCondition(name, combo->currentData().toString());
+      });
+      const auto removeButton = new QToolButton(appsWidget);
+      removeButton->setAutoRaise(true);
+      removeButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete-remove")));
+      removeButton->setToolTip(i18n("Remove %1", name));
+      connect(removeButton, &QToolButton::clicked, settings,
+              [settings, name]() { settings->removeMirrorAutoApp(name); });
+      appsGrid->addWidget(new QLabel(name, appsWidget), row, 0);
+      appsGrid->addWidget(combo, row, 1);
+      appsGrid->addWidget(removeButton, row, 2);
+      ++row;
+    }
+    // Keep the position, but show an application that was just added. Delayed: the size of
+    // the list is only known after the layout was updated.
+    const bool added = previousCount > 0 && row > previousCount;
+    QTimer::singleShot(50, scrollBar, [scrollBar, position, added]() {
+      scrollBar->setValue(added ? scrollBar->maximum() : position);
+    });
+  };
+  fillApps();
+
   const auto addAppButton = new QPushButton(i18n("Add…"), autoGroup);
   const auto addAppMenu = new QMenu(addAppButton);
   addAppButton->setMenu(addAppMenu);
-  appsRow->addWidget(appsEdit, 1);
-  appsRow->addWidget(addAppButton);
-  autoLayout->addLayout(appsRow);
+  autoLayout->addWidget(addAppButton, 0, Qt::AlignLeft);
 
-  const auto presentationCb = new QCheckBox(i18n("Only while a presentation is running"), autoGroup);
-  presentationCb->setChecked(settings->mirrorAutoPresentationOnly());
-  presentationCb->setToolTip(i18n("Detected when the program blocks the screen locking for a "
-                                  "presentation, as LibreOffice Impress does during a slide show."));
-  connect(presentationCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoPresentationOnly);
-  autoLayout->addWidget(presentationCb);
-
-  layout->addWidget(autoGroup);
-  layout->addStretch(1);
+  layout->addWidget(autoGroup, 1);
 
   // Added to the button box of the dialog, see the constructor.
   const auto defaultsButton = new QPushButton(page);
@@ -367,7 +439,6 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   };
   updateDefaultsButton();
   for (const auto signal : {&Settings::mirrorEnabledChanged, &Settings::mirrorAutoEnabledChanged,
-                            &Settings::mirrorAutoPresentationOnlyChanged,
                             &Settings::mirrorKeepInsideChanged}) {
     connect(settings, signal, defaultsButton, updateDefaultsButton);
   }
@@ -385,36 +456,27 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     m_detectionLabel->clear();
   });
 
-  const auto storeApps = [settings, appsEdit]() {
-    QStringList apps;
-    for (const auto& app : appsEdit->text().split(QLatin1Char(','))) {
-      if (!app.trimmed().isEmpty()) { apps.push_back(app.trimmed()); }
-    }
-    settings->setMirrorAutoApps(apps);
-  };
   connect(autoGroup, &QGroupBox::toggled, settings, &Settings::setMirrorAutoEnabled);
   // The settings can be changed elsewhere too (system tray applet, automatic mode).
   connect(settings, &Settings::mirrorAutoEnabledChanged, autoGroup, &QGroupBox::setChecked);
   connect(settings, &Settings::mirrorKeepInsideChanged, keepInsideCb, &QCheckBox::setChecked);
-  connect(settings, &Settings::mirrorAutoPresentationOnlyChanged, presentationCb, &QCheckBox::setChecked);
-  connect(settings, &Settings::mirrorAutoAppsChanged, appsEdit, [appsEdit](const QStringList& apps) {
-    appsEdit->setText(apps.join(QStringLiteral(", ")));
-  });
-  connect(appsEdit, &QLineEdit::editingFinished, settings, storeApps);
-  connect(addAppMenu, &QMenu::aboutToShow, this, [this, addAppMenu, appsEdit, storeApps]() {
+  connect(settings, &Settings::mirrorAutoAppsChanged, autoGroup, fillApps);
+  connect(addAppMenu, &QMenu::aboutToShow, this, [this, settings, addAppMenu]() {
     addAppMenu->clear();
+    connect(addAppMenu->addAction(i18n("Enter a name…")), &QAction::triggered, this,
+            [this, settings]() {
+      settings->addMirrorAutoApp(QInputDialog::getText(this, i18n("Add application"),
+        i18n("Window class of the application. A part of the name is enough.")));
+    });
+    addAppMenu->addSeparator();
     const auto classes = m_recentWindowClasses ? m_recentWindowClasses() : QStringList();
     if (classes.isEmpty()) {
       addAppMenu->addAction(i18n("Switch to the application first, then open this menu again"))
         ->setEnabled(false);
     }
     for (const auto& windowClass : classes) {
-      connect(addAppMenu->addAction(windowClass), &QAction::triggered, appsEdit,
-              [appsEdit, storeApps, windowClass]() {
-        const auto text = appsEdit->text().trimmed();
-        appsEdit->setText(text.isEmpty() ? windowClass : text + QStringLiteral(", ") + windowClass);
-        storeApps();
-      });
+      connect(addAppMenu->addAction(windowClass), &QAction::triggered, settings,
+              [settings, windowClass]() { settings->addMirrorAutoApp(windowClass); });
     }
   });
 
@@ -428,22 +490,22 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     }
     screenCombo->setCurrentIndex(screenCombo->findData(settings->mirrorTargetScreen()));
   };
-  const auto updateArea = [areaEdit](const QRect& r) {
-    areaEdit->setText(r.isEmpty() ? QString()
-      : QStringLiteral("%1, %2, %3, %4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height()));
+  const auto updateArea = [areaBoxes](const QRect& r) {
+    const bool empty = r.isEmpty();
+    const std::array<int, 4> values{r.x(), r.y(), r.width(), r.height()};
+    for (size_t i = 0; i < areaBoxes.size(); ++i) {
+      const QSignalBlocker blocker(areaBoxes[i]);
+      // Only without an area width and height can be zero.
+      if (i >= 2) { areaBoxes[i]->setMinimum(empty ? 0 : 1); }
+      areaBoxes[i]->setValue(empty ? 0 : values[i]);
+    }
   };
-  const auto storeArea = [this, settings, areaEdit, updateArea]() {
-    if (!areaEdit->isModified()) { return; }
-    static const QRegularExpression format(
-      QStringLiteral("^\\s*(-?\\d{1,6})\\s*,\\s*(-?\\d{1,6})\\s*,\\s*(\\d{1,6})\\s*,\\s*(\\d{1,6})\\s*$"));
-    const auto text = areaEdit->text();
-    const auto match = format.match(text);
-    const QRect area(match.captured(1).toInt(), match.captured(2).toInt(),
-                     match.captured(3).toInt(), match.captured(4).toInt());
-    if (text.trimmed().isEmpty()) { settings->setMirrorSourceRect(QRect()); }
-    else if (match.hasMatch() && !area.isEmpty()) { settings->setMirrorSourceRect(area); }
+  const auto storeArea = [this, settings, areaBoxes]() {
+    const QRect area(areaBoxes[0]->value(), areaBoxes[1]->value(),
+                     areaBoxes[2]->value(), areaBoxes[3]->value());
+    if (area.isEmpty()) { return; } // not complete yet
+    settings->setMirrorSourceRect(area);
     if (m_detectionLabel) { m_detectionLabel->clear(); }
-    updateArea(settings->mirrorSourceRect()); // normalizes the text, reverts invalid input
   };
   fillScreens();
   updateArea(settings->mirrorSourceRect());
@@ -456,8 +518,10 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
           [settings, screenCombo](int index) {
     settings->setMirrorTargetScreen(screenCombo->itemData(index).toString());
   });
-  connect(areaEdit, &QLineEdit::editingFinished, settings, storeArea);
-  connect(settings, &Settings::mirrorSourceRectChanged, areaEdit, updateArea);
+  for (const auto box : areaBoxes) {
+    connect(box, &QSpinBox::valueChanged, settings, storeArea);
+  }
+  connect(settings, &Settings::mirrorSourceRectChanged, areaBoxes[0], updateArea);
   connect(settings, &Settings::mirrorSourceRectChanged, resetButton,
           [resetButton](const QRect& r) { resetButton->setEnabled(!r.isEmpty()); });
   connect(areaButton, &QPushButton::clicked, this, &PreferencesDialog::selectPreviewAreaRequested);
@@ -486,7 +550,7 @@ QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
   const auto hbox = new QHBoxLayout(widget);
   hbox->addWidget(new QLabel(i18n("Presets"), widget));
 
-  m_presetCombo = new QComboBox(widget);
+  m_presetCombo = new NoWheelComboBox(widget);
   m_presetCombo->setModel(settings->presetModel());
 
   const auto normalComboStyle = m_presetCombo->style();
@@ -581,7 +645,7 @@ QGroupBox* PreferencesDialog::createShapeGroupBox(Settings* settings)
   spotGrid->addLayout(spotsizeHBox, 0, 1);
 
   // Spotlight shape setting
-  const auto shapeCombo = new QComboBox(this);
+  const auto shapeCombo = new NoWheelComboBox(this);
   for (const auto& shape : settings->spotShapes()) {
     shapeCombo->addItem(shape.displayName(), shape.qmlComponent());
   }
@@ -762,7 +826,7 @@ QGroupBox* PreferencesDialog::createDotGroupBox(Settings* settings)
   connect(settings, &Settings::dotSizeChanged, this, &PreferencesDialog::resetPresetCombo);
 
   const auto dotGrid = new QGridLayout(dotGroup);
-  const auto dotModeCombo = new QComboBox(this);
+  const auto dotModeCombo = new NoWheelComboBox(this);
   dotModeCombo->addItem(i18n("Solid"), QStringLiteral("solid"));
   dotModeCombo->addItem(i18n("Diffuse scintillating"), QStringLiteral("diffuse"));
   dotModeCombo->setCurrentIndex(dotModeCombo->findData(settings->dotMode()));
@@ -900,7 +964,7 @@ QGroupBox* PreferencesDialog::createZoomGroupBox(Settings* settings)
   zoomGrid->addWidget(new QLabel(i18n("Level"), this), 0, 0);
   zoomGrid->addWidget(zoomLevelSb, 0, 1);
 
-  const auto zoomModeCombo = new QComboBox(this);
+  const auto zoomModeCombo = new NoWheelComboBox(this);
   zoomModeCombo->addItem(i18n("Smooth (images)"), QStringLiteral("smooth"));
   zoomModeCombo->addItem(i18n("Text and UI"), QStringLiteral("text"));
   zoomModeCombo->addItem(i18n("Pixel-perfect"), QStringLiteral("pixel"));
@@ -931,7 +995,7 @@ QGroupBox* PreferencesDialog::createCursorGroupBox(Settings* settings)
   cursorGroup->setCheckable(false);
   const auto grid = new QGridLayout(cursorGroup);
 
-  const auto cursorCb = new QComboBox(this);
+  const auto cursorCb = new NoWheelComboBox(this);
   for (const auto& item : cursorMap) {
     cursorCb->addItem(
       QIcon(item.first), item.second.first.toString(), static_cast<int>(item.second.second));

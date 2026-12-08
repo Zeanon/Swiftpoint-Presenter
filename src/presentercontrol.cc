@@ -94,7 +94,6 @@ PresenterControl::PresenterControl(PresenterApplication* application, Settings* 
   connect(m_settings, &Settings::mirrorKeepInsideChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, presentation);
-  connect(m_settings, &Settings::mirrorAutoPresentationOnlyChanged, this, presentation);
   connect(m_application, &PresenterApplication::presentationStateChanged, this, presentation);
   connect(m_application, &QGuiApplication::screenAdded, this, presentation);
   connect(m_application, &QGuiApplication::screenRemoved, this, presentation, Qt::QueuedConnection);
@@ -298,9 +297,9 @@ void PresenterControl::SetOverlayEnabled(bool enabled)
   m_settings->setOverlayDisabled(!enabled);
 }
 
-void PresenterControl::ReportActiveWindow(const QString& windowClass)
+void PresenterControl::ReportActiveWindow(const QString& windowClass, bool fullScreen)
 {
-  m_application->reportActiveWindow(windowClass);
+  m_application->reportActiveWindow(windowClass, fullScreen);
 }
 
 QVariantMap PresenterControl::presentationSettings() const
@@ -315,6 +314,11 @@ QVariantMap PresenterControl::presentationSettings() const
                              .arg(size.height()));
     areaVisible = areaVisible || screen->geometry().intersects(area);
   }
+  QStringList apps, appConditions;
+  for (const auto& entry : m_settings->mirrorAutoApps()) {
+    apps.push_back(auto_app::name(entry));
+    appConditions.push_back(auto_app::condition(entry));
+  }
   return {
     {QStringLiteral("enabled"), m_settings->mirrorEnabled()},
     {QStringLiteral("screens"), screens},
@@ -327,10 +331,10 @@ QVariantMap PresenterControl::presentationSettings() const
     {QStringLiteral("detection"), m_application->m_detectionState},
     {QStringLiteral("keepInside"), m_settings->mirrorKeepInside()},
     {QStringLiteral("autoEnabled"), m_settings->mirrorAutoEnabled()},
-    {QStringLiteral("apps"), m_settings->mirrorAutoApps()},
+    {QStringLiteral("apps"), apps},
+    {QStringLiteral("appConditions"), appConditions},
     {QStringLiteral("recentApps"), m_application->m_autoPresentation
        ? m_application->m_autoPresentation->recentWindowClasses() : QStringList()},
-    {QStringLiteral("presentationOnly"), m_settings->mirrorAutoPresentationOnly()},
   };
 }
 
@@ -341,14 +345,14 @@ void PresenterControl::SetPresentationSetting(const QString& key, const QDBusVar
   else if (key == QLatin1String("targetScreen")) { m_settings->setMirrorTargetScreen(v.toString()); }
   else if (key == QLatin1String("keepInside")) { m_settings->setMirrorKeepInside(v.toBool()); }
   else if (key == QLatin1String("autoEnabled")) { m_settings->setMirrorAutoEnabled(v.toBool()); }
-  else if (key == QLatin1String("presentationOnly")) { m_settings->setMirrorAutoPresentationOnly(v.toBool()); }
   else if (key == QLatin1String("frameShown")) { m_application->showPreviewFrame(v.toBool()); }
-  else if (key == QLatin1String("apps")) {
-    QStringList apps;
-    for (const auto& app : v.toString().split(QLatin1Char(','))) {
-      if (!app.trimmed().isEmpty()) { apps.push_back(app.trimmed()); }
+  else if (key == QLatin1String("addApp")) { m_settings->addMirrorAutoApp(v.toString()); }
+  else if (key == QLatin1String("removeApp")) { m_settings->removeMirrorAutoApp(v.toString()); }
+  else if (key == QLatin1String("appCondition")) { // "<window class>=<condition>"
+    const auto entry = v.toString();
+    if (auto_app::separator(entry) >= 0) {
+      m_settings->setMirrorAutoAppCondition(auto_app::name(entry), auto_app::condition(entry));
     }
-    m_settings->setMirrorAutoApps(apps);
   }
   else if (key == QLatin1String("area")) { // "x, y, width, height", empty removes the area
     static const QRegularExpression format(QStringLiteral(

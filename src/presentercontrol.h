@@ -75,7 +75,7 @@ public slots:
   void SetOverlayToggleNotification(bool enabled);
   void SetDeviceNotification(bool enabled);
   void SetSpotlightActive(bool active);
-  void ReportActiveWindow(const QString& windowClass); // from the KWin script
+  void ReportActiveWindow(const QString& windowClass, bool fullScreen); // from the KWin script
   void SetPresentationSetting(const QString& key, const QDBusVariant& value);
   void SelectPreviewArea();
   void DetectPreviewArea();

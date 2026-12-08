@@ -53,7 +53,6 @@ AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QOb
   connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
           this, &AutoPresentation::updateDetection);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, &AutoPresentation::apply);
-  connect(m_settings, &Settings::mirrorAutoPresentationOnlyChanged, this, &AutoPresentation::apply);
 
   updateDetection();
 }
@@ -109,7 +108,24 @@ bool AutoPresentation::appInForeground() const
 {
   const auto apps = m_settings->mirrorAutoApps();
   return !m_windowClass.isEmpty() && std::any_of(apps.cbegin(), apps.cend(),
-    [this](const QString& app) { return m_windowClass.contains(app, Qt::CaseInsensitive); });
+    [this](const QString& app) {
+      return m_windowClass.contains(auto_app::name(app), Qt::CaseInsensitive);
+    });
+}
+
+// -------------------------------------------------------------------------------------------------
+// One of the entries matching the active window has its condition met.
+bool AutoPresentation::conditionMet() const
+{
+  const auto apps = m_settings->mirrorAutoApps();
+  return !m_windowClass.isEmpty() && std::any_of(apps.cbegin(), apps.cend(),
+    [this](const QString& app) {
+      if (!m_windowClass.contains(auto_app::name(app), Qt::CaseInsensitive)) { return false; }
+      const auto condition = auto_app::condition(app);
+      return condition == auto_app::foreground
+        || (condition == auto_app::fullscreen && m_fullScreen)
+        || (condition == auto_app::presentation && m_presentationRunning);
+    });
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -200,9 +216,10 @@ void AutoPresentation::unloadScript()
 }
 
 // -------------------------------------------------------------------------------------------------
-void AutoPresentation::reportActiveWindow(const QString& windowClass)
+void AutoPresentation::reportActiveWindow(const QString& windowClass, bool fullScreen)
 {
   m_windowClass = windowClass;
+  m_fullScreen = fullScreen;
 
   if (!windowClass.isEmpty()) {
     constexpr int maxRecent = 15;
@@ -219,8 +236,7 @@ void AutoPresentation::apply()
 {
   const bool match = detectionEnabled()
     && hasExtendedScreens()
-    && appInForeground()
-    && (m_presentationRunning || !m_settings->mirrorAutoPresentationOnly());
+    && conditionMet();
 
   if (match && !m_settings->mirrorEnabled()) {
     m_enabledByUs = true;

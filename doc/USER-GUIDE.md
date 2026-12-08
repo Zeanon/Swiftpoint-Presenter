@@ -134,14 +134,20 @@ at the same place of the slide on the presentation screen.
    Mode** switches it too.
 
 Presentation mode can also switch itself on: enable **Enable automatically for these
-applications** and list the window classes (**Add…** offers the recently used ones,
-part of a name is enough). It is on while such a window is in the foreground, and off
-again afterwards. It only switches on with extended screens, not with a single or
-duplicated screen, and nothing is detected while no ProPoint is connected. By default it also requires a running presentation: the program has to
-block the screen locking for it, which LibreOffice Impress does during a slide show.
-Plasma reports this a few seconds after the start. For programs that do not, switch off
-**Only while a presentation is running**. This uses a small KWin
-script that is loaded while the option is enabled.
+applications** and add the applications (**Add…** offers the recently used ones, or enter
+a window class; part of a name is enough). Each application has its own condition:
+
+- **Presentation running** (default): its window is in the foreground and a presentation
+  is running. The program has to block the screen locking for that, which LibreOffice
+  Impress does during a slide show. Plasma reports this a few seconds after the start.
+- **Fullscreen**: its window is in the foreground and fullscreen, for example a PDF viewer
+  or slides in a browser. Any other fullscreen content of that program counts too.
+- **In foreground**: its window is in the foreground.
+
+Presentation mode is switched off again when the condition is no longer met. It only
+switches on with extended screens, not with a single or duplicated screen, and nothing is
+detected while no ProPoint is connected. This uses a small KWin script that is loaded
+while the option is enabled.
 
 For LibreOffice Impress the preview area and the presentation screen are detected
 automatically when the automatic mode switches on: the slide on the presentation
@@ -149,8 +155,9 @@ screen is searched in a screenshot of the other screen. **Detect automatically**
 the same on request. Slides without any content (for example completely black) cannot
 be located; steps 2 and 3 above set the area by hand.
 
-The text field next to **Select preview area…** shows the area as `x, y, width,
-height` in desktop coordinates. Edit the values and press Enter to adjust it by hand.
+The number fields next to **Select preview area…** show the area as position (X, Y),
+width and height in desktop coordinates. Change them to adjust it by hand; without an
+area it is set as soon as width and height are not zero.
 **Show frame** draws a frame around the area on the screen while you do this.
 **Reset** removes the selected area.
 

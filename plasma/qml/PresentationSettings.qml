@@ -18,9 +18,58 @@ ColumnLayout {
     readonly property var settings: backend ? backend.presentation : ({})
     readonly property bool available: settings.enabled !== undefined
     property bool expanded: false
+    // Only replaced if the list changes: the rows would be created again and the list
+    // would scroll back to the top with every change of the settings otherwise.
+    property var appNames: []
+
+    function reloadApps() {
+        const names = root.settings.apps ?? []
+        if (JSON.stringify(names) === JSON.stringify(root.appNames))
+            return
+        const added = root.appNames.length > 0 && names.length > root.appNames.length
+        root.appNames = names
+        if (added) // show the new application, once the list has its new size
+            Qt.callLater(() => appScroll.contentItem.contentY =
+                Math.max(0, appScroll.contentHeight - appScroll.availableHeight))
+    }
 
     function set(key, value) {
         root.backend.setPresentationSetting(key, value)
+    }
+
+    // The area as shown by the number fields, to keep input that is not complete yet.
+    property string shownArea: ""
+
+    component AreaSpinBox: PlasmaComponents3.SpinBox {
+        // Only as wide as screen coordinates need it.
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+        editable: true
+        // Scrolling the applet must not move the area by accident.
+        wheelEnabled: false
+        to: 100000
+        // Without thousands separators.
+        textFromValue: (value, locale) => String(value)
+        valueFromText: (text, locale) => parseInt(text, 10) || 0
+        onValueModified: root.storeArea()
+    }
+
+    function storeArea() {
+        if (root.available && areaWidth.value > 0 && areaHeight.value > 0)
+            root.set("area", [areaX.value, areaY.value, areaWidth.value, areaHeight.value].join(", "))
+    }
+
+    function reloadArea() {
+        const area = root.settings.area ?? ""
+        if (area === root.shownArea)
+            return
+        root.shownArea = area
+        const values = area === "" ? [0, 0, 0, 0] : area.split(",").map(Number)
+        // Only without an area width and height can be zero.
+        areaWidth.from = areaHeight.from = area === "" ? 0 : 1
+        areaX.value = values[0]
+        areaY.value = values[1]
+        areaWidth.value = values[2]
+        areaHeight.value = values[3]
     }
 
     spacing: Kirigami.Units.smallSpacing
@@ -65,7 +114,7 @@ ColumnLayout {
                 text: i18n("Presentation screen:")
             }
 
-            PlasmaComponents3.ComboBox {
+            NoWheelComboBox {
                 Layout.fillWidth: true
                 model: root.available ? root.settings.screenLabels : []
                 currentIndex: root.available
@@ -77,21 +126,18 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
 
-            PlasmaComponents3.TextField {
-                id: areaField
+            // The preview area in desktop coordinates.
+            GridLayout {
+                columns: 4
 
-                function reload() {
-                    // Not "available": it may not be updated yet while the settings change.
-                    text = root.settings.area ?? ""
-                }
-
-                Layout.fillWidth: true
-                placeholderText: i18n("Preview area (x, y, width, height)")
-                onEditingFinished: {
-                    if (root.available && text !== root.settings.area)
-                        root.set("area", text)
-                }
-                Component.onCompleted: reload()
+                PlasmaComponents3.Label { text: i18n("X:") }
+                AreaSpinBox { id: areaX; from: -100000 }
+                PlasmaComponents3.Label { text: i18n("Y:") }
+                AreaSpinBox { id: areaY; from: -100000 }
+                PlasmaComponents3.Label { text: i18n("Width:") }
+                AreaSpinBox { id: areaWidth }
+                PlasmaComponents3.Label { text: i18n("Height:") }
+                AreaSpinBox { id: areaHeight }
             }
 
             PlasmaComponents3.ToolButton {
@@ -113,6 +159,10 @@ ColumnLayout {
 
                 PlasmaComponents3.ToolTip.text: text
                 PlasmaComponents3.ToolTip.visible: hovered
+            }
+
+            Item {
+                Layout.fillWidth: true
             }
         }
 
@@ -178,26 +228,76 @@ ColumnLayout {
             enabled: root.available && root.settings.autoEnabled
             spacing: Kirigami.Units.smallSpacing
 
+            // One row per application: name, condition and a button to remove it. Only this
+            // list scrolls, the check box above and the row to add applications stay in place.
+            PlasmaComponents3.ScrollView {
+                id: appScroll
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(appList.implicitHeight, Kirigami.Units.gridUnit * 8)
+                visible: root.appNames.length > 0
+                contentWidth: availableWidth
+
+                ColumnLayout {
+                    id: appList
+
+                    width: appScroll.availableWidth
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: root.appNames
+
+                        RowLayout {
+                            id: appRow
+
+                            required property string modelData
+                            required property int index
+                            readonly property var conditions: ["presentation", "fullscreen", "foreground"]
+
+                            Layout.fillWidth: true
+
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                text: appRow.modelData
+                                elide: Text.ElideMiddle
+                            }
+
+                            NoWheelComboBox {
+                                Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                                model: [i18n("Presentation running"), i18n("Fullscreen"), i18n("In foreground")]
+                                currentIndex: appRow.conditions.indexOf(
+                                    root.settings.appConditions?.[appRow.index] ?? "")
+                                onActivated: (index) => root.set("appCondition",
+                                    appRow.modelData + "=" + appRow.conditions[index])
+                            }
+
+                            PlasmaComponents3.ToolButton {
+                                icon.name: "edit-delete-remove"
+                                text: i18n("Remove %1", appRow.modelData)
+                                display: PlasmaComponents3.AbstractButton.IconOnly
+                                onClicked: root.set("removeApp", appRow.modelData)
+
+                                PlasmaComponents3.ToolTip.text: text
+                                PlasmaComponents3.ToolTip.visible: hovered
+                            }
+                        }
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
 
                 PlasmaComponents3.TextField {
-                    id: appsField
-
-                    function reload() {
-                        text = root.settings.apps?.join(", ") ?? ""
-                    }
-
                     Layout.fillWidth: true
-                    placeholderText: i18n("Window classes, separated by commas")
-                    onEditingFinished: {
-                        if (root.available && text !== root.settings.apps.join(", "))
-                            root.set("apps", text)
+                    placeholderText: i18n("Add a window class…")
+                    onAccepted: {
+                        root.set("addApp", text)
+                        clear()
                     }
-                    Component.onCompleted: reload()
                 }
 
-                PlasmaComponents3.ComboBox {
+                NoWheelComboBox {
                     // Adds one of the recently used applications to the list.
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 6
                     model: root.available ? root.settings.recentApps : []
@@ -205,27 +305,22 @@ ColumnLayout {
                     displayText: i18n("Add…")
                     enabled: count > 0
                     onActivated: (index) => {
-                        const app = root.settings.recentApps[index]
-                        root.set("apps", root.settings.apps.concat([app]).join(", "))
+                        root.set("addApp", root.settings.recentApps[index])
                         currentIndex = -1
                     }
                 }
             }
-
-            PlasmaComponents3.CheckBox {
-                Layout.fillWidth: true
-                text: i18n("Only while a presentation is running")
-                checked: root.available && root.settings.presentationOnly
-                onClicked: root.set("presentationOnly", checked)
-            }
         }
     }
 
-    // Show the stored values again after a change, but do not disturb typing.
+    Component.onCompleted: {
+        reloadApps()
+        reloadArea()
+    }
+
+    // Show the stored values again after a change.
     onSettingsChanged: {
-        if (!areaField.activeFocus)
-            areaField.reload()
-        if (!appsField.activeFocus)
-            appsField.reload()
+        reloadApps()
+        reloadArea()
     }
 }

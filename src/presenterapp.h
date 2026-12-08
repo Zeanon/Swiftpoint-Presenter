@@ -52,7 +52,7 @@ public:
   bool overlayVisible() const { return m_overlayVisible; }
   void activate();
   void applyCommands(const QStringList& commands);
-  void reportActiveWindow(const QString& windowClass);
+  void reportActiveWindow(const QString& windowClass, bool fullScreen);
 
 signals:
   /// Preview frame, detection result or recently used applications changed.

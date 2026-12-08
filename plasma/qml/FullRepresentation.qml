@@ -342,7 +342,7 @@ PlasmaExtras.Representation {
                             text: i18n("Preset:")
                         }
 
-                        PlasmaComponents3.ComboBox {
+                        NoWheelComboBox {
                             id: presetCombo
 
                             Layout.fillWidth: true

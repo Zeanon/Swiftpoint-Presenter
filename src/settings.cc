@@ -23,6 +23,18 @@
 #include <QStandardPaths>
 
 namespace {
+  // Entries without a condition come from the defaults or from earlier versions, which had one
+  // option "only while a presentation is running" for all applications.
+  QStringList withConditions(const QStringList& apps, bool presentationOnly)
+  {
+    auto result = apps;
+    for (auto& entry : result) {
+      if (auto_app::separator(entry) >= 0) { continue; }
+      entry += QLatin1Char('=') + (presentationOnly ? auto_app::presentation : auto_app::foreground);
+    }
+    return result;
+  }
+
   QQmlPropertyMap* createQmlPropertyMap(QObject* parent)
   {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 11, 0)
@@ -312,8 +324,8 @@ void Settings::init()
   m_mirrorSourceRect = m_config->mirrorSourceRect();
   m_mirrorTargetScreen = m_config->mirrorTargetScreen();
   m_mirrorAutoEnabled = m_config->mirrorAutoEnabled();
-  m_mirrorAutoApps = m_config->mirrorAutoApps();
-  m_mirrorAutoPresentationOnly = m_config->mirrorAutoPresentationOnly();
+  m_mirrorAutoApps = withConditions(m_config->mirrorAutoApps(),
+                                    m_config->mirrorAutoPresentationOnly());
   m_mirrorKeepInside = m_config->mirrorKeepInside();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
   m_deviceNotification = m_config->deviceNotification();
@@ -1198,13 +1210,33 @@ void Settings::setMirrorAutoApps(const QStringList& apps)
 }
 
 // -------------------------------------------------------------------------------------------------
-void Settings::setMirrorAutoPresentationOnly(bool presentationOnly)
+void Settings::addMirrorAutoApp(const QString& name)
 {
-  if (m_mirrorAutoPresentationOnly == presentationOnly) { return; }
-  m_mirrorAutoPresentationOnly = presentationOnly;
-  m_config->setMirrorAutoPresentationOnly(m_mirrorAutoPresentationOnly);
-  save();
-  emit mirrorAutoPresentationOnlyChanged(m_mirrorAutoPresentationOnly);
+  const auto app = name.trimmed();
+  if (app.isEmpty()) { return; }
+  for (const auto& entry : m_mirrorAutoApps) {
+    if (auto_app::name(entry).compare(app, Qt::CaseInsensitive) == 0) { return; }
+  }
+  setMirrorAutoApps(m_mirrorAutoApps + QStringList{app + QLatin1Char('=') + auto_app::presentation});
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::removeMirrorAutoApp(const QString& name)
+{
+  auto apps = m_mirrorAutoApps;
+  apps.removeIf([&name](const QString& entry) { return auto_app::name(entry) == name; });
+  setMirrorAutoApps(apps);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoAppCondition(const QString& name, const QString& condition)
+{
+  if (!auto_app::isCondition(condition)) { return; }
+  auto apps = m_mirrorAutoApps;
+  for (auto& entry : apps) {
+    if (auto_app::name(entry) == name) { entry = name + QLatin1Char('=') + condition; }
+  }
+  setMirrorAutoApps(apps);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1245,8 +1277,8 @@ void Settings::setMirrorDefaults()
   const auto sourceRect = m_config->mirrorSourceRect();
   const auto targetScreen = m_config->mirrorTargetScreen();
   const auto autoEnabled = m_config->mirrorAutoEnabled();
-  const auto autoApps = m_config->mirrorAutoApps();
-  const auto presentationOnly = m_config->mirrorAutoPresentationOnly();
+  const auto autoApps = withConditions(m_config->mirrorAutoApps(),
+                                       m_config->mirrorAutoPresentationOnly());
   const auto keepInside = m_config->mirrorKeepInside();
   m_config->useDefaults(false);
 
@@ -1256,7 +1288,6 @@ void Settings::setMirrorDefaults()
   setMirrorSourceRect(sourceRect);
   setMirrorTargetScreen(targetScreen);
   setMirrorAutoApps(autoApps);
-  setMirrorAutoPresentationOnly(presentationOnly);
   setMirrorKeepInside(keepInside);
 }
 
@@ -1268,8 +1299,8 @@ bool Settings::mirrorIsDefault() const
     && m_mirrorSourceRect == m_config->mirrorSourceRect()
     && m_mirrorTargetScreen == m_config->mirrorTargetScreen()
     && m_mirrorAutoEnabled == m_config->mirrorAutoEnabled()
-    && m_mirrorAutoApps == m_config->mirrorAutoApps()
-    && m_mirrorAutoPresentationOnly == m_config->mirrorAutoPresentationOnly()
+    && m_mirrorAutoApps == withConditions(m_config->mirrorAutoApps(),
+                                          m_config->mirrorAutoPresentationOnly())
     && m_mirrorKeepInside == m_config->mirrorKeepInside();
   m_config->useDefaults(false);
   return isDefault;

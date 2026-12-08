@@ -516,9 +516,9 @@ QWindow* PresenterApplication::createOverlayWindow()
 }
 
 // -------------------------------------------------------------------------------------------------
-void PresenterApplication::reportActiveWindow(const QString& windowClass)
+void PresenterApplication::reportActiveWindow(const QString& windowClass, bool fullScreen)
 {
-  if (m_autoPresentation) { m_autoPresentation->reportActiveWindow(windowClass); }
+  if (m_autoPresentation) { m_autoPresentation->reportActiveWindow(windowClass, fullScreen); }
 }
 
 // -------------------------------------------------------------------------------------------------

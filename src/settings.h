@@ -10,6 +10,7 @@
 #include <QAbstractListModel>
 #include <QColor>
 #include <QRect>
+#include <QStringList>
 #include <QVariant>
 
 struct DeviceId;
@@ -21,6 +22,35 @@ class QQmlPropertyMap;
 // -------------------------------------------------------------------------------------------------
 /// Buttons of the supported device (Swiftpoint ProPoint).
 enum class DeviceButton { Front, Middle, Back };
+
+// -------------------------------------------------------------------------------------------------
+/// Entries of the automatic presentation mode, stored as "<window class>=<condition>".
+namespace auto_app {
+  inline const auto presentation = QStringLiteral("presentation"); ///< a presentation is running
+  inline const auto fullscreen = QStringLiteral("fullscreen");     ///< the window is fullscreen
+  inline const auto foreground = QStringLiteral("foreground");     ///< the window is active
+
+  inline bool isCondition(const QString& text)
+  {
+    return text == presentation || text == fullscreen || text == foreground;
+  }
+  /// Position of the separator in front of the condition, -1 if the entry has none.
+  inline int separator(const QString& entry)
+  {
+    const int pos = entry.lastIndexOf(QLatin1Char('='));
+    return (pos >= 0 && isCondition(entry.mid(pos + 1))) ? pos : -1;
+  }
+  inline QString name(const QString& entry)
+  {
+    const int pos = separator(entry);
+    return pos < 0 ? entry : entry.left(pos);
+  }
+  inline QString condition(const QString& entry)
+  {
+    const int pos = separator(entry);
+    return pos < 0 ? presentation : entry.mid(pos + 1);
+  }
+}
 
 class Settings : public QObject
 {
@@ -116,12 +146,15 @@ public:
   /// against the window class) is in the foreground.
   bool mirrorAutoEnabled() const { return m_mirrorAutoEnabled; }
   void setMirrorAutoEnabled(bool enabled);
-  bool mirrorAutoPresentationOnly() const { return m_mirrorAutoPresentationOnly; }
-  void setMirrorAutoPresentationOnly(bool presentationOnly);
   bool mirrorKeepInside() const { return m_mirrorKeepInside; }
   void setMirrorKeepInside(bool keepInside);
+  /// Entries with a condition each, see auto_app.
   QStringList mirrorAutoApps() const { return m_mirrorAutoApps; }
   void setMirrorAutoApps(const QStringList& apps);
+  /// Names that are empty or listed already are ignored.
+  void addMirrorAutoApp(const QString& name);
+  void removeMirrorAutoApp(const QString& name);
+  void setMirrorAutoAppCondition(const QString& name, const QString& condition);
   /// One overlay window per screen is needed (multi-screen overlay or presentation mode).
   bool overlayOnAllScreens() const { return m_multiScreenOverlayEnabled || m_mirrorEnabled; }
   bool overlayToggleNotification() const { return m_overlayToggleNotification; }
@@ -268,7 +301,6 @@ signals:
   void mirrorTargetScreenChanged(const QString& screenName);
   void mirrorAutoEnabledChanged(bool enabled);
   void mirrorAutoAppsChanged(const QStringList& apps);
-  void mirrorAutoPresentationOnlyChanged(bool presentationOnly);
   void mirrorKeepInsideChanged(bool keepInside);
   void overlayToggleNotificationChanged(bool enabled);
   void deviceNotificationChanged(bool enabled);
@@ -309,7 +341,6 @@ private:
   QRect m_mirrorSourceRect;
   QString m_mirrorTargetScreen;
   bool m_mirrorAutoEnabled = false;
-  bool m_mirrorAutoPresentationOnly = true;
   bool m_mirrorKeepInside = true;
   QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;

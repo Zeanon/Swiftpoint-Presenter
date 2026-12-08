@@ -63,6 +63,7 @@
     <method name="DetectPreviewArea"/>
     <method name="ReportActiveWindow">
       <arg name="windowClass" type="s" direction="in"/>
+      <arg name="fullScreen" type="b" direction="in"/>
     </method>
     <method name="SetSpotlightActive">
       <arg name="active" type="b" direction="in"/>

@@ -4,6 +4,7 @@
 #include "deviceswidget.h"
 
 #include "settings.h"
+#include "nowheelwidgets.h"
 #include "spotlight.h"
 
 #include <KLocalizedString>
@@ -169,7 +170,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   std::vector<std::pair<DeviceButton, QComboBox*>> combos;
   for (const auto& row : rows)
   {
-    const auto cb = new QComboBox(dw);
+    const auto cb = new NoWheelComboBox(dw);
     form->addRow(row.label, cb);
     combos.emplace_back(row.button, cb);
     connect(cb, QOverload<int>::of(&QComboBox::activated), this,
@@ -236,7 +237,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
 // -------------------------------------------------------------------------------------------------
 void DevicesWidget::createDeviceComboBox(Spotlight* spotlight)
 {
-  m_devicesCombo = new QComboBox(this);
+  m_devicesCombo = new NoWheelComboBox(this);
   m_devicesCombo->setToolTip(i18n("List of connected devices."));
 
   for (const auto& dev : spotlight->connectedDevices()) {
