@@ -215,6 +215,17 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
                           "on the overlay."));
   form->addRow(keepCb);
 
+  const auto swallowCb = new QCheckBox(i18n("The press that ends the overlay does nothing else"), dw);
+  swallowCb->setObjectName(QStringLiteral("deviceSwallowEndingPressCheckBox"));
+  swallowCb->setToolTip(i18n("Without this the press also reaches the presentation, for example "
+                             "to change the slide. Also applies to clicks while the ProPoint "
+                             "is used as a mouse."));
+  form->addRow(swallowCb);
+  connect(swallowCb, &QCheckBox::toggled, this, [this, settings](bool swallow) {
+    settings->setDeviceSwallowEndingPress(currentDeviceId(), swallow);
+    updateDefaultsButton(settings);
+  });
+
   const auto timeoutSb = new QSpinBox(dw);
   timeoutSb->setRange(settings->movePresetTimeoutRange().min, settings->movePresetTimeoutRange().max);
   timeoutSb->setSingleStep(10);
@@ -222,8 +233,9 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   timeoutSb->setToolTip(i18n("Time without movement after which the spotlight ends while "
                              "the default preset is active."));
   form->addRow(i18n("Default preset timeout"), timeoutSb);
-  connect(keepCb, &QCheckBox::toggled, this, [this, settings, timeoutSb](bool keep) {
+  connect(keepCb, &QCheckBox::toggled, this, [this, settings, timeoutSb, swallowCb](bool keep) {
     timeoutSb->setEnabled(!keep);
+    swallowCb->setEnabled(keep);
     settings->setDeviceKeepOverlay(currentDeviceId(), keep);
     updateDefaultsButton(settings);
   });
@@ -246,7 +258,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     updateDefaultsButton(settings);
   });
 
-  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos]() {
+  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos, swallowCb]() {
     for (const auto& c : combos)
     {
       const QSignalBlocker blocker(c.second);
@@ -263,6 +275,9 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     const QSignalBlocker keepBlocker(keepCb);
     keepCb->setChecked(settings->deviceKeepOverlay(currentDeviceId()));
     timeoutSb->setEnabled(!keepCb->isChecked());
+    const QSignalBlocker swallowBlocker(swallowCb);
+    swallowCb->setChecked(settings->deviceSwallowEndingPress(currentDeviceId()));
+    swallowCb->setEnabled(keepCb->isChecked());
     const QSignalBlocker blocker(timeoutSb);
     timeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
     const QSignalBlocker speedBlocker(speedSb);

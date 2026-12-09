@@ -113,8 +113,9 @@ pointer stops moving. Holding the middle or back button shows its preset, which 
 when the button is released, until the pointer is moved again (front button): then the
 default preset is shown.
 
-Briefly pressing one of the three buttons ends the overlay, and the press still reaches the
-presentation:
+Briefly pressing one of the three buttons ends the overlay. By default that press does
+nothing else (**The press that ends the overlay does nothing else**); without that option it
+also reaches the presentation:
 
 | Button | pressed briefly sends |
 |---|---|

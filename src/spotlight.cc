@@ -33,6 +33,7 @@ namespace {
   QElapsedTimer heldReleased;     // valid while the kept overlay of a released button is shown
   uint16_t frontReplacedBy = 0;   // key sent instead of a held front or back button,
   uint16_t backReplacedBy = 0;    // so that its release is replaced too
+  uint16_t swallowedKey = 0;      // swallowed button press: swallow its release too
 
   // Button events that wait for the overlay to disappear, see below.
   bool delayingClicks = false;
@@ -520,8 +521,19 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           if (!pageKey.empty()) { pageKey.push_back(buf[buf.pos() - 1]); } // EV_SYN
         }
 
-        // A short press of one of the three buttons ends a kept overlay. The press still reaches
-        // the presentation: clicks only once the overlay window, which would get them, is gone.
+        // The release of a swallowed press
+        if (swallowedKey != 0 && hasKey(buf.data(), buf.pos(), swallowedKey, false)
+            && !hasKey(buf.data(), buf.pos(), swallowedKey))
+        {
+          swallowedKey = 0;
+          frontReplacedBy = backReplacedBy = 0;
+          buf.reset();
+          continue;
+        }
+
+        // A short press of one of the three buttons ends a kept overlay. Unless it is swallowed,
+        // the press still reaches the presentation: clicks only once the overlay window, which
+        // would get them, is gone.
         const bool click = hasKey(buf.data(), buf.pos(), BTN_LEFT)
                            || hasKey(buf.data(), buf.pos(), BTN_RIGHT);
         if (!consumed && keepOverlay && spotActive() && !m_settings->overlayDisabled()
@@ -529,6 +541,13 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         {
           tappedAt.start();
           setSpotActive(false);
+          if (m_settings->deviceSwallowEndingPress(deviceId))
+          {
+            swallowedKey = hasKey(buf.data(), buf.pos(), BTN_LEFT) ? BTN_LEFT
+                           : hasKey(buf.data(), buf.pos(), BTN_RIGHT) ? BTN_RIGHT : KEY_UP;
+            buf.reset();
+            continue;
+          }
           if (click && pageKey.empty())
           {
             emit overlayRemovalRequested();

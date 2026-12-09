@@ -283,6 +283,8 @@ public:
   QString devicePreviewKey(const DeviceId& dId, DeviceButton button) const;
   void setDeviceKeepOverlay(const DeviceId& dId, bool keep);
   bool deviceKeepOverlay(const DeviceId& dId) const;
+  void setDeviceSwallowEndingPress(const DeviceId& dId, bool swallow);
+  bool deviceSwallowEndingPress(const DeviceId& dId) const;
   void setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs);
   int deviceMovePresetTimeout(const DeviceId& dId) const;
 

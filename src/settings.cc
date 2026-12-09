@@ -76,6 +76,7 @@ namespace {
     constexpr char backPreset[] = "backPreset";
     constexpr char movePresetTimeout[] = "movePresetTimeout";
     constexpr char keepOverlay[] = "keepOverlay";
+    constexpr char swallowEndingPress[] = "swallowEndingPress";
     constexpr char cursorSpeed[] = "cursorSpeed";
 
     namespace defaultValue {
@@ -106,6 +107,7 @@ namespace {
       // -- device specific defaults
       constexpr int movePresetTimeout = 250;
       constexpr bool keepOverlay = true;
+      constexpr bool swallowEndingPress = true;
       constexpr int cursorSpeed = 100;
     } // end namespace defaultValue
 
@@ -1348,6 +1350,7 @@ bool Settings::deviceIsDefault(const DeviceId& dId) const
     if (std::find(names.begin(), names.end(), preset) != names.end()) { return false; }
   }
   return deviceKeepOverlay(dId) == ::settings::defaultValue::keepOverlay
+    && deviceSwallowEndingPress(dId) == ::settings::defaultValue::swallowEndingPress
     && deviceMovePresetTimeout(dId) == ::settings::defaultValue::movePresetTimeout
     && deviceCursorSpeed(dId) == ::settings::defaultValue::cursorSpeed;
 }
@@ -1360,6 +1363,7 @@ void Settings::setDeviceDefaults(const DeviceId& dId)
     setDevicePreviewKey(dId, button, QString::fromLatin1(defaultPreviewKey(button)));
   }
   setDeviceKeepOverlay(dId, ::settings::defaultValue::keepOverlay);
+  setDeviceSwallowEndingPress(dId, ::settings::defaultValue::swallowEndingPress);
   setDeviceMovePresetTimeout(dId, ::settings::defaultValue::movePresetTimeout);
   setDeviceCursorSpeed(dId, ::settings::defaultValue::cursorSpeed);
 }
@@ -1417,6 +1421,19 @@ QString Settings::devicePreviewKey(const DeviceId& dId, DeviceButton button) con
 {
   return readValue(settingsKey(dId, previewKeyKey(button)),
                    QString::fromLatin1(defaultPreviewKey(button))).toString();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceSwallowEndingPress(const DeviceId& dId, bool swallow)
+{
+  writeValue(settingsKey(dId, ::settings::swallowEndingPress), swallow);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::deviceSwallowEndingPress(const DeviceId& dId) const
+{
+  return readValue(settingsKey(dId, ::settings::swallowEndingPress),
+                   ::settings::defaultValue::swallowEndingPress).toBool();
 }
 
 // -------------------------------------------------------------------------------------------------
