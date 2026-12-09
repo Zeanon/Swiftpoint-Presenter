@@ -202,11 +202,10 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   m_dialog->setRecentWindowClasses([this]() { return m_autoPresentation->recentWindowClasses(); });
   connect(m_dialog.get(), &PreferencesDialog::detectPreviewAreaRequested, this,
           [this]() { detectPreviewArea(); });
-  // LibreOffice Impress: find the preview of the presenter view automatically. The slide show
-  // needs a moment to appear, so wait and retry a few times.
-  connect(m_autoPresentation, &AutoPresentation::matched, this, [this](const QString& windowClass) {
-    if (windowClass.contains(QStringLiteral("libreoffice"), Qt::CaseInsensitive)
-        || windowClass.contains(QStringLiteral("soffice"), Qt::CaseInsensitive)) {
+  // Find the preview of the presenter view automatically. The slide show needs a moment to
+  // appear, so wait and retry a few times.
+  connect(m_autoPresentation, &AutoPresentation::matched, this, [this]() {
+    if (m_settings->mirrorAutoDetectArea()) {
       QTimer::singleShot(1500, this, [this]() { detectPreviewArea(4); });
     }
   });

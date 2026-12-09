@@ -329,6 +329,7 @@ void Settings::init()
   m_mirrorAutoApps = withConditions(m_config->mirrorAutoApps(),
                                     m_config->mirrorAutoPresentationOnly());
   m_mirrorKeepInside = m_config->mirrorKeepInside();
+  m_mirrorAutoDetectArea = m_config->mirrorAutoDetectArea();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
   m_deviceNotification = m_config->deviceNotification();
   initializeStringProperties();
@@ -1252,6 +1253,16 @@ void Settings::setMirrorKeepInside(bool keepInside)
 }
 
 // -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoDetectArea(bool detect)
+{
+  if (m_mirrorAutoDetectArea == detect) { return; }
+  m_mirrorAutoDetectArea = detect;
+  m_config->setMirrorAutoDetectArea(m_mirrorAutoDetectArea);
+  save();
+  emit mirrorAutoDetectAreaChanged(m_mirrorAutoDetectArea);
+}
+
+// -------------------------------------------------------------------------------------------------
 void Settings::setOverlayToggleNotification(bool enabled)
 {
   if (m_overlayToggleNotification == enabled) { return; }
@@ -1282,6 +1293,7 @@ void Settings::setMirrorDefaults()
   const auto autoApps = withConditions(m_config->mirrorAutoApps(),
                                        m_config->mirrorAutoPresentationOnly());
   const auto keepInside = m_config->mirrorKeepInside();
+  const auto autoDetectArea = m_config->mirrorAutoDetectArea();
   m_config->useDefaults(false);
 
   // The automatic mode first, so that it does not switch the presentation mode on again.
@@ -1291,6 +1303,7 @@ void Settings::setMirrorDefaults()
   setMirrorTargetScreen(targetScreen);
   setMirrorAutoApps(autoApps);
   setMirrorKeepInside(keepInside);
+  setMirrorAutoDetectArea(autoDetectArea);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1303,7 +1316,8 @@ bool Settings::mirrorIsDefault() const
     && m_mirrorAutoEnabled == m_config->mirrorAutoEnabled()
     && m_mirrorAutoApps == withConditions(m_config->mirrorAutoApps(),
                                           m_config->mirrorAutoPresentationOnly())
-    && m_mirrorKeepInside == m_config->mirrorKeepInside();
+    && m_mirrorKeepInside == m_config->mirrorKeepInside()
+    && m_mirrorAutoDetectArea == m_config->mirrorAutoDetectArea();
   m_config->useDefaults(false);
   return isDefault;
 }

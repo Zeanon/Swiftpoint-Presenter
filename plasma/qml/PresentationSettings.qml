@@ -210,6 +210,13 @@ ColumnLayout {
 
         PlasmaComponents3.CheckBox {
             Layout.fillWidth: true
+            text: i18n("Detect area automatically")
+            checked: root.available && root.settings.autoDetectArea
+            onClicked: root.set("autoDetectArea", checked)
+        }
+
+        PlasmaComponents3.CheckBox {
+            Layout.fillWidth: true
             text: i18n("Keep pointer inside the preview area")
             checked: root.available && root.settings.keepInside
             onClicked: root.set("keepInside", checked)

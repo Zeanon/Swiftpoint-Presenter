@@ -148,6 +148,8 @@ public:
   void setMirrorAutoEnabled(bool enabled);
   bool mirrorKeepInside() const { return m_mirrorKeepInside; }
   void setMirrorKeepInside(bool keepInside);
+  bool mirrorAutoDetectArea() const { return m_mirrorAutoDetectArea; }
+  void setMirrorAutoDetectArea(bool detect);
   /// Entries with a condition each, see auto_app.
   QStringList mirrorAutoApps() const { return m_mirrorAutoApps; }
   void setMirrorAutoApps(const QStringList& apps);
@@ -306,6 +308,7 @@ signals:
   void mirrorAutoEnabledChanged(bool enabled);
   void mirrorAutoAppsChanged(const QStringList& apps);
   void mirrorKeepInsideChanged(bool keepInside);
+  void mirrorAutoDetectAreaChanged(bool detect);
   void overlayToggleNotificationChanged(bool enabled);
   void deviceNotificationChanged(bool enabled);
 
@@ -346,6 +349,7 @@ private:
   QString m_mirrorTargetScreen;
   bool m_mirrorAutoEnabled = false;
   bool m_mirrorKeepInside = true;
+  bool m_mirrorAutoDetectArea = true;
   QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;
   bool m_deviceNotification = true;

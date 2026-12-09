@@ -325,8 +325,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   connect(frameButton, &QPushButton::toggled, outsideLabel, updateOutside);
   const auto detectButton = new QPushButton(i18n("Detect automatically"), page);
   detectButton->setToolTip(i18n("Start the slide show first: the slide on the presentation screen "
-                                "is searched in the presenter view. Done automatically for "
-                                "LibreOffice Impress if it is enabled below."));
+                                "is searched in the presenter view."));
   m_detectionLabel = new QLabel(page);
   frameRow->addWidget(m_detectionLabel, 1);
   form->addRow(detectButton, frameRow);
@@ -342,6 +341,15 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     screenCombo->setCurrentIndex(screenCombo->findData(name));
   });
   layout->addLayout(form);
+
+  const auto autoDetectCb = new QCheckBox(i18n("Detect the preview area automatically"), page);
+  autoDetectCb->setChecked(settings->mirrorAutoDetectArea());
+  autoDetectCb->setToolTip(i18n("When presentation mode is enabled automatically for one of the "
+                                "applications below, search the preview area and the presentation "
+                                "screen. Switch this off to keep the values set here."));
+  connect(autoDetectCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoDetectArea);
+  connect(settings, &Settings::mirrorAutoDetectAreaChanged, autoDetectCb, &QCheckBox::setChecked);
+  layout->addWidget(autoDetectCb);
 
   const auto keepInsideCb = new QCheckBox(i18n("Keep spot and pointer inside the preview area"), page);
   keepInsideCb->setChecked(settings->mirrorKeepInside());
@@ -439,7 +447,8 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   };
   updateDefaultsButton();
   for (const auto signal : {&Settings::mirrorEnabledChanged, &Settings::mirrorAutoEnabledChanged,
-                            &Settings::mirrorKeepInsideChanged}) {
+                            &Settings::mirrorKeepInsideChanged,
+                            &Settings::mirrorAutoDetectAreaChanged}) {
     connect(settings, signal, defaultsButton, updateDefaultsButton);
   }
   connect(settings, &Settings::mirrorSourceRectChanged, defaultsButton, updateDefaultsButton);

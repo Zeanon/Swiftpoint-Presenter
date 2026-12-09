@@ -171,11 +171,13 @@ switches on with extended screens, not with a single or duplicated screen, and n
 detected while no ProPoint is connected. This uses a small KWin script that is loaded
 while the option is enabled.
 
-For LibreOffice Impress the preview area and the presentation screen are detected
-automatically when the automatic mode switches on: the slide on the presentation
-screen is searched in a screenshot of the other screen. **Detect automatically** does
-the same on request. Slides without any content (for example completely black) cannot
-be located; steps 2 and 3 above set the area by hand.
+The preview area and the presentation screen are also detected automatically when the
+automatic mode switches on: the slide on the presentation screen is searched in a
+screenshot of the other screen. If it is not found, the current values stay. Switch off
+**Detect the preview area automatically** to keep an area and screen you have set
+yourself. **Detect automatically** does the same search on request. Slides without any
+content (for example completely black) cannot be located; steps 2 and 3 above set the area
+by hand.
 
 The number fields next to **Select preview area…** show the area as position (X, Y),
 width and height in desktop coordinates. Change them to adjust it by hand; without an

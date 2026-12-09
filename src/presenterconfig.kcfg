@@ -99,6 +99,9 @@
     <entry name="MirrorKeepInside" key="mirrorKeepInside" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="MirrorAutoDetectArea" key="mirrorAutoDetectArea" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="MirrorAutoApps" key="mirrorAutoApps" type="StringList">
       <default>libreoffice,soffice</default>
     </entry>
