@@ -128,6 +128,10 @@ these, so the buttons send the page keys there: front Page Down (next slide), mi
 back Page Up (previous slide). Each button can be set under **Preferences → Devices** to
 next slide (Page Down), previous slide (Page Up), one of the arrow keys or unchanged.
 
+In presentation mode the scroll wheel can send keys too: **Preferences → Devices** sets
+wheel up and wheel down to the same choices, one key per notch. By default it scrolls as
+usual.
+
 A click with another mouse ends the overlay too, but does not reach the window below. Other
 keys leave the overlay.
 

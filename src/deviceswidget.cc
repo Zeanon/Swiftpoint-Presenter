@@ -34,6 +34,20 @@ namespace {
 } // end anonymous namespace
 
 // -------------------------------------------------------------------------------------------------
+namespace {
+  void addPreviewKeyItems(QComboBox* cb)
+  {
+    cb->addItem(i18n("Next slide (Page Down)"), QString::fromLatin1(preview_key::next));
+    cb->addItem(i18n("Previous slide (Page Up)"), QString::fromLatin1(preview_key::previous));
+    cb->addItem(i18n("Next slide (Arrow Right)"), QString::fromLatin1(preview_key::right));
+    cb->addItem(i18n("Previous slide (Arrow Left)"), QString::fromLatin1(preview_key::left));
+    cb->addItem(i18n("Next slide (Arrow Down)"), QString::fromLatin1(preview_key::down));
+    cb->addItem(i18n("Previous slide (Arrow Up)"), QString::fromLatin1(preview_key::up));
+    cb->addItem(i18n("Unchanged"), QString::fromLatin1(preview_key::unchanged));
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
 DevicesWidget::DevicesWidget(Settings* settings, Spotlight* spotlight, QWidget* parent)
   : QWidget(parent)
 {
@@ -192,18 +206,27 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   for (const auto& row : previewRows)
   {
     const auto cb = new NoWheelComboBox(dw);
-    cb->addItem(i18n("Next slide (Page Down)"), QString::fromLatin1(preview_key::next));
-    cb->addItem(i18n("Previous slide (Page Up)"), QString::fromLatin1(preview_key::previous));
-    cb->addItem(i18n("Next slide (Arrow Right)"), QString::fromLatin1(preview_key::right));
-    cb->addItem(i18n("Previous slide (Arrow Left)"), QString::fromLatin1(preview_key::left));
-    cb->addItem(i18n("Next slide (Arrow Down)"), QString::fromLatin1(preview_key::down));
-    cb->addItem(i18n("Previous slide (Arrow Up)"), QString::fromLatin1(preview_key::up));
-    cb->addItem(i18n("Unchanged"), QString::fromLatin1(preview_key::unchanged));
+    addPreviewKeyItems(cb);
     form->addRow(row.label, cb);
     previewCombos.emplace_back(row.button, cb);
     connect(cb, QOverload<int>::of(&QComboBox::activated), this,
     [this, settings, cb, button = row.button](int idx) {
       settings->setDevicePreviewKey(currentDeviceId(), button, cb->itemData(idx).toString());
+      updateDefaultsButton(settings);
+    });
+  }
+
+  std::vector<std::pair<bool, QComboBox*>> wheelCombos;
+  form->addRow(new QLabel(i18n("In presentation mode the scroll wheel sends:"), dw));
+  for (const bool up : {true, false})
+  {
+    const auto cb = new NoWheelComboBox(dw);
+    addPreviewKeyItems(cb);
+    form->addRow(up ? i18n("Wheel up") : i18n("Wheel down"), cb);
+    wheelCombos.emplace_back(up, cb);
+    connect(cb, QOverload<int>::of(&QComboBox::activated), this,
+    [this, settings, cb, up](int idx) {
+      settings->setDeviceWheelKey(currentDeviceId(), up, cb->itemData(idx).toString());
       updateDefaultsButton(settings);
     });
   }
@@ -258,7 +281,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     updateDefaultsButton(settings);
   });
 
-  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos, swallowCb]() {
+  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos, swallowCb, wheelCombos]() {
     for (const auto& c : combos)
     {
       const QSignalBlocker blocker(c.second);
@@ -271,6 +294,9 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     for (const auto& c : previewCombos) {
       c.second->setCurrentIndex(
         c.second->findData(settings->devicePreviewKey(currentDeviceId(), c.first)));
+    }
+    for (const auto& c : wheelCombos) {
+      c.second->setCurrentIndex(c.second->findData(settings->deviceWheelKey(currentDeviceId(), c.first)));
     }
     const QSignalBlocker keepBlocker(keepCb);
     keepCb->setChecked(settings->deviceKeepOverlay(currentDeviceId()));

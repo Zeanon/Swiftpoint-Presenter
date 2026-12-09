@@ -54,6 +54,21 @@ namespace {
     return ctrl && other;
   }
 
+  // Key code of a configured preview_key, 0 for "unchanged"
+  uint16_t keyCode(const QString& name)
+  {
+    struct Choice { const char* name; uint16_t code; };
+    static constexpr Choice choices[] = {
+      { preview_key::next, KEY_PAGEDOWN }, { preview_key::previous, KEY_PAGEUP },
+      { preview_key::right, KEY_RIGHT }, { preview_key::left, KEY_LEFT },
+      { preview_key::up, KEY_UP }, { preview_key::down, KEY_DOWN },
+    };
+    for (const auto& choice : choices) {
+      if (name == QLatin1String(choice.name)) { return choice.code; }
+    }
+    return 0;
+  }
+
   // Frame with a press of the key, or any frame with the key if pressedOnly is false.
   bool hasKey(const input_event* ev, size_t num, uint16_t key, bool pressedOnly = true)
   {
@@ -293,6 +308,61 @@ void Spotlight::applyPreset(const QString& preset)
 }
 
 // -------------------------------------------------------------------------------------------------
+// Removes configured wheel movements from the frame in the buffer and sends their keys.
+void Spotlight::replaceWheel(SubEventConnection& connection)
+{
+  auto& buf = connection.inputBuffer();
+  int direction = 0; // of the wheel: 1 up, -1 down
+  int notches = 0;
+  for (size_t i = 0; i < buf.pos(); ++i)
+  {
+    const auto& e = buf[i];
+    if (e.type != EV_REL || (e.code != REL_WHEEL && e.code != REL_WHEEL_HI_RES)) { continue; }
+    if (e.value != 0) { direction = e.value > 0 ? 1 : -1; }
+    if (e.code == REL_WHEEL) { notches = std::abs(e.value); }
+  }
+  if (direction == 0) { return; }
+  const auto code = keyCode(m_settings->deviceWheelKey(connection.deviceId(), direction > 0));
+  if (code == 0) { return; }
+
+  // High resolution events without a full notch are dropped too, or they would still scroll.
+  std::vector<input_event> rest;
+  bool anyLeft = false; // something else than scan codes and the final EV_SYN
+  for (size_t i = 0; i < buf.pos(); ++i)
+  {
+    const auto& e = buf[i];
+    if (e.type == EV_REL && (e.code == REL_WHEEL || e.code == REL_WHEEL_HI_RES)) { continue; }
+    if (e.type != EV_SYN && e.type != EV_MSC) { anyLeft = true; }
+    rest.push_back(e);
+  }
+
+  if (const auto dc = deviceConnection(connection.deviceId()))
+  {
+    const auto syn = buf[buf.pos() - 1];
+    for (int n = 0; n < notches; ++n)
+    {
+      for (const int value : {1, 0})
+      {
+        input_event events[2] = { syn, syn };
+        events[0].type = EV_KEY;
+        events[0].code = code;
+        events[0].value = value;
+        dc->forwardEvents(events, 2);
+      }
+      emit slideNavigationPressed();
+    }
+  }
+
+  buf.reset();
+  if (!anyLeft) { return; }
+  for (const auto& e : rest)
+  {
+    buf.current() = e;
+    ++buf;
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
 void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
 {
   const bool isNonBlocking = connection.hasFlags(DeviceFlag::NonBlocking);
@@ -326,6 +396,11 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
     if (ev.type == EV_SYN)
     {
       const auto& deviceId = connection.deviceId();
+
+      // In presentation mode the scroll wheel can send keys instead of scrolling.
+      if (m_settings->mirrorEnabled()) { replaceWheel(connection); }
+      if (buf.pos() == 0) { continue; }
+
       const auto &first_ev = buf[0];
       const bool isMouseMoveEvent = first_ev.type == EV_REL
                                     && (first_ev.code == REL_X || first_ev.code == REL_Y);
@@ -485,18 +560,8 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         {
           const bool overPreview = m_settings->mirrorEnabled() && m_pointerKnown
                                    && m_settings->mirrorSourceRect().contains(m_pointerPosition);
-          const auto replacement = [this, &deviceId](DeviceButton button) -> uint16_t {
-            struct Choice { const char* name; uint16_t code; };
-            static constexpr Choice choices[] = {
-              { preview_key::next, KEY_PAGEDOWN }, { preview_key::previous, KEY_PAGEUP },
-              { preview_key::right, KEY_RIGHT }, { preview_key::left, KEY_LEFT },
-              { preview_key::up, KEY_UP }, { preview_key::down, KEY_DOWN },
-            };
-            const auto key = m_settings->devicePreviewKey(deviceId, button);
-            for (const auto& choice : choices) {
-              if (key == QLatin1String(choice.name)) { return choice.code; }
-            }
-            return 0; // unchanged
+          const auto replacement = [this, &deviceId](DeviceButton button) {
+            return keyCode(m_settings->devicePreviewKey(deviceId, button));
           };
           for (size_t i = 0; i < buf.pos(); ++i)
           {

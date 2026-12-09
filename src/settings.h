@@ -281,6 +281,9 @@ public:
   /// movement after the timeout.
   void setDevicePreviewKey(const DeviceId& dId, DeviceButton button, const QString& key);
   QString devicePreviewKey(const DeviceId& dId, DeviceButton button) const;
+  // What the scroll wheel sends in presentation mode (preview_key, default: unchanged)
+  void setDeviceWheelKey(const DeviceId& dId, bool up, const QString& key);
+  QString deviceWheelKey(const DeviceId& dId, bool up) const;
   void setDeviceKeepOverlay(const DeviceId& dId, bool keep);
   bool deviceKeepOverlay(const DeviceId& dId) const;
   void setDeviceSwallowEndingPress(const DeviceId& dId, bool swallow);

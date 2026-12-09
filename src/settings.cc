@@ -76,6 +76,8 @@ namespace {
     constexpr char backPreset[] = "backPreset";
     constexpr char movePresetTimeout[] = "movePresetTimeout";
     constexpr char keepOverlay[] = "keepOverlay";
+    constexpr char wheelUpKey[] = "wheelUpKey";
+    constexpr char wheelDownKey[] = "wheelDownKey";
     constexpr char swallowEndingPress[] = "swallowEndingPress";
     constexpr char cursorSpeed[] = "cursorSpeed";
 
@@ -1349,6 +1351,9 @@ bool Settings::deviceIsDefault(const DeviceId& dId) const
     const auto& names = presets();
     if (std::find(names.begin(), names.end(), preset) != names.end()) { return false; }
   }
+  for (const bool up : {true, false}) {
+    if (deviceWheelKey(dId, up) != QLatin1String(preview_key::unchanged)) { return false; }
+  }
   return deviceKeepOverlay(dId) == ::settings::defaultValue::keepOverlay
     && deviceSwallowEndingPress(dId) == ::settings::defaultValue::swallowEndingPress
     && deviceMovePresetTimeout(dId) == ::settings::defaultValue::movePresetTimeout
@@ -1363,6 +1368,9 @@ void Settings::setDeviceDefaults(const DeviceId& dId)
     setDevicePreviewKey(dId, button, QString::fromLatin1(defaultPreviewKey(button)));
   }
   setDeviceKeepOverlay(dId, ::settings::defaultValue::keepOverlay);
+  for (const bool up : {true, false}) {
+    setDeviceWheelKey(dId, up, QString::fromLatin1(preview_key::unchanged));
+  }
   setDeviceSwallowEndingPress(dId, ::settings::defaultValue::swallowEndingPress);
   setDeviceMovePresetTimeout(dId, ::settings::defaultValue::movePresetTimeout);
   setDeviceCursorSpeed(dId, ::settings::defaultValue::cursorSpeed);
@@ -1434,6 +1442,19 @@ bool Settings::deviceSwallowEndingPress(const DeviceId& dId) const
 {
   return readValue(settingsKey(dId, ::settings::swallowEndingPress),
                    ::settings::defaultValue::swallowEndingPress).toBool();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceWheelKey(const DeviceId& dId, bool up, const QString& key)
+{
+  writeValue(settingsKey(dId, up ? ::settings::wheelUpKey : ::settings::wheelDownKey), key);
+}
+
+// -------------------------------------------------------------------------------------------------
+QString Settings::deviceWheelKey(const DeviceId& dId, bool up) const
+{
+  return readValue(settingsKey(dId, up ? ::settings::wheelUpKey : ::settings::wheelDownKey),
+                   QString::fromLatin1(preview_key::unchanged)).toString();
 }
 
 // -------------------------------------------------------------------------------------------------
