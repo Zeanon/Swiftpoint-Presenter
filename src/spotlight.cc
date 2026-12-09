@@ -31,6 +31,8 @@ namespace {
   bool heldButtonPreset = false;  // middle/back button held (Ctrl+P / Ctrl+L seen, no Ctrl+A yet)
   QElapsedTimer tappedAt;         // last time a short press ended a kept overlay
   QElapsedTimer heldReleased;     // valid while the kept overlay of a released button is shown
+  uint16_t frontReplacedBy = 0;   // key sent instead of a held front or back button,
+  uint16_t backReplacedBy = 0;    // so that its release is replaced too
 
   // Button events that wait for the overlay to disappear, see below.
   bool delayingClicks = false;
@@ -475,6 +477,49 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           break;
         }
 
+        // Over the slide preview Impress changes no slides on what a short press sends, but it
+        // does with the page keys of a keyboard: send those instead, as configured.
+        std::vector<input_event> pageKey;
+        if (!consumed)
+        {
+          const bool overPreview = m_settings->mirrorEnabled() && m_pointerKnown
+                                   && m_settings->mirrorSourceRect().contains(m_pointerPosition);
+          const auto replacement = [this, &deviceId](DeviceButton button) -> uint16_t {
+            struct Choice { const char* name; uint16_t code; };
+            static constexpr Choice choices[] = {
+              { preview_key::next, KEY_PAGEDOWN }, { preview_key::previous, KEY_PAGEUP },
+              { preview_key::right, KEY_RIGHT }, { preview_key::left, KEY_LEFT },
+              { preview_key::up, KEY_UP }, { preview_key::down, KEY_DOWN },
+            };
+            const auto key = m_settings->devicePreviewKey(deviceId, button);
+            for (const auto& choice : choices) {
+              if (key == QLatin1String(choice.name)) { return choice.code; }
+            }
+            return 0; // unchanged
+          };
+          for (size_t i = 0; i < buf.pos(); ++i)
+          {
+            const auto& e = buf[i];
+            if (e.type != EV_KEY) { continue; }
+            uint16_t code = 0;
+            if (e.code == BTN_LEFT || e.code == BTN_RIGHT)
+            {
+              auto& held = (e.code == BTN_LEFT) ? frontReplacedBy : backReplacedBy;
+              if (e.value == 1) {
+                held = overPreview ? replacement(e.code == BTN_LEFT ? DeviceButton::Front
+                                                                    : DeviceButton::Back) : 0;
+              }
+              code = held;
+              if (e.value == 0) { held = 0; }
+            }
+            else if (e.code == KEY_UP && overPreview) { code = replacement(DeviceButton::Middle); }
+            if (code == 0) { continue; }
+            pageKey.push_back(e);
+            pageKey.back().code = code;
+          }
+          if (!pageKey.empty()) { pageKey.push_back(buf[buf.pos() - 1]); } // EV_SYN
+        }
+
         // A short press of one of the three buttons ends a kept overlay. The press still reaches
         // the presentation: clicks only once the overlay window, which would get them, is gone.
         const bool click = hasKey(buf.data(), buf.pos(), BTN_LEFT)
@@ -484,7 +529,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         {
           tappedAt.start();
           setSpotActive(false);
-          if (click)
+          if (click && pageKey.empty())
           {
             emit overlayRemovalRequested();
             delayingClicks = true;
@@ -501,7 +546,14 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           }
         }
 
-        if (!consumed)
+        if (!pageKey.empty())
+        {
+          if (const auto dc = deviceConnection(deviceId)) {
+            dc->forwardEvents(pageKey.data(), pageKey.size());
+          }
+          emit slideNavigationPressed();
+        }
+        else if (!consumed)
         { // Forward all other events unchanged to the virtual devices.
           // The release of a delayed click has to wait too, to keep the order.
           if (delayingClicks && (hasKey(buf.data(), buf.pos(), BTN_LEFT, false)

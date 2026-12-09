@@ -23,6 +23,17 @@ class QQmlPropertyMap;
 /// Buttons of the supported device (Swiftpoint ProPoint).
 enum class DeviceButton { Front, Middle, Back };
 
+// What a short press of a button sends while the pointer is over the slide preview.
+namespace preview_key {
+  constexpr char next[] = "next";          // Page Down
+  constexpr char previous[] = "previous";  // Page Up
+  constexpr char right[] = "right";        // the arrow keys
+  constexpr char left[] = "left";
+  constexpr char up[] = "up";
+  constexpr char down[] = "down";
+  constexpr char unchanged[] = "unchanged";
+}
+
 // -------------------------------------------------------------------------------------------------
 /// Entries of the automatic presentation mode, stored as "<window class>=<condition>".
 namespace auto_app {
@@ -268,6 +279,8 @@ public:
   int deviceCursorSpeed(const DeviceId& dId) const;
   /// The overlay stays until a button of the device is pressed, instead of ending without
   /// movement after the timeout.
+  void setDevicePreviewKey(const DeviceId& dId, DeviceButton button, const QString& key);
+  QString devicePreviewKey(const DeviceId& dId, DeviceButton button) const;
   void setDeviceKeepOverlay(const DeviceId& dId, bool keep);
   bool deviceKeepOverlay(const DeviceId& dId) const;
   void setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs);

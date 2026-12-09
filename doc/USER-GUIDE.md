@@ -122,6 +122,11 @@ presentation:
 | middle | Arrow Up |
 | back | right click |
 
+In presentation mode with the pointer over the slide preview, Impress changes no slides on
+these, so the buttons send the page keys there: front Page Down (next slide), middle and
+back Page Up (previous slide). Each button can be set under **Preferences → Devices** to
+next slide (Page Down), previous slide (Page Up), one of the arrow keys or unchanged.
+
 A click with another mouse ends the overlay too, but does not reach the window below. Other
 keys leave the overlay.
 

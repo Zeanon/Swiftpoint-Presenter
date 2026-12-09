@@ -181,6 +181,33 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     });
   }
 
+  // What a short press sends while the pointer is over the slide preview (presentation mode)
+  std::vector<std::pair<DeviceButton, QComboBox*>> previewCombos;
+  form->addRow(new QLabel(i18n("Over the slide preview a short press sends:"), dw));
+  const ButtonRow previewRows[] = {
+    { DeviceButton::Front, i18n("Front button") },
+    { DeviceButton::Middle, i18n("Middle button") },
+    { DeviceButton::Back, i18n("Back button") },
+  };
+  for (const auto& row : previewRows)
+  {
+    const auto cb = new NoWheelComboBox(dw);
+    cb->addItem(i18n("Next slide (Page Down)"), QString::fromLatin1(preview_key::next));
+    cb->addItem(i18n("Previous slide (Page Up)"), QString::fromLatin1(preview_key::previous));
+    cb->addItem(i18n("Next slide (Arrow Right)"), QString::fromLatin1(preview_key::right));
+    cb->addItem(i18n("Previous slide (Arrow Left)"), QString::fromLatin1(preview_key::left));
+    cb->addItem(i18n("Next slide (Arrow Down)"), QString::fromLatin1(preview_key::down));
+    cb->addItem(i18n("Previous slide (Arrow Up)"), QString::fromLatin1(preview_key::up));
+    cb->addItem(i18n("Unchanged"), QString::fromLatin1(preview_key::unchanged));
+    form->addRow(row.label, cb);
+    previewCombos.emplace_back(row.button, cb);
+    connect(cb, QOverload<int>::of(&QComboBox::activated), this,
+    [this, settings, cb, button = row.button](int idx) {
+      settings->setDevicePreviewKey(currentDeviceId(), button, cb->itemData(idx).toString());
+      updateDefaultsButton(settings);
+    });
+  }
+
   const auto keepCb = new QCheckBox(i18n("Keep the overlay visible until a button is pressed"), dw);
   keepCb->setObjectName(QStringLiteral("deviceKeepOverlayCheckBox"));
   keepCb->setToolTip(i18n("The overlay stays when the pointer stops and when a button is released. "
@@ -219,7 +246,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     updateDefaultsButton(settings);
   });
 
-  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb]() {
+  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos]() {
     for (const auto& c : combos)
     {
       const QSignalBlocker blocker(c.second);
@@ -228,6 +255,10 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
       for (const auto& preset : settings->presets()) { c.second->addItem(preset, preset); }
       const auto idx = c.second->findData(settings->deviceButtonPreset(currentDeviceId(), c.first));
       c.second->setCurrentIndex(idx < 0 ? 0 : idx);
+    }
+    for (const auto& c : previewCombos) {
+      c.second->setCurrentIndex(
+        c.second->findData(settings->devicePreviewKey(currentDeviceId(), c.first)));
     }
     const QSignalBlocker keepBlocker(keepCb);
     keepCb->setChecked(settings->deviceKeepOverlay(currentDeviceId()));

@@ -183,6 +183,21 @@ namespace {
   }
 
 
+  const char* previewKeyKey(DeviceButton button)
+  {
+    switch (button) {
+      case DeviceButton::Front: return "frontPreviewKey";
+      case DeviceButton::Middle: return "middlePreviewKey";
+      case DeviceButton::Back: return "backPreviewKey";
+    }
+    return "";
+  }
+
+  const char* defaultPreviewKey(DeviceButton button)
+  {
+    return button == DeviceButton::Front ? preview_key::next : preview_key::previous;
+  }
+
   const char* buttonPresetKey(DeviceButton button)
   {
     switch (button) {
@@ -1327,6 +1342,7 @@ bool Settings::deviceIsDefault(const DeviceId& dId) const
 {
   for (const auto button : {DeviceButton::Front, DeviceButton::Middle, DeviceButton::Back}) {
     // A preset that does not exist anymore counts as none, as it is shown that way.
+    if (devicePreviewKey(dId, button) != QLatin1String(defaultPreviewKey(button))) { return false; }
     const auto preset = deviceButtonPreset(dId, button);
     const auto& names = presets();
     if (std::find(names.begin(), names.end(), preset) != names.end()) { return false; }
@@ -1341,6 +1357,7 @@ void Settings::setDeviceDefaults(const DeviceId& dId)
 {
   for (const auto button : {DeviceButton::Front, DeviceButton::Middle, DeviceButton::Back}) {
     setDeviceButtonPreset(dId, button, QString());
+    setDevicePreviewKey(dId, button, QString::fromLatin1(defaultPreviewKey(button)));
   }
   setDeviceKeepOverlay(dId, ::settings::defaultValue::keepOverlay);
   setDeviceMovePresetTimeout(dId, ::settings::defaultValue::movePresetTimeout);
@@ -1387,6 +1404,19 @@ int Settings::deviceCursorSpeed(const DeviceId& dId) const
                                ::settings::defaultValue::cursorSpeed).toInt();
   return qMin(qMax(::settings::ranges::cursorSpeed.min, value),
               ::settings::ranges::cursorSpeed.max);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDevicePreviewKey(const DeviceId& dId, DeviceButton button, const QString& key)
+{
+  writeValue(settingsKey(dId, previewKeyKey(button)), key);
+}
+
+// -------------------------------------------------------------------------------------------------
+QString Settings::devicePreviewKey(const DeviceId& dId, DeviceButton button) const
+{
+  return readValue(settingsKey(dId, previewKeyKey(button)),
+                   QString::fromLatin1(defaultPreviewKey(button))).toString();
 }
 
 // -------------------------------------------------------------------------------------------------
