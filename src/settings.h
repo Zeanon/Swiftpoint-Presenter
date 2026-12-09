@@ -264,6 +264,10 @@ public:
   /// Cursor speed in percent while the overlay is enabled (100 = unchanged).
   void setDeviceCursorSpeed(const DeviceId& dId, int percent);
   int deviceCursorSpeed(const DeviceId& dId) const;
+  /// The overlay stays until a button of the device is pressed, instead of ending without
+  /// movement after the timeout.
+  void setDeviceKeepOverlay(const DeviceId& dId, bool keep);
+  bool deviceKeepOverlay(const DeviceId& dId) const;
   void setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs);
   int deviceMovePresetTimeout(const DeviceId& dId) const;
 

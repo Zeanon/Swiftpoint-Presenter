@@ -75,6 +75,7 @@ namespace {
     constexpr char middlePreset[] = "middlePreset";
     constexpr char backPreset[] = "backPreset";
     constexpr char movePresetTimeout[] = "movePresetTimeout";
+    constexpr char keepOverlay[] = "keepOverlay";
     constexpr char cursorSpeed[] = "cursorSpeed";
 
     namespace defaultValue {
@@ -103,7 +104,8 @@ namespace {
       constexpr int presentationTimerDurationSeconds = 15 * 60;
 
       // -- device specific defaults
-      constexpr int movePresetTimeout = 150;
+      constexpr int movePresetTimeout = 250;
+      constexpr bool keepOverlay = true;
       constexpr int cursorSpeed = 100;
     } // end namespace defaultValue
 
@@ -1315,7 +1317,8 @@ bool Settings::deviceIsDefault(const DeviceId& dId) const
     const auto& names = presets();
     if (std::find(names.begin(), names.end(), preset) != names.end()) { return false; }
   }
-  return deviceMovePresetTimeout(dId) == ::settings::defaultValue::movePresetTimeout
+  return deviceKeepOverlay(dId) == ::settings::defaultValue::keepOverlay
+    && deviceMovePresetTimeout(dId) == ::settings::defaultValue::movePresetTimeout
     && deviceCursorSpeed(dId) == ::settings::defaultValue::cursorSpeed;
 }
 
@@ -1325,6 +1328,7 @@ void Settings::setDeviceDefaults(const DeviceId& dId)
   for (const auto button : {DeviceButton::Front, DeviceButton::Middle, DeviceButton::Back}) {
     setDeviceButtonPreset(dId, button, QString());
   }
+  setDeviceKeepOverlay(dId, ::settings::defaultValue::keepOverlay);
   setDeviceMovePresetTimeout(dId, ::settings::defaultValue::movePresetTimeout);
   setDeviceCursorSpeed(dId, ::settings::defaultValue::cursorSpeed);
 }
@@ -1369,6 +1373,19 @@ int Settings::deviceCursorSpeed(const DeviceId& dId) const
                                ::settings::defaultValue::cursorSpeed).toInt();
   return qMin(qMax(::settings::ranges::cursorSpeed.min, value),
               ::settings::ranges::cursorSpeed.max);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceKeepOverlay(const DeviceId& dId, bool keep)
+{
+  writeValue(settingsKey(dId, ::settings::keepOverlay), keep);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::deviceKeepOverlay(const DeviceId& dId) const
+{
+  return readValue(settingsKey(dId, ::settings::keepOverlay),
+                   ::settings::defaultValue::keepOverlay).toBool();
 }
 
 // -------------------------------------------------------------------------------------------------

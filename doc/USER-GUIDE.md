@@ -108,7 +108,24 @@ The **cursor speed** scales the pointer movement of the ProPoint while the overl
 enabled (100 % = unchanged, below 100 % slower, above 100 % faster). With the overlay
 disabled the movement is passed on unchanged.
 
-The **timeout** is the time without movement after which the spotlight ends while
+With **Keep the overlay visible until a button is pressed** (default) the overlay stays when the
+pointer stops moving. Holding the middle or back button shows its preset, which also stays
+when the button is released, until the pointer is moved again (front button): then the
+default preset is shown.
+
+Briefly pressing one of the three buttons ends the overlay, and the press still reaches the
+presentation:
+
+| Button | pressed briefly sends |
+|---|---|
+| front | left click |
+| middle | Arrow Up |
+| back | right click |
+
+A click with another mouse ends the overlay too, but does not reach the window below. Other
+keys leave the overlay.
+
+Without this option the overlay ends without movement: the **timeout** is that time while
 the default preset is active. When a held button is released in presenter mode the
 ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default preset right
 away and does not forward it. The device does not report whether it is in mouse
@@ -120,7 +137,7 @@ Holding a button with a preset enables it again.
 The battery level of the selected device is shown next to the device list, if the
 device reports it (Bluetooth).
 
-**Defaults** resets the button presets, the timeout and the cursor speed of the
+**Defaults** resets the button presets, this option, the timeout and the cursor speed of the
 selected device after a confirmation. The saved presets themselves are kept.
 
 ## Presentation mode

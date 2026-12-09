@@ -124,8 +124,8 @@ for example the laser pointer on the front button, the spotlight on the middle
 button and the magnifier on the back button. The preset is applied as soon as the
 button is held. The preset of the **front button is also the default preset**: it
 is loaded when the ProPoint moves without holding another button, and again when a
-held button is released. The timeout after which the spotlight ends while the
-default preset is active is configurable there too.
+held button is released. By default the overlay stays until a button is pressed;
+alternatively it ends after a configurable timeout without movement.
 
 ### Swiftpoint ProPoint
 

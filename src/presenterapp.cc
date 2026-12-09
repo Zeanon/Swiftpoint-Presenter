@@ -270,6 +270,11 @@ void PresenterApplication::setupSpotlight()
   connect(m_settings, &Settings::overlayDisabledChanged, this, updateShakeCursor);
   updateShakeCursor();
 
+  // Without the fade out of the usual hiding: a click of the presenter is passed on afterwards.
+  connect(m_spotlight, &Spotlight::overlayRemovalRequested, this, [this]() {
+    for (const auto window : m_overlayWindows) { window->hide(); }
+  });
+
   // Handling of spotlight window when mouse move events from spotlight device are detected
   connect(m_spotlight, &Spotlight::spotActiveChanged, this,
   [this](bool active)

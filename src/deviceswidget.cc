@@ -12,6 +12,7 @@
 #include <KStandardGuiItem>
 
 #include <QAbstractItemModel>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -180,6 +181,13 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     });
   }
 
+  const auto keepCb = new QCheckBox(i18n("Keep the overlay visible until a button is pressed"), dw);
+  keepCb->setObjectName(QStringLiteral("deviceKeepOverlayCheckBox"));
+  keepCb->setToolTip(i18n("The overlay stays when the pointer stops and when a button is released. "
+                          "Briefly pressing one of the three buttons ends it, as does a click "
+                          "on the overlay."));
+  form->addRow(keepCb);
+
   const auto timeoutSb = new QSpinBox(dw);
   timeoutSb->setRange(settings->movePresetTimeoutRange().min, settings->movePresetTimeoutRange().max);
   timeoutSb->setSingleStep(10);
@@ -187,6 +195,11 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   timeoutSb->setToolTip(i18n("Time without movement after which the spotlight ends while "
                              "the default preset is active."));
   form->addRow(i18n("Default preset timeout"), timeoutSb);
+  connect(keepCb, &QCheckBox::toggled, this, [this, settings, timeoutSb](bool keep) {
+    timeoutSb->setEnabled(!keep);
+    settings->setDeviceKeepOverlay(currentDeviceId(), keep);
+    updateDefaultsButton(settings);
+  });
   connect(timeoutSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
   [this, settings](int ms) {
     settings->setDeviceMovePresetTimeout(currentDeviceId(), ms);
@@ -206,7 +219,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     updateDefaultsButton(settings);
   });
 
-  const auto refill = [this, settings, combos, timeoutSb, speedSb]() {
+  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb]() {
     for (const auto& c : combos)
     {
       const QSignalBlocker blocker(c.second);
@@ -216,6 +229,9 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
       const auto idx = c.second->findData(settings->deviceButtonPreset(currentDeviceId(), c.first));
       c.second->setCurrentIndex(idx < 0 ? 0 : idx);
     }
+    const QSignalBlocker keepBlocker(keepCb);
+    keepCb->setChecked(settings->deviceKeepOverlay(currentDeviceId()));
+    timeoutSb->setEnabled(!keepCb->isChecked());
     const QSignalBlocker blocker(timeoutSb);
     timeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
     const QSignalBlocker speedBlocker(speedSb);

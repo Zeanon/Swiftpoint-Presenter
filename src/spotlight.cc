@@ -29,10 +29,17 @@ namespace {
   QString currentPreset;          // last loaded preset (empty if unknown)
   DeviceId lastMovingDevice;      // device that last activated the spot
   bool heldButtonPreset = false;  // middle/back button held (Ctrl+P / Ctrl+L seen, no Ctrl+A yet)
+  QElapsedTimer tappedAt;         // last time a short press ended a kept overlay
+  QElapsedTimer heldReleased;     // valid while the kept overlay of a released button is shown
+
+  // Button events that wait for the overlay to disappear, see below.
+  bool delayingClicks = false;
+  std::vector<std::pair<DeviceId, std::vector<input_event>>> delayedClicks;
 
   // The Swiftpoint ProPoint sends Ctrl+P (middle) / Ctrl+L (back) when a button is pressed and
   // held, and Ctrl+A when a held button is released again. The front button only moves the
-  // pointer and sends no key event.
+  // pointer while held and sends no key event then. Pressed briefly, the front button is a left
+  // click, the middle button Arrow Up and the back button a right click.
   bool isCtrlKeyPress(const input_event* ev, size_t num, uint16_t key)
   {
     bool ctrl = false, other = false;
@@ -42,6 +49,17 @@ namespace {
       if (ev[i].code == key) { other = true; }
     }
     return ctrl && other;
+  }
+
+  // Frame with a press of the key, or any frame with the key if pressedOnly is false.
+  bool hasKey(const input_event* ev, size_t num, uint16_t key, bool pressedOnly = true)
+  {
+    for (size_t i = 0; i < num; ++i) {
+      if (ev[i].type == EV_KEY && ev[i].code == key && (!pressedOnly || ev[i].value == 1)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Frame that only contains the left button press or release (plus its scan code).
@@ -143,7 +161,10 @@ void Spotlight::setSpotActive(bool active)
 {
   if (m_spotActive == active) { return; }
   m_spotActive = active;
-  if (!m_spotActive) { m_activeTimer->stop(); }
+  if (!m_spotActive) {
+    m_activeTimer->stop();
+    heldReleased.invalidate();
+  }
   emit spotActiveChanged(m_spotActive);
 }
 
@@ -241,6 +262,8 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
       qCInfo(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Disconnected device: %1 (%2:%3)").arg(dc->deviceName()).arg(hexId(dc_it->first.vendorId)).arg(hexId(dc_it->first.productId));
       emit deviceDisconnected(dc_it->first, dc->deviceName());
       dc_it = m_deviceConnections.erase(dc_it);
+      setSpotActive(false); // no button can end an overlay that is kept anymore
+      heldButtonPreset = false;
     }
     else {
       ++dc_it;
@@ -306,7 +329,10 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
 
       if (isMouseMoveEvent)
       { // Movement activates the spotlight.
-        if (!spotActive())
+        // Right after a short press ended the overlay, a movement of the hand must not bring
+        // it back.
+        constexpr qint64 tapQuietMs = 400;
+        if (!spotActive() && !(tappedAt.isValid() && tappedAt.elapsed() < tapQuietMs))
         {
           setSpotActive(true);
 
@@ -315,7 +341,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           // the same time as the movement starts.
           lastMovingDevice = deviceId;
           const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
-          if (!defaultPreset.isEmpty() && defaultPreset != currentPreset)
+          if (!heldButtonPreset && !defaultPreset.isEmpty() && defaultPreset != currentPreset)
           {
             constexpr int defaultPresetDelayMs = 80;
             constexpr qint64 presetActionGraceMs = 250;
@@ -329,14 +355,30 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           }
         }
 
+        // The kept overlay of the middle or back button gives way to the default preset when the
+        // pointer is moved again after the release. Not with the last movement of the release.
+        constexpr qint64 releaseMovementMs = 150;
+        if (spotActive() && heldReleased.isValid() && heldReleased.elapsed() > releaseMovementMs)
+        {
+          heldReleased.invalidate();
+          const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
+          if (defaultPreset != currentPreset) { applyPreset(defaultPreset); }
+        }
+
+        // Either the overlay stays until a button is pressed, or it ends without movement.
         // While the default preset is active (front button, which sends no release event)
         // use a short timeout, so that the overlay disappears soon after the movement stops.
         // With another preset active (button with explicit release event) keep the long
         // timeout to survive short pauses while holding.
-        const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
-        m_activeTimer->start((!defaultPreset.isEmpty() && defaultPreset == currentPreset)
-                             ? m_settings->deviceMovePresetTimeout(deviceId)
-                             : spotlightActiveTimeoutMs);
+        if (m_settings->deviceKeepOverlay(deviceId)) {
+          m_activeTimer->stop();
+        }
+        else {
+          const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
+          m_activeTimer->start((!defaultPreset.isEmpty() && defaultPreset == currentPreset)
+                               ? m_settings->deviceMovePresetTimeout(deviceId)
+                               : spotlightActiveTimeoutMs);
+        }
         // Scale the pointer movement (cursor speed while the overlay is enabled). The fractional
         // part is carried over to the next event, so slow movements are not lost.
         const int speed = m_settings->overlayDisabled() ? 100 : m_settings->deviceCursorSpeed(deviceId);
@@ -398,7 +440,13 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
             continue;
           }
         }
-        if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) { heldButtonPreset = false; }
+        const bool keepOverlay = m_settings->deviceKeepOverlay(deviceId);
+        if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_A))
+        {
+          // Not depending on heldButtonPreset: the middle button releases its left button first.
+          if (keepOverlay && spotActive()) { heldReleased.start(); }
+          heldButtonPreset = false;
+        }
 
         bool consumed = false;
         for (const auto& bk : buttonKeys)
@@ -407,22 +455,64 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           const auto preset = m_settings->deviceButtonPreset(deviceId, bk.button);
           if (preset.isEmpty() || !m_settings->presetModel()->hasPreset(preset)) { break; }
 
-          // Ctrl+A is sent on release of a held button: back to the default preset.
+          // Ctrl+A is sent on release of a held button: back to the default preset, unless the
+          // overlay of the released button is to be kept.
           if (bk.button == DeviceButton::Front) {
             heldButtonPreset = false;
-            if (preset != currentPreset) { m_settings->loadPreset(preset); }
+            if (!keepOverlay && preset != currentPreset) { m_settings->loadPreset(preset); }
           } else {
             heldButtonPreset = true;
             lastPresetAction.restart();
+            heldReleased.invalidate();
             applyPreset(preset);
+            if (keepOverlay) { // stays after the button is released
+              lastMovingDevice = deviceId; // whose default preset is restored afterwards
+              m_activeTimer->stop();
+              setSpotActive(true);
+            }
           }
           consumed = true;
           break;
         }
 
+        // A short press of one of the three buttons ends a kept overlay. The press still reaches
+        // the presentation: clicks only once the overlay window, which would get them, is gone.
+        const bool click = hasKey(buf.data(), buf.pos(), BTN_LEFT)
+                           || hasKey(buf.data(), buf.pos(), BTN_RIGHT);
+        if (!consumed && keepOverlay && spotActive() && !m_settings->overlayDisabled()
+            && (click || hasKey(buf.data(), buf.pos(), KEY_UP)))
+        {
+          tappedAt.start();
+          setSpotActive(false);
+          if (click)
+          {
+            emit overlayRemovalRequested();
+            delayingClicks = true;
+            constexpr int clickDelayMs = 80;
+            QTimer::singleShot(clickDelayMs, Qt::PreciseTimer, this, [this]() {
+              for (const auto& frame : delayedClicks) {
+                if (const auto dc = deviceConnection(frame.first)) {
+                  dc->forwardEvents(frame.second.data(), frame.second.size());
+                }
+              }
+              delayedClicks.clear();
+              delayingClicks = false;
+            });
+          }
+        }
+
         if (!consumed)
         { // Forward all other events unchanged to the virtual devices.
-          if (const auto dc = deviceConnection(deviceId)) { dc->forwardEvents(buf.data(), buf.pos()); }
+          // The release of a delayed click has to wait too, to keep the order.
+          if (delayingClicks && (hasKey(buf.data(), buf.pos(), BTN_LEFT, false)
+                                 || hasKey(buf.data(), buf.pos(), BTN_RIGHT, false)))
+          {
+            delayedClicks.emplace_back(deviceId,
+              std::vector<input_event>(buf.data(), buf.data() + buf.pos()));
+          }
+          else if (const auto dc = deviceConnection(deviceId)) {
+            dc->forwardEvents(buf.data(), buf.pos());
+          }
         }
       }
       buf.reset();

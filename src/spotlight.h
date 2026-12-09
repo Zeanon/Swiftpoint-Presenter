@@ -61,6 +61,8 @@ signals:
   void anySpotlightDeviceConnectedChanged(bool connected);
   void spotActiveChanged(bool isActive);
   void slideNavigationPressed();
+  /// The overlay windows must disappear right away: a click is about to be passed on.
+  void overlayRemovalRequested();
 
 private:
   enum class ConnectionResult { CouldNotOpen, NotASpotlightDevice, Connected };
