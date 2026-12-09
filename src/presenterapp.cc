@@ -731,9 +731,9 @@ void PresenterApplication::cursorEntered(quint64 screen)
 }
 
 // -------------------------------------------------------------------------------------------------
-void PresenterApplication::cursorPositionChanged(const QPoint& pos)
+void PresenterApplication::cursorPositionChanged(const QPointF& pos)
 {
-  m_spotlight->setPointerPosition(pos);
+  m_spotlight->setPointerPosition(pos.toPoint());
   setCurrentCursorPos(pos);
 }
 
@@ -903,13 +903,13 @@ void PresenterApplication::setCurrentSpotScreen(quint64 screen)
 }
 
 // -------------------------------------------------------------------------------------------------
-QPoint PresenterApplication::currentCursorPos() const
+QPointF PresenterApplication::currentCursorPos() const
 {
   return m_currentCursorPos;
 }
 
 // -------------------------------------------------------------------------------------------------
-void PresenterApplication::setCurrentCursorPos(const QPoint& pos)
+void PresenterApplication::setCurrentCursorPos(const QPointF& pos)
 {
   if (pos == m_currentCursorPos) { return; }
   m_currentCursorPos = pos;

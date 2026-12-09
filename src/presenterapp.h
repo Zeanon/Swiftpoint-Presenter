@@ -28,7 +28,7 @@ class PresenterApplication : public QApplication
   Q_OBJECT
   Q_PROPERTY(bool overlayVisible READ overlayVisible NOTIFY overlayVisibleChanged)
   Q_PROPERTY(quint64 currentSpotScreen READ currentSpotScreen NOTIFY currentSpotScreenChanged)
-  Q_PROPERTY(QPoint currentCursorPos READ currentCursorPos NOTIFY currentCursorPosChanged)
+  Q_PROPERTY(QPointF currentCursorPos READ currentCursorPos NOTIFY currentCursorPosChanged)
   Q_PROPERTY(QRect pointerArea READ pointerArea NOTIFY pointerAreaChanged)
 
 public:
@@ -60,14 +60,14 @@ signals:
   void previewFrameShownChanged(bool shown);
   void overlayVisibleChanged(bool visible);
   void currentSpotScreenChanged(quint64 screen);
-  void currentCursorPosChanged(const QPoint& pos);
+  void currentCursorPosChanged(const QPointF& pos);
   void pointerAreaChanged();
 
 public slots:
   void cursorExitedWindow();
   void cursorEntered(quint64 screen);
   void spotlightWindowClicked();
-  void cursorPositionChanged(const QPoint& pos);
+  void cursorPositionChanged(const QPointF& pos);
   void selectPreviewArea();
   void showPreviewFrame(bool show);
   void detectPreviewArea(int attempts = 1);
@@ -89,10 +89,10 @@ private:
   void setupScreenOverlays();
   quint64 currentSpotScreen() const;
   void setCurrentSpotScreen(quint64 screen);
-  QPoint currentCursorPos() const;
+  QPointF currentCursorPos() const;
   QRect pointerArea() const { return m_pointerArea; }
   void updatePointerArea();
-  void setCurrentCursorPos(const QPoint& pos);
+  void setCurrentCursorPos(const QPointF& pos);
 
   void setupControlService(Options const& options);
   void setupGlobalShortcuts();
@@ -124,6 +124,6 @@ private:
   AutoPresentation* m_autoPresentation = nullptr;
   std::map<QScreen*, QWindow*> m_screenWindowMap;
   quint64 m_currentSpotScreen = 0;
-  QPoint m_currentCursorPos;
+  QPointF m_currentCursorPos;
   QRect m_pointerArea; // spot and pointer are kept in it (presentation mode)
 };

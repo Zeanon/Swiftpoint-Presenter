@@ -36,6 +36,28 @@ Window {
         + (cursor.x - preview.x) * mirrorScale
     readonly property real mirrorY: (height - preview.height * mirrorScale) / 2
         + (cursor.y - preview.y) * mirrorScale
+    // Spot, magnifier and laser pointer have their configured size on the presentation screen.
+    // Over the preview they are scaled down, to be as large in relation to the slide as there.
+    // The presentation screen, while the pointer of this window is over the preview:
+    readonly property var previewTarget: {
+        if (!Settings.mirrorEnabled || !spotOnCurrentWindow || screenName === Settings.mirrorTargetScreen
+            || preview.width <= 0 || preview.height <= 0
+            || cursor.x < preview.x || cursor.x >= preview.x + preview.width
+            || cursor.y < preview.y || cursor.y >= preview.y + preview.height) {
+            return null
+        }
+        return Qt.application.screens.find(s => s.name === Settings.mirrorTargetScreen) || null
+    }
+    readonly property real previewScale: previewTarget
+        ? 1.0 / Math.min(previewTarget.width / preview.width, previewTarget.height / preview.height)
+        : 1.0
+    readonly property real dotSize: Settings.dotSize * previewScale
+    // The size of the spot is relative to the screen height.
+    readonly property real spotDiameter: {
+        const screenHeight = previewTarget ? previewTarget.height : height
+        const size = Math.max(50, Math.min(screenHeight / 100.0 * Settings.spotSize, screenHeight))
+        return size * previewScale
+    }
 
     property alias desktopPixmap: desktopImage.pixmap
     property var desktopStream: null
@@ -180,12 +202,17 @@ Window {
                 readonly property bool areaHere: mainWindow.limited
                     && areaPos.x >= 0 && areaPos.x < mainWindow.width
                     && areaPos.y >= 0 && areaPos.y < mainWindow.height
-                readonly property int posX: spotOnCurrentWindow
+                // Exact position, for the laser pointer: rounded differently on the two screens
+                // it would not hit the same place of the slide.
+                readonly property real exactX: spotOnCurrentWindow
                     ? (areaHere ? mainWindow.limit(mouseX, areaPos.x, mainWindow.pointerArea.width) : mouseX)
                     : (mainWindow.mirrored ? mainWindow.mirrorX : mappedPos.x)
-                readonly property int posY: spotOnCurrentWindow
+                readonly property real exactY: spotOnCurrentWindow
                     ? (areaHere ? mainWindow.limit(mouseY, areaPos.y, mainWindow.pointerArea.height) : mouseY)
                     : (mainWindow.mirrored ? mainWindow.mirrorY : mappedPos.y)
+                // Whole pixels for spot and zoom
+                readonly property int posX: exactX
+                readonly property int posY: exactY
 
                 cursorShape: Settings.cursor
                 anchors.fill: parent
@@ -204,10 +231,9 @@ Window {
         }
 
         Rectangle {
-            property int spotSize: (mainWindow.height / 100.0) * Settings.spotSize
             id: centerRect
             opacity: Settings.shadeOpacity
-            height: spotSize > 50 ? Math.min(spotSize, mainWindow.height) : 50
+            height: Math.floor(mainWindow.spotDiameter)
             width: height
             x: mainWindow.snapToDevicePixel(ma.posX - width/2)
             y: mainWindow.snapToDevicePixel(ma.posY - height/2)
@@ -308,8 +334,8 @@ Window {
 
         Item {
             id: dotTrailHistory
-            readonly property real currentX: centerRect.x + centerRect.width / 2
-            readonly property real currentY: centerRect.y + centerRect.height / 2
+            readonly property real currentX: ma.exactX
+            readonly property real currentY: ma.exactY
             property real point1X: currentX
             property real point1Y: currentY
             property real point2X: currentX
@@ -341,7 +367,8 @@ Window {
                 onTriggered: {
                     const dx = dotTrailHistory.currentX - dotTrailHistory.point1X
                     const dy = dotTrailHistory.currentY - dotTrailHistory.point1Y
-                    if (dx * dx + dy * dy > 90000) {
+                    const jump = 300 * mainWindow.mirrorScale
+                    if (dx * dx + dy * dy > jump * jump) {
                         dotTrailHistory.reset()
                         return
                     }
@@ -363,7 +390,7 @@ Window {
 
         ShaderEffect {
             id: dotTrail
-            readonly property real margin: Math.max(4, Settings.dotSize)
+            readonly property real margin: Math.max(4, mainWindow.dotSize)
             readonly property real minimumX: Math.min(dotTrailHistory.currentX, dotTrailHistory.point1X,
                 dotTrailHistory.point2X, dotTrailHistory.point3X, dotTrailHistory.point4X,
                 dotTrailHistory.point5X, dotTrailHistory.point6X)
@@ -384,7 +411,7 @@ Window {
             visible: Settings.showCenterDot && Settings.dotTrailEnabled
             opacity: Settings.dotOpacity
             property size outputSize: Qt.size(width, height)
-            property real dotSize: Settings.dotSize
+            property real dotSize: mainWindow.dotSize
             property color dotColor: Settings.dotColor
             property point point0: Qt.point(dotTrailHistory.currentX - x, dotTrailHistory.currentY - y)
             property point point1: Qt.point(dotTrailHistory.point1X - x, dotTrailHistory.point1Y - y)
@@ -399,8 +426,9 @@ Window {
         Rectangle {
             id: solidDotCursor
             antialiasing: true
-            anchors.centerIn: centerRect
-            width: Settings.dotSize; height: width
+            x: ma.exactX - width / 2
+            y: ma.exactY - height / 2
+            width: mainWindow.dotSize; height: width
             radius: width * 0.5
             color: Settings.dotColor
             z: 2
@@ -411,14 +439,15 @@ Window {
 
         ShaderEffect {
             id: diffuseDotCursor
-            anchors.centerIn: centerRect
-            width: Math.max(24, Settings.dotSize * 5)
+            x: ma.exactX - width / 2
+            y: ma.exactY - height / 2
+            width: Math.max(24, mainWindow.dotSize * 5)
             height: width
             z: 2
             visible: Settings.showCenterDot && Settings.dotMode === "diffuse"
             opacity: Settings.dotOpacity
             property size outputSize: Qt.size(width, height)
-            property real dotSize: Settings.dotSize
+            property real dotSize: mainWindow.dotSize
             property color dotColor: Settings.dotColor
             property real time: 0
             fragmentShader: "qrc:/shaders/diffusedot.frag.qsb"

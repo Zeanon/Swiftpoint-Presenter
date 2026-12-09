@@ -144,7 +144,9 @@ selected device after a confirmation. The saved presets themselves are kept.
 
 For presenting on a second screen with a presenter view (for example LibreOffice
 Impress): the spot you move over the slide preview on your own screen also appears
-at the same place of the slide on the presentation screen.
+at the same place of the slide on the presentation screen. Spot, magnifier and
+laser pointer have their configured size there; over the preview they are shown smaller, as
+much as the preview is smaller than the slide.
 
 1. Use the two screens in extended (not mirrored) mode and start the slide show.
 2. Under **Preferences → Presentation** choose the presentation screen.
