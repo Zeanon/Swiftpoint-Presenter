@@ -159,7 +159,7 @@ laser pointer have their configured size there; over the preview they are shown 
 much as the preview is smaller than the slide.
 
 1. Use the two screens in extended (not mirrored) mode and start the slide show.
-2. Under **Preferences → Presentation** choose the presentation screen.
+2. Under **Preferences → Presentation** choose the presentation screen. **None** resets it.
 3. Click **Select preview area…** and drag a rectangle tightly around the current
    slide in the presenter view.
 4. Enable presentation mode. The global shortcut **Enable/Disable Presentation

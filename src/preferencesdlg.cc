@@ -492,6 +492,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   const auto fillScreens = [settings, screenCombo]() {
     const QSignalBlocker blocker(screenCombo);
     screenCombo->clear();
+    screenCombo->addItem(i18n("None"), QString());
     for (const auto screen : QGuiApplication::screens()) {
       const auto size = screen->geometry().size();
       screenCombo->addItem(QStringLiteral("%1 (%2×%3)").arg(screen->name()).arg(size.width())

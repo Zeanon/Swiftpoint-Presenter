@@ -305,7 +305,8 @@ void PresenterControl::ReportActiveWindow(const QString& windowClass, bool fullS
 
 QVariantMap PresenterControl::presentationSettings() const
 {
-  QStringList screens, screenLabels;
+  // The first entry resets the presentation screen.
+  QStringList screens{QString()}, screenLabels{QStringLiteral("None")};
   const auto area = m_settings->mirrorSourceRect();
   bool areaVisible = false;
   for (const auto screen : QGuiApplication::screens()) {
