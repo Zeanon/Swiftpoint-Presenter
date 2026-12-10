@@ -93,6 +93,8 @@ PresenterControl::PresenterControl(PresenterApplication* application, Settings* 
   connect(m_settings, &Settings::mirrorTargetScreenChanged, this, presentation);
   connect(m_settings, &Settings::mirrorKeepInsideChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoDetectAreaChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorEnablesOverlayChanged, this, presentation);
+  connect(m_settings, &Settings::mirrorAutoOverlayChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, presentation);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, presentation);
   connect(m_application, &PresenterApplication::presentationStateChanged, this, presentation);
@@ -333,6 +335,7 @@ QVariantMap PresenterControl::presentationSettings() const
     {QStringLiteral("detection"), m_application->m_detectionState},
     {QStringLiteral("keepInside"), m_settings->mirrorKeepInside()},
     {QStringLiteral("autoDetectArea"), m_settings->mirrorAutoDetectArea()},
+    {QStringLiteral("overlayTrigger"), m_settings->mirrorOverlayTrigger()},
     {QStringLiteral("autoEnabled"), m_settings->mirrorAutoEnabled()},
     {QStringLiteral("apps"), apps},
     {QStringLiteral("appConditions"), appConditions},
@@ -348,6 +351,7 @@ void PresenterControl::SetPresentationSetting(const QString& key, const QDBusVar
   else if (key == QLatin1String("targetScreen")) { m_settings->setMirrorTargetScreen(v.toString()); }
   else if (key == QLatin1String("keepInside")) { m_settings->setMirrorKeepInside(v.toBool()); }
   else if (key == QLatin1String("autoDetectArea")) { m_settings->setMirrorAutoDetectArea(v.toBool()); }
+  else if (key == QLatin1String("overlayTrigger")) { m_settings->setMirrorOverlayTrigger(v.toString()); }
   else if (key == QLatin1String("autoEnabled")) { m_settings->setMirrorAutoEnabled(v.toBool()); }
   else if (key == QLatin1String("frameShown")) { m_application->showPreviewFrame(v.toBool()); }
   else if (key == QLatin1String("addApp")) { m_settings->addMirrorAutoApp(v.toString()); }

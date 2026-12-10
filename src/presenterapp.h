@@ -125,5 +125,9 @@ private:
   std::map<QScreen*, QWindow*> m_screenWindowMap;
   quint64 m_currentSpotScreen = 0;
   QPointF m_currentCursorPos;
+  void updateAutoOverlay();
+  bool m_presenting = false;             // a presentation runs, see AutoPresentation
+  bool m_autoOverlayWanted = false;      // by presentation mode or a running presentation
+  bool m_overlayEnabledByPresentation = false; // switched on automatically
   QRect m_pointerArea; // spot and pointer are kept in it (presentation mode)
 };

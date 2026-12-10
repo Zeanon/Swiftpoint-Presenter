@@ -161,6 +161,15 @@ public:
   void setMirrorKeepInside(bool keepInside);
   bool mirrorAutoDetectArea() const { return m_mirrorAutoDetectArea; }
   void setMirrorAutoDetectArea(bool detect);
+  // Switch the overlay on when presentation mode is switched on
+  bool mirrorEnablesOverlay() const { return m_mirrorEnablesOverlay; }
+  void setMirrorEnablesOverlay(bool enable);
+  // Switch the overlay on while one of the applications below runs a presentation
+  bool mirrorAutoOverlay() const { return m_mirrorAutoOverlay; }
+  void setMirrorAutoOverlay(bool enable);
+  // The two options above as one choice: "off", "mode" (presentation mode) or "running"
+  QString mirrorOverlayTrigger() const;
+  void setMirrorOverlayTrigger(const QString& trigger);
   /// Entries with a condition each, see auto_app.
   QStringList mirrorAutoApps() const { return m_mirrorAutoApps; }
   void setMirrorAutoApps(const QStringList& apps);
@@ -327,6 +336,8 @@ signals:
   void mirrorAutoAppsChanged(const QStringList& apps);
   void mirrorKeepInsideChanged(bool keepInside);
   void mirrorAutoDetectAreaChanged(bool detect);
+  void mirrorEnablesOverlayChanged(bool enable);
+  void mirrorAutoOverlayChanged(bool enable);
   void overlayToggleNotificationChanged(bool enabled);
   void deviceNotificationChanged(bool enabled);
 
@@ -368,6 +379,8 @@ private:
   bool m_mirrorAutoEnabled = false;
   bool m_mirrorKeepInside = true;
   bool m_mirrorAutoDetectArea = true;
+  bool m_mirrorEnablesOverlay = false;
+  bool m_mirrorAutoOverlay = false;
   QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;
   bool m_deviceNotification = true;

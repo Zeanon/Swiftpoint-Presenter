@@ -202,6 +202,17 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   m_dialog->setRecentWindowClasses([this]() { return m_autoPresentation->recentWindowClasses(); });
   connect(m_dialog.get(), &PreferencesDialog::detectPreviewAreaRequested, this,
           [this]() { detectPreviewArea(); });
+  // Presentation mode or a running presentation switch the overlay on, if wanted.
+  connect(m_settings, &Settings::mirrorEnabledChanged, this, [this](){ updateAutoOverlay(); });
+  connect(m_settings, &Settings::mirrorEnablesOverlayChanged, this, [this](){ updateAutoOverlay(); });
+  connect(m_autoPresentation, &AutoPresentation::presentingChanged, this, [this](bool presenting) {
+    m_presenting = presenting;
+    updateAutoOverlay();
+  });
+  connect(m_settings, &Settings::overlayDisabledChanged, this, [this]() {
+    m_overlayEnabledByPresentation = false;
+  });
+
   // Find the preview of the presenter view automatically. The slide show needs a moment to
   // appear, so wait and retry a few times.
   connect(m_autoPresentation, &AutoPresentation::matched, this, [this]() {
@@ -734,6 +745,24 @@ void PresenterApplication::cursorPositionChanged(const QPointF& pos)
 {
   m_spotlight->setPointerPosition(pos.toPoint());
   setCurrentCursorPos(pos);
+}
+
+// -------------------------------------------------------------------------------------------------
+// Switches the overlay on when it becomes wanted and off again afterwards. Not if it was on
+// before, or was switched by the user in the meantime.
+void PresenterApplication::updateAutoOverlay()
+{
+  const bool wanted = m_presenting
+    || (m_settings->mirrorEnablesOverlay() && m_settings->mirrorEnabled());
+  if (wanted && !m_autoOverlayWanted && m_settings->overlayDisabled()) {
+    m_settings->setOverlayDisabled(false);
+    m_overlayEnabledByPresentation = true; // after the change, which clears it
+  }
+  else if (!wanted && m_overlayEnabledByPresentation) {
+    m_overlayEnabledByPresentation = false;
+    m_settings->setOverlayDisabled(true);
+  }
+  m_autoOverlayWanted = wanted;
 }
 
 // -------------------------------------------------------------------------------------------------

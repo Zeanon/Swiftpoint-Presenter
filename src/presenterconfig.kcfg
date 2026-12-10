@@ -102,6 +102,12 @@
     <entry name="MirrorAutoDetectArea" key="mirrorAutoDetectArea" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="MirrorEnablesOverlay" key="mirrorEnablesOverlay" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="MirrorAutoOverlay" key="mirrorAutoOverlay" type="Bool">
+      <default>false</default>
+    </entry>
     <entry name="MirrorAutoApps" key="mirrorAutoApps" type="StringList">
       <default>libreoffice,soffice</default>
     </entry>

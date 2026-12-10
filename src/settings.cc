@@ -349,6 +349,8 @@ void Settings::init()
                                     m_config->mirrorAutoPresentationOnly());
   m_mirrorKeepInside = m_config->mirrorKeepInside();
   m_mirrorAutoDetectArea = m_config->mirrorAutoDetectArea();
+  m_mirrorEnablesOverlay = m_config->mirrorEnablesOverlay();
+  m_mirrorAutoOverlay = m_config->mirrorAutoOverlay();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
   m_deviceNotification = m_config->deviceNotification();
   initializeStringProperties();
@@ -1282,6 +1284,44 @@ void Settings::setMirrorAutoDetectArea(bool detect)
 }
 
 // -------------------------------------------------------------------------------------------------
+void Settings::setMirrorEnablesOverlay(bool enable)
+{
+  if (m_mirrorEnablesOverlay == enable) { return; }
+  m_mirrorEnablesOverlay = enable;
+  m_config->setMirrorEnablesOverlay(m_mirrorEnablesOverlay);
+  save();
+  emit mirrorEnablesOverlayChanged(m_mirrorEnablesOverlay);
+}
+
+// -------------------------------------------------------------------------------------------------
+QString Settings::mirrorOverlayTrigger() const
+{
+  if (m_mirrorAutoOverlay) { return QStringLiteral("running"); }
+  return m_mirrorEnablesOverlay ? QStringLiteral("mode") : QStringLiteral("off");
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorOverlayTrigger(const QString& trigger)
+{
+  // The new one first, so that the overlay is not switched off in between.
+  const bool running = trigger == QLatin1String("running");
+  const bool mode = trigger == QLatin1String("mode");
+  if (running) { setMirrorAutoOverlay(true); }
+  setMirrorEnablesOverlay(mode);
+  setMirrorAutoOverlay(running);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setMirrorAutoOverlay(bool enable)
+{
+  if (m_mirrorAutoOverlay == enable) { return; }
+  m_mirrorAutoOverlay = enable;
+  m_config->setMirrorAutoOverlay(m_mirrorAutoOverlay);
+  save();
+  emit mirrorAutoOverlayChanged(m_mirrorAutoOverlay);
+}
+
+// -------------------------------------------------------------------------------------------------
 void Settings::setOverlayToggleNotification(bool enabled)
 {
   if (m_overlayToggleNotification == enabled) { return; }
@@ -1313,6 +1353,8 @@ void Settings::setMirrorDefaults()
                                        m_config->mirrorAutoPresentationOnly());
   const auto keepInside = m_config->mirrorKeepInside();
   const auto autoDetectArea = m_config->mirrorAutoDetectArea();
+  const auto enablesOverlay = m_config->mirrorEnablesOverlay();
+  const auto autoOverlay = m_config->mirrorAutoOverlay();
   m_config->useDefaults(false);
 
   // The automatic mode first, so that it does not switch the presentation mode on again.
@@ -1323,6 +1365,8 @@ void Settings::setMirrorDefaults()
   setMirrorAutoApps(autoApps);
   setMirrorKeepInside(keepInside);
   setMirrorAutoDetectArea(autoDetectArea);
+  setMirrorEnablesOverlay(enablesOverlay);
+  setMirrorAutoOverlay(autoOverlay);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1336,7 +1380,9 @@ bool Settings::mirrorIsDefault() const
     && m_mirrorAutoApps == withConditions(m_config->mirrorAutoApps(),
                                           m_config->mirrorAutoPresentationOnly())
     && m_mirrorKeepInside == m_config->mirrorKeepInside()
-    && m_mirrorAutoDetectArea == m_config->mirrorAutoDetectArea();
+    && m_mirrorAutoDetectArea == m_config->mirrorAutoDetectArea()
+    && m_mirrorEnablesOverlay == m_config->mirrorEnablesOverlay()
+    && m_mirrorAutoOverlay == m_config->mirrorAutoOverlay();
   m_config->useDefaults(false);
   return isDefault;
 }

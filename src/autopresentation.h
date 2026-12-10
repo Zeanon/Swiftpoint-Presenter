@@ -30,6 +30,8 @@ signals:
   /// One of the configured applications came to the foreground.
   void matched(const QString& windowClass);
   void activeWindowChanged();
+  /// A configured application meets its condition and the overlay shall be shown for that.
+  void presentingChanged(bool presenting);
 
 private slots:
   void updateInhibitions();
@@ -53,5 +55,6 @@ private:
   bool m_watching = false;
   bool m_presentationRunning = false;
   bool m_matching = false;
+  bool m_presenting = false;
   bool m_enabledByUs = false; // only switch off what was switched on automatically
 };

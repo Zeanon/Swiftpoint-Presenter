@@ -189,6 +189,15 @@ yourself. **Detect automatically** does the same search on request. Slides witho
 content (for example completely black) cannot be located; steps 2 and 3 above set the area
 by hand.
 
+**Automatically enable the overlay** switches the overlay on, if it was off, and off again
+afterwards, unless you switched it yourself in the meantime:
+
+- **Never** (default).
+- **While presentation mode is on**, also when the automatic mode switches it on.
+- **While a presentation is running**: while one of the applications of the automatic mode
+  meets its condition (by default a running presentation). This needs neither presentation
+  mode nor the automatic mode, so it also works with a single or duplicated screens.
+
 The number fields next to **Select preview area…** show the area as position (X, Y),
 width and height in desktop coordinates. Change them to adjust it by hand; without an
 area it is set as soon as width and height are not zero.

@@ -50,6 +50,7 @@ AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QOb
   , m_spotlight(spotlight)
 {
   connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, &AutoPresentation::updateDetection);
+  connect(m_settings, &Settings::mirrorAutoOverlayChanged, this, &AutoPresentation::updateDetection);
   connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
           this, &AutoPresentation::updateDetection);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, &AutoPresentation::apply);
@@ -95,12 +96,14 @@ AutoPresentation::~AutoPresentation()
 {
   unloadScript();
   if (m_enabledByUs) { m_settings->setMirrorEnabled(false); }
+  if (m_presenting) { emit presentingChanged(false); }
 }
 
 // -------------------------------------------------------------------------------------------------
 bool AutoPresentation::detectionEnabled() const
 {
-  return m_settings->mirrorAutoEnabled() && m_spotlight->anySpotlightDeviceConnected();
+  return (m_settings->mirrorAutoEnabled() || m_settings->mirrorAutoOverlay())
+    && m_spotlight->anySpotlightDeviceConnected();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -135,6 +138,7 @@ void AutoPresentation::updateDetection()
   if (detectionEnabled()) {
     updateInhibitions();
     loadScript(); // reports the active window right away
+    apply();
   }
   else {
     unloadScript();
@@ -235,6 +239,7 @@ void AutoPresentation::reportActiveWindow(const QString& windowClass, bool fullS
 void AutoPresentation::apply()
 {
   const bool match = detectionEnabled()
+    && m_settings->mirrorAutoEnabled()
     && hasExtendedScreens()
     && conditionMet();
 
@@ -250,4 +255,11 @@ void AutoPresentation::apply()
   const bool newMatch = match && !m_matching;
   m_matching = match;
   if (newMatch) { emit matched(m_windowClass); }
+
+  // The overlay also without the presentation mode, e.g. with one or duplicated screens.
+  const bool presenting = detectionEnabled() && m_settings->mirrorAutoOverlay() && conditionMet();
+  if (presenting != m_presenting) {
+    m_presenting = presenting;
+    emit presentingChanged(presenting);
+  }
 }

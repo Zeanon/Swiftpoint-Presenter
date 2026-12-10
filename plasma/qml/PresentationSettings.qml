@@ -222,7 +222,30 @@ ColumnLayout {
             onClicked: root.set("keepInside", checked)
         }
 
+        PlasmaComponents3.Label {
+            Layout.fillWidth: true
+            text: i18n("Automatically enable the overlay:")
+            wrapMode: Text.WordWrap
+        }
+
+        NoWheelComboBox {
+            readonly property var triggers: ["off", "mode", "running"]
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+            model: [i18n("Never"), i18n("While presentation mode is on"),
+                    i18n("While a presentation is running")]
+            currentIndex: root.available ? triggers.indexOf(root.settings.overlayTrigger) : 0
+            onActivated: (index) => root.set("overlayTrigger", triggers[index])
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            // The box of the check box sits a little below its top edge.
+            Layout.bottomMargin: Kirigami.Units.largeSpacing - (autoCheckBox.indicator?.y ?? 0)
+        }
+
         PlasmaComponents3.CheckBox {
+            id: autoCheckBox
             Layout.fillWidth: true
             text: i18n("Enable automatically for these applications")
             checked: root.available && root.settings.autoEnabled
@@ -232,7 +255,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
-            enabled: root.available && root.settings.autoEnabled
+            enabled: root.available && (root.settings.autoEnabled || root.settings.overlayTrigger === "running")
             spacing: Kirigami.Units.smallSpacing
 
             // One row per application: name, condition and a button to remove it. Only this

@@ -347,6 +347,29 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   autoDetectCb->setToolTip(i18n("When presentation mode is enabled automatically for one of the "
                                 "applications below, search the preview area and the presentation "
                                 "screen. Switch this off to keep the values set here."));
+  const auto overlayCombo = new NoWheelComboBox(page);
+  overlayCombo->addItem(i18n("Never"), QStringLiteral("off"));
+  overlayCombo->addItem(i18n("While presentation mode is on"), QStringLiteral("mode"));
+  overlayCombo->addItem(i18n("While a presentation is running"), QStringLiteral("running"));
+  overlayCombo->setToolTip(i18n("The overlay is switched on, if it was off, and off again "
+                                "afterwards. A running presentation is one of the applications "
+                                "below with its condition, also without presentation mode, for "
+                                "example with one or duplicated screens."));
+  const auto updateOverlayCombo = [settings, overlayCombo]() {
+    overlayCombo->setCurrentIndex(overlayCombo->findData(settings->mirrorOverlayTrigger()));
+  };
+  updateOverlayCombo();
+  connect(overlayCombo, QOverload<int>::of(&QComboBox::activated), settings,
+          [settings, overlayCombo](int index) {
+    settings->setMirrorOverlayTrigger(overlayCombo->itemData(index).toString());
+  });
+  connect(settings, &Settings::mirrorEnablesOverlayChanged, overlayCombo, updateOverlayCombo);
+  connect(settings, &Settings::mirrorAutoOverlayChanged, overlayCombo, updateOverlayCombo);
+  const auto overlayRow = new QHBoxLayout;
+  overlayRow->addWidget(new QLabel(i18n("Automatically enable the overlay"), page));
+  overlayRow->addWidget(overlayCombo);
+  overlayRow->addStretch();
+
   connect(autoDetectCb, &QCheckBox::toggled, settings, &Settings::setMirrorAutoDetectArea);
   connect(settings, &Settings::mirrorAutoDetectAreaChanged, autoDetectCb, &QCheckBox::setChecked);
   layout->addWidget(autoDetectCb);
@@ -359,6 +382,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
                                 "have the focus. Other mice and the touchpad are not limited."));
   connect(keepInsideCb, &QCheckBox::toggled, settings, &Settings::setMirrorKeepInside);
   layout->addWidget(keepInsideCb);
+  layout->addLayout(overlayRow);
 
   const auto autoGroup = new QGroupBox(i18n("Enable automatically for these applications"), page);
   autoGroup->setCheckable(true);
@@ -448,7 +472,9 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   updateDefaultsButton();
   for (const auto signal : {&Settings::mirrorEnabledChanged, &Settings::mirrorAutoEnabledChanged,
                             &Settings::mirrorKeepInsideChanged,
-                            &Settings::mirrorAutoDetectAreaChanged}) {
+                            &Settings::mirrorAutoDetectAreaChanged,
+                            &Settings::mirrorEnablesOverlayChanged,
+                            &Settings::mirrorAutoOverlayChanged}) {
     connect(settings, signal, defaultsButton, updateDefaultsButton);
   }
   connect(settings, &Settings::mirrorSourceRectChanged, defaultsButton, updateDefaultsButton);
@@ -470,6 +496,17 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   connect(settings, &Settings::mirrorAutoEnabledChanged, autoGroup, &QGroupBox::setChecked);
   connect(settings, &Settings::mirrorKeepInsideChanged, keepInsideCb, &QCheckBox::setChecked);
   connect(settings, &Settings::mirrorAutoAppsChanged, autoGroup, fillApps);
+  // An unchecked group disables its content, but the list of applications is also used by the
+  // automatic overlay.
+  const auto updateAppsEnabled = [settings, autoGroup]() {
+    const bool enabled = autoGroup->isChecked() || settings->mirrorAutoOverlay();
+    for (const auto child : autoGroup->findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) {
+      child->setEnabled(enabled);
+    }
+  };
+  connect(autoGroup, &QGroupBox::toggled, autoGroup, updateAppsEnabled);
+  connect(settings, &Settings::mirrorAutoOverlayChanged, autoGroup, updateAppsEnabled);
+  updateAppsEnabled();
   connect(addAppMenu, &QMenu::aboutToShow, this, [this, settings, addAppMenu]() {
     addAppMenu->clear();
     connect(addAppMenu->addAction(i18n("Enter a name…")), &QAction::triggered, this,
