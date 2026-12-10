@@ -392,7 +392,9 @@ Window {
 
         ShaderEffect {
             id: dotTrail
+            // The curve may leave the box around the samples by a part of their distance.
             readonly property real margin: Math.max(4, mainWindow.dotSize)
+                + Math.max(maximumX - minimumX, maximumY - minimumY) / 4
             readonly property real minimumX: Math.min(dotTrailHistory.currentX, dotTrailHistory.point1X,
                 dotTrailHistory.point2X, dotTrailHistory.point3X, dotTrailHistory.point4X,
                 dotTrailHistory.point5X, dotTrailHistory.point6X)
@@ -423,6 +425,49 @@ Window {
             property point point5: Qt.point(dotTrailHistory.point5X - x, dotTrailHistory.point5Y - y)
             property point point6: Qt.point(dotTrailHistory.point6X - x, dotTrailHistory.point6Y - y)
             fragmentShader: "qrc:/shaders/dottrail.frag.qsb"
+        }
+
+        // Motion blur: a fast dot jumps from frame to frame and is seen in several places at once.
+        // A streak back to where it was in the last frame joins them.
+        Rectangle {
+            id: dotBlur
+            property point last: Qt.point(0, 0)  // position in the latest frame
+            property point start: Qt.point(0, 0) // and in the one before
+            readonly property real dx: ma.exactX - start.x
+            readonly property real dy: ma.exactY - start.y
+            readonly property real distance: Math.sqrt(dx * dx + dy * dy)
+
+            // From the center of one dot to the center of the other, with round ends.
+            x: start.x - height / 2
+            y: start.y - height / 2
+            width: distance + height
+            height: mainWindow.dotSize
+            radius: height / 2
+            antialiasing: true
+            transformOrigin: Item.Left
+            transform: Rotation {
+                origin.x: dotBlur.height / 2; origin.y: dotBlur.height / 2
+                angle: Math.atan2(dotBlur.dy, dotBlur.dx) * 180 / Math.PI
+            }
+            color: Settings.dotColor
+            opacity: Settings.dotOpacity * 0.7
+            z: 1
+            // Not for a jump to another place, e.g. into or out of the preview.
+            visible: blurFrames.running && distance > 1 && distance < 300 * mainWindow.mirrorScale
+
+            FrameAnimation {
+                id: blurFrames
+                running: mainWindow.visible && PresenterApp.overlayVisible
+                         && Settings.showCenterDot && Settings.dotMotionBlur
+                onRunningChanged: if (running) {
+                    dotBlur.last = Qt.point(ma.exactX, ma.exactY)
+                    dotBlur.start = dotBlur.last
+                }
+                onTriggered: {
+                    dotBlur.start = dotBlur.last
+                    dotBlur.last = Qt.point(ma.exactX, ma.exactY)
+                }
+            }
         }
 
         Rectangle {

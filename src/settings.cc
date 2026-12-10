@@ -84,6 +84,7 @@ namespace {
     constexpr char dotOpacity[] = "dotOpacity";
     constexpr char dotMode[] = "dotMode";
     constexpr char dotTrailEnabled[] = "dotTrailEnabled";
+    constexpr char dotMotionBlur[] = "dotMotionBlur";
     constexpr char shadeColor[] = "shadeColor";
     constexpr char shadeOpacity[] = "shadeOpacity";
     constexpr char cursor[] = "cursor";
@@ -120,6 +121,7 @@ namespace {
       constexpr double dotOpacity = 0.8;
       constexpr char dotMode[] = "solid";
       constexpr bool dotTrailEnabled = false;
+      constexpr bool dotMotionBlur = false;
       constexpr char shadeColor[] = "#222222";
       constexpr double shadeOpacity = 0.3;
       constexpr Qt::CursorShape cursor = Qt::BlankCursor;
@@ -459,6 +461,8 @@ void Settings::initializeStringProperties()
                     [this](const QString& value){ setDotMode(value); } } );
   map.emplace_back( "dot.trail", StringProperty{ StringProperty::Bool, {false, true},
                     [this](const QString& value){ setDotTrailEnabled(toBool(value)); } } );
+  map.emplace_back( "dot.motionblur", StringProperty{ StringProperty::Bool, {false, true},
+                    [this](const QString& value){ setDotMotionBlur(toBool(value)); } } );
   // --- border
   map.emplace_back( "border", StringProperty{ StringProperty::Bool, {false, true},
                     [this](const QString& value){ setShowBorder(toBool(value)); } } );
@@ -526,6 +530,7 @@ Settings::SpotlightSettings Settings::spotlightSettings() const
     {::settings::dotOpacity, m_dotOpacity},
     {::settings::dotMode, m_dotMode},
     {::settings::dotTrailEnabled, m_dotTrailEnabled},
+    {::settings::dotMotionBlur, m_dotMotionBlur},
     {::settings::shadeColor, m_shadeColor},
     {::settings::shadeOpacity, m_shadeOpacity},
     {::settings::cursor, static_cast<int>(m_cursor)},
@@ -566,6 +571,7 @@ Settings::SpotlightSettings Settings::defaultSpotlightSettings()
     {::settings::dotOpacity, ::settings::defaultValue::dotOpacity},
     {::settings::dotMode, QString(::settings::defaultValue::dotMode)},
     {::settings::dotTrailEnabled, ::settings::defaultValue::dotTrailEnabled},
+    {::settings::dotMotionBlur, ::settings::defaultValue::dotMotionBlur},
     {::settings::shadeColor, QColor(::settings::defaultValue::shadeColor)},
     {::settings::shadeOpacity, ::settings::defaultValue::shadeOpacity},
     {::settings::cursor, static_cast<int>(::settings::defaultValue::cursor)},
@@ -601,6 +607,7 @@ void Settings::setSpotlightSettings(const SpotlightSettings& values)
   setDotOpacity(values.value(::settings::dotOpacity, m_dotOpacity).toDouble());
   setDotMode(values.value(::settings::dotMode, m_dotMode).toString());
   setDotTrailEnabled(values.value(::settings::dotTrailEnabled, m_dotTrailEnabled).toBool());
+  setDotMotionBlur(values.value(::settings::dotMotionBlur, m_dotMotionBlur).toBool());
   setShadeColor(values.value(::settings::shadeColor, m_shadeColor).value<QColor>());
   setShadeOpacity(values.value(::settings::shadeOpacity, m_shadeOpacity).toDouble());
   setCursor(static_cast<Qt::CursorShape>(
@@ -648,6 +655,7 @@ void Settings::setDefaults()
   setDotOpacity(settings::defaultValue::dotOpacity);
   setDotMode(settings::defaultValue::dotMode);
   setDotTrailEnabled(settings::defaultValue::dotTrailEnabled);
+  setDotMotionBlur(settings::defaultValue::dotMotionBlur);
   setShadeColor(QColor(settings::defaultValue::shadeColor));
   setShadeOpacity(settings::defaultValue::shadeOpacity);
   setCursor(settings::defaultValue::cursor);
@@ -819,6 +827,7 @@ void Settings::load(const QString& preset)
     setDotOpacity(m_config->dotOpacity());
     setDotMode(m_config->dotMode());
     setDotTrailEnabled(m_config->dotTrailEnabled());
+    setDotMotionBlur(m_config->dotMotionBlur());
     setShadeColor(m_config->shadeColor());
     setShadeOpacity(m_config->shadeOpacity());
     setCursor(static_cast<Qt::CursorShape>(m_config->cursor()));
@@ -845,6 +854,7 @@ void Settings::load(const QString& preset)
   setDotOpacity(readValue(s+::settings::dotOpacity, settings::defaultValue::dotOpacity).toDouble());
   setDotMode(readValue(s+::settings::dotMode, settings::defaultValue::dotMode).toString());
   setDotTrailEnabled(readValue(s+::settings::dotTrailEnabled, settings::defaultValue::dotTrailEnabled).toBool());
+  setDotMotionBlur(readValue(s+::settings::dotMotionBlur, settings::defaultValue::dotMotionBlur).toBool());
   setShadeColor(readValue(s+::settings::shadeColor, QColor(settings::defaultValue::shadeColor)).value<QColor>());
   setShadeOpacity(readValue(s+::settings::shadeOpacity, settings::defaultValue::shadeOpacity).toDouble());
   setCursor(static_cast<Qt::CursorShape>(readValue(s+::settings::cursor, static_cast<int>(settings::defaultValue::cursor)).toInt()));
@@ -874,6 +884,7 @@ void Settings::savePreset(const QString& preset)
   writeValue(section+::settings::dotOpacity, m_dotOpacity);
   writeValue(section+::settings::dotMode, m_dotMode);
   writeValue(section+::settings::dotTrailEnabled, m_dotTrailEnabled);
+  writeValue(section+::settings::dotMotionBlur, m_dotMotionBlur);
   writeValue(section+::settings::shadeColor, m_shadeColor);
   writeValue(section+::settings::shadeOpacity, m_shadeOpacity);
   writeValue(section+::settings::cursor, static_cast<int>(m_cursor));
@@ -977,6 +988,18 @@ void Settings::setDotMode(const QString& mode)
   save();
   qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.mode = " << m_dotMode;
   emit dotModeChanged(m_dotMode);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDotMotionBlur(bool enabled)
+{
+  if (enabled == m_dotMotionBlur) { return; }
+
+  m_dotMotionBlur = enabled;
+  m_config->setDotMotionBlur(m_dotMotionBlur);
+  save();
+  qCDebug(PRESENTER_SETTINGS_LOG).noquote() << "dot.motionblur = " << m_dotMotionBlur;
+  emit dotMotionBlurChanged(m_dotMotionBlur);
 }
 
 // -------------------------------------------------------------------------------------------------

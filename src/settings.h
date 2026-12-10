@@ -124,6 +124,7 @@ class Settings : public QObject
   Q_PROPERTY(double dotOpacity READ dotOpacity WRITE setDotOpacity NOTIFY dotOpacityChanged)
   Q_PROPERTY(QString dotMode READ dotMode WRITE setDotMode NOTIFY dotModeChanged)
   Q_PROPERTY(bool dotTrailEnabled READ dotTrailEnabled WRITE setDotTrailEnabled NOTIFY dotTrailEnabledChanged)
+  Q_PROPERTY(bool dotMotionBlur READ dotMotionBlur WRITE setDotMotionBlur NOTIFY dotMotionBlurChanged)
   Q_PROPERTY(QColor shadeColor READ shadeColor WRITE setShadeColor NOTIFY shadeColorChanged)
   Q_PROPERTY(double shadeOpacity READ shadeOpacity WRITE setShadeOpacity NOTIFY shadeOpacityChanged)
   Q_PROPERTY(Qt::CursorShape cursor READ cursor WRITE setCursor NOTIFY cursorChanged)
@@ -174,6 +175,8 @@ public:
   void setDotMode(const QString& mode);
   bool dotTrailEnabled() const { return m_dotTrailEnabled; }
   void setDotTrailEnabled(bool enabled);
+  bool dotMotionBlur() const { return m_dotMotionBlur; }
+  void setDotMotionBlur(bool enabled);
   QColor shadeColor() const { return m_shadeColor; }
   void setShadeColor(const QColor& color);
   double shadeOpacity() const { return m_shadeOpacity; }
@@ -393,6 +396,7 @@ signals:
   void dotOpacityChanged(double opacity);
   void dotModeChanged(const QString& mode);
   void dotTrailEnabledChanged(bool enabled);
+  void dotMotionBlurChanged(bool enabled);
   void shadeColorChanged(const QColor& color);
   void shadeOpacityChanged(double opcacity);
   void cursorChanged(Qt::CursorShape cursor);
@@ -436,6 +440,7 @@ private:
   double m_dotOpacity = 0.8;
   QString m_dotMode = QStringLiteral("solid");
   bool m_dotTrailEnabled = false;
+  bool m_dotMotionBlur = false;
   QColor m_shadeColor;
   double m_shadeOpacity = 0.3;
   Qt::CursorShape m_cursor = Qt::BlankCursor;

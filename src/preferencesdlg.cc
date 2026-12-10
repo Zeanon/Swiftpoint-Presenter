@@ -187,6 +187,7 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   connect(settings, &Settings::dotOpacityChanged, this, modified);
   connect(settings, &Settings::dotModeChanged, this, modified);
   connect(settings, &Settings::dotTrailEnabledChanged, this, modified);
+  connect(settings, &Settings::dotMotionBlurChanged, this, modified);
   connect(settings, &Settings::shadeColorChanged, this, modified);
   connect(settings, &Settings::shadeOpacityChanged, this, modified);
   connect(settings, &Settings::cursorChanged, this, modified);
@@ -1083,16 +1084,25 @@ QGroupBox* PreferencesDialog::createDotGroupBox(Settings* settings)
   connect(settings, &Settings::dotTrailEnabledChanged, this, &PreferencesDialog::resetPresetCombo);
   dotGrid->addWidget(dotTrailCheckBox, 1, 0, 1, 2);
 
-  dotGrid->addWidget(new QLabel(i18n("Size"), this), 2, 0);
-  dotGrid->addLayout(dotsizeHBox, 2, 1);
+  const auto dotBlurCheckBox = new QCheckBox(i18n("Motion blur"), this);
+  dotBlurCheckBox->setToolTip(i18n("Joins the dot's positions with a streak when it moves fast, "
+                                   "against the copies the eye sees."));
+  dotBlurCheckBox->setChecked(settings->dotMotionBlur());
+  connect(dotBlurCheckBox, &QCheckBox::toggled, settings, &Settings::setDotMotionBlur);
+  connect(settings, &Settings::dotMotionBlurChanged, dotBlurCheckBox, &QCheckBox::setChecked);
+  connect(settings, &Settings::dotMotionBlurChanged, this, &PreferencesDialog::resetPresetCombo);
+  dotGrid->addWidget(dotBlurCheckBox, 2, 0, 1, 2);
+
+  dotGrid->addWidget(new QLabel(i18n("Size"), this), 3, 0);
+  dotGrid->addLayout(dotsizeHBox, 3, 1);
 
   const auto dotColor = new KColorButton(settings->dotColor(), this);
   dotColor->setAccessibleName(i18n("Laser dot color"));
   connect(dotColor, &KColorButton::changed, settings, &Settings::setDotColor);
   connect(settings, &Settings::dotColorChanged, dotColor, &KColorButton::setColor);
   connect(settings, &Settings::dotColorChanged, this, &PreferencesDialog::resetPresetCombo);
-  dotGrid->addWidget(new QLabel(i18n("Color"), this), 3, 0);
-  dotGrid->addWidget(dotColor, 3, 1);
+  dotGrid->addWidget(new QLabel(i18n("Color"), this), 4, 0);
+  dotGrid->addWidget(dotColor, 4, 1);
 
 
   // Spotlight dot opacity setting
@@ -1106,10 +1116,10 @@ QGroupBox* PreferencesDialog::createDotGroupBox(Settings* settings)
           settings, &Settings::setDotOpacity);
   connect(settings, &Settings::dotOpacityChanged, dotOpacitySb, &QDoubleSpinBox::setValue);
   connect(settings, &Settings::dotOpacityChanged, this, &PreferencesDialog::resetPresetCombo);
-  dotGrid->addWidget(new QLabel(i18n("Opacity"), this), 4, 0);
-  dotGrid->addWidget(dotOpacitySb, 4, 1);
+  dotGrid->addWidget(new QLabel(i18n("Opacity"), this), 5, 0);
+  dotGrid->addWidget(dotOpacitySb, 5, 1);
 
-  dotGrid->addWidget(new QWidget(this), 100, 0);
+  dotGrid->addWidget(new QWidget(this), 101, 0);
   dotGrid->setRowStretch(100, 100);
 
   dotGrid->setColumnStretch(1, 1);
