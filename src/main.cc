@@ -11,6 +11,7 @@
 #include <KLocalizedString>
 
 #include <QCommandLineParser>
+#include <QElapsedTimer>
 
 #ifndef NDEBUG
 #include <QQmlDebuggingEnabler>
@@ -469,12 +470,11 @@ int main(int argc, char *argv[])
     return app.startupExitCode();
   }
 
-  QObject::connect(app.dbusService(), &KDBusService::activateRequested, &app,
-    [&app, firstActivation = true](const QStringList& arguments, const QString& /*workingDirectory*/) mutable {
-      // KDBusService also emits this signal for the very first start of the application.
-      // That one must not open the preferences (see --show-dialog for that).
-      if (firstActivation) { firstActivation = false; return; }
+  QElapsedTimer uptime;
+  uptime.start();
 
+  QObject::connect(app.dbusService(), &KDBusService::activateRequested, &app,
+    [&app, &uptime](const QStringList& arguments, const QString& /*workingDirectory*/) {
       QStringList commands;
       for (qsizetype i = 1; i < arguments.size(); ++i) {
         const auto& argument = arguments[i];
@@ -488,8 +488,10 @@ int main(int argc, char *argv[])
       commands.removeAll(QString());
       if (!commands.isEmpty()) {
         app.applyCommands(commands);
-      } else {
-        // Starting the application again while it is running opens the preferences.
+      } else if (uptime.elapsed() > 2000) {
+        // Starting the application again while it is running opens the preferences. Not right
+        // after the start: a launcher using D-Bus activation starts the application and then
+        // activates it (see --show-dialog to open the preferences with the start).
         app.activate();
       }
     });
