@@ -214,7 +214,9 @@ Window {
                 readonly property int posX: exactX
                 readonly property int posY: exactY
 
-                cursorShape: Settings.cursor
+                // A normal cursor as soon as the overlay ends: the window is still there for a moment,
+                // and a cursor it left blank would stay hidden.
+                cursorShape: PresenterApp.overlayVisible ? Settings.cursor : Qt.ArrowCursor
                 anchors.fill: parent
                 hoverEnabled: true
                 onClicked: { PresenterApp.spotlightWindowClicked() }
