@@ -4,6 +4,7 @@
 #include "presenterapp.h"
 
 #include "deviceswidget.h"
+#include "highlighter.h"
 
 #include "autopresentation.h"
 
@@ -42,6 +43,12 @@
 #include <QScreen>
 #include <QThread>
 #include <QTimer>
+#include <QStandardPaths>
+#include <QFile>
+#include <QDir>
+#include <QDBusMessage>
+#include <QDBusConnection>
+#include <QUuid>
 
 #include <algorithm>
 #include <QWindow>
@@ -51,6 +58,15 @@
 
 namespace {
 constexpr auto notificationComponent = "swiftpoint-presenter";
+
+// Names the monitor itself, whatever port it is connected to. Without a serial number two
+// monitors of a kind cannot be told apart.
+QString monitorIdentity(const QScreen* screen)
+{
+  if (screen->serialNumber().isEmpty()) { return {}; }
+  return screen->manufacturer() + QLatin1Char('/') + screen->model() + QLatin1Char('/')
+         + screen->serialNumber();
+}
 
 void sendNotification(const QString& eventId, const QString& title, const QString& text,
                       const QString& iconName = QStringLiteral("swiftpoint-presenter"))
@@ -155,6 +171,36 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   m_qmlEngine->rootContext()->setContextProperty("Settings", m_settings);
   m_qmlEngine->rootContext()->setContextProperty("PreferencesDialog", &*m_dialog);
   m_qmlEngine->rootContext()->setContextProperty("PresenterApp", this);
+  m_highlighter = new Highlighter(this);
+  m_qmlEngine->rootContext()->setContextProperty("HighlighterStrokes", m_highlighter);
+  m_qmlEngine->rootContext()->setContextProperty("HighlighterEndText", i18n("End highlighter"));
+  // A note is typed independently of the highlighter: its windows take pointer and keyboard until
+  // the note is placed or dropped.
+  connect(m_highlighter, &Highlighter::notingChanged, this, [this](bool noting) {
+    // Only one window takes the keyboard, not the one on the presentation screen: the slide
+    // show would not be the active window anymore and the panels would show up above it.
+    const auto target = m_settings->mirrorTargetScreen();
+    const auto other = std::find_if(m_highlighterWindows.cbegin(), m_highlighterWindows.cend(),
+      [&target](const QWindow* window) { return window->property("screenName").toString() != target; });
+    const auto typing = other != m_highlighterWindows.cend() ? *other
+                        : m_highlighterWindows.value(0, nullptr);
+    for (const auto window : m_highlighterWindows) {
+      LayerShellQt::Window::get(window)->setKeyboardInteractivity(
+        noting && window == typing ? LayerShellQt::Window::KeyboardInteractivityExclusive
+                                   : LayerShellQt::Window::KeyboardInteractivityNone);
+      window->requestUpdate(); // the change takes effect with the next frame
+    }
+    if (!m_highlighting) { setHighlighterWindowsActive(noting); }
+    // Meanwhile the presenter buttons act as with the highlighter and no spotlight appears.
+    m_spotlight->setHighlighting(noting || m_highlighting);
+    if (noting) { m_spotlight->setSpotActive(false); }
+    else if (!m_highlighting && m_highlighter->rowCount() == 0) { removeHighlighterWindows(); }
+    // The window that had the keyboard stays the active one, even without it: give the focus
+    // back, once the compositor has taken the change.
+    if (!noting) { QTimer::singleShot(300, this, &PresenterApplication::refocusAfterNote); }
+    updateEscapeShortcut();
+    updatePointerArea();
+  });
 
   // Create qml overlay window component
   m_windowQmlComponent = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/main.qml")), m_qmlEngine);
@@ -244,13 +290,55 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
 
   setupNotifications();
 
+  // Monitors that report the same serial number can only be told apart by their connector. They
+  // are noted as soon as they are connected: once one of them is gone, the other looks unique.
+  const auto noteTwins = [this]() {
+    QSet<QString> seen;
+    for (const auto screen : screens()) {
+      const auto identity = monitorIdentity(screen);
+      if (identity.isEmpty()) { continue; }
+      if (seen.contains(identity)) { m_twinMonitors.insert(identity); }
+      seen.insert(identity);
+    }
+  };
+  noteTwins();
+  connect(this, &PresenterApplication::screenAdded, this, noteTwins);
+
+  const auto restartHighlighter = [this]() { // one window per screen: create them again
+    if (m_highlighterWindows.isEmpty() && !m_highlighter->hasSetAside() && !m_highlighting) {
+      return;
+    }
+    followScreens(); // the remaining screens may have moved
+    // A note being typed is continued in the new windows.
+    const bool noting = m_highlighter->noting();
+    const auto draft = m_highlighter->property("draft").toString();
+    m_highlighter->cancelNote();
+    removeHighlighterWindows();
+    if (m_highlighting || noting || m_highlighter->rowCount() > 0) { createHighlighterWindows(); }
+    setHighlighterWindowsActive(m_highlighting);
+    if (noting && !m_highlighterWindows.isEmpty()) { m_highlighter->startNote(draft); }
+  };
+  connect(this, &PresenterApplication::screenAdded, this, restartHighlighter);
+  connect(this, &PresenterApplication::screenRemoved, this, restartHighlighter);
+
+  // Moving or resizing screens: queued, so that all of them have their new geometry.
+  connect(this, &PresenterApplication::screenLayoutChanged, this, [this]() {
+    if (std::exchange(m_followScreensPending, true)) { return; }
+    QTimer::singleShot(0, this, [this]() {
+      m_followScreensPending = false;
+      followScreens();
+    });
+  });
   connect(this, &PresenterApplication::aboutToQuit, this, [this](){
+    if (m_escapeAction) { KGlobalAccel::self()->removeAllShortcuts(m_escapeAction); }
     delete m_autoPresentation; // unloads the KWin script
     m_autoPresentation = nullptr;
     m_linuxDesktop->setShakeCursorEffectSuppressed(false);
     for (const auto window : m_overlayWindows) { delete window; }
     m_overlayWindows.clear();
     m_screenWindowMap.clear();
+    for (const auto window : m_highlighterWindows) { delete window; }
+    m_highlighterWindows.clear();
   });
 
   // Setup the spotlight connections.
@@ -290,7 +378,8 @@ void PresenterApplication::setupSpotlight()
   [this](bool active)
   {
     if (active) { updatePointerArea(); }
-    if (active && m_spotlight->overlayShown() && m_areaSelectors.isEmpty())
+    if (active && m_spotlight->overlayShown() && m_areaSelectors.isEmpty()
+        && !highlighterEnabled() && !m_highlighter->noting())
     {
       QScreen* const cursorScreen = screenAtCursorPos();
       if (!m_settings->overlayOnAllScreens()) {
@@ -400,6 +489,18 @@ void PresenterApplication::setupGlobalShortcuts()
       m_settings->setOverlayDisabled(disable);
       if (disable) { m_spotlight->setSpotActive(false); }
     });
+  addAction(
+    QStringLiteral("toggle_highlighter"), i18n("Enable/Disable Highlighter"),
+    QStringLiteral("draw-highlight"),
+    [this]() { setHighlighterEnabled(!highlighterEnabled()); });
+  addAction(
+    QStringLiteral("clear_highlighter"), i18n("Remove All Drawings and Notes"),
+    QStringLiteral("edit-clear-all"),
+    [this]() { clearHighlighter(); });
+  addAction(
+    QStringLiteral("add_text_note"), i18n("Add Text Note"),
+    QStringLiteral("draw-text"),
+    [this]() { startTextNote(); });
   addAction(
     QStringLiteral("show_preferences"), i18n("Show Preferences"),
     QStringLiteral("configure"),
@@ -540,6 +641,8 @@ QWindow* PresenterApplication::createOverlayWindow()
 // -------------------------------------------------------------------------------------------------
 void PresenterApplication::reportActiveWindow(const QString& windowClass, bool fullScreen)
 {
+  // While a note is typed our own window has the focus: that is no change of application.
+  if (m_highlighter && m_highlighter->noting()) { return; }
   if (m_autoPresentation) { m_autoPresentation->reportActiveWindow(windowClass, fullScreen); }
 }
 
@@ -547,6 +650,8 @@ void PresenterApplication::reportActiveWindow(const QString& windowClass, bool f
 void PresenterApplication::selectPreviewArea()
 {
   if (!m_areaSelectors.isEmpty()) { return; }
+  m_highlighter->cancelNote(); // both would cover the selection
+  setHighlighterEnabled(false);
 
   auto* component = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/areaselect.qml")), m_qmlEngine);
   if (component->status() != QQmlComponent::Status::Ready) {
@@ -587,6 +692,201 @@ void PresenterApplication::selectPreviewArea()
     window->show();
   }
   component->deleteLater();
+}
+
+// -------------------------------------------------------------------------------------------------
+// Esc ends the highlighter. Its windows do not take the keyboard, so Esc is grabbed globally, only
+// while drawing: a note being typed handles it itself.
+void PresenterApplication::updateEscapeShortcut()
+{
+  const bool grab = m_highlighting && !m_highlighter->noting();
+  if (grab == (m_escapeAction != nullptr)) { return; }
+  if (!grab) {
+    KGlobalAccel::self()->removeAllShortcuts(m_escapeAction);
+    delete m_escapeAction;
+    m_escapeAction = nullptr;
+    return;
+  }
+  m_escapeAction = new QAction(i18n("End Highlighter"), this);
+  m_escapeAction->setObjectName(QStringLiteral("end_highlighter"));
+  connect(m_escapeAction, &QAction::triggered, this, [this]() { setHighlighterEnabled(false); });
+  KGlobalAccel::self()->setShortcut(m_escapeAction, {QKeySequence(Qt::Key_Escape)},
+                                    KGlobalAccel::NoAutoloading);
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::setHighlighterEnabled(bool enable)
+{
+  if (!m_qmlEngine) { return; }
+  if (!enable) { m_highlighter->cancelNote(); } // also without the highlighter
+  if (enable == m_highlighting) { return; }
+
+  if (!enable) {
+    m_highlighter->end();
+    m_highlighting = false;
+    m_highlighterExitButton = false;
+    m_spotlight->setHighlighting(false);
+    setHighlighterWindowsActive(false);
+    // Without drawings there is nothing to show. As with the overlay: click through and a normal
+    // cursor first, then the windows can go.
+    if (m_highlighter->rowCount() == 0) { removeHighlighterWindows(); }
+    updateEscapeShortcut();
+    updatePointerArea();
+    return;
+  }
+
+  if (!m_areaSelectors.isEmpty()) { return; }
+  if (m_highlighterWindows.isEmpty()) { createHighlighterWindows(); }
+  if (m_highlighterWindows.isEmpty()) { return; }
+
+  m_highlighting = true;
+  setHighlighterWindowsActive(true);
+  m_spotlight->setHighlighting(true);
+  m_spotlight->setSpotActive(false);
+  updateEscapeShortcut();
+  updatePointerArea();
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::startHighlighterWithExitButton()
+{
+  if (m_highlighting) { return; }
+  m_highlighterExitButton = true;
+  setHighlighterEnabled(true);
+  if (!m_highlighting) { m_highlighterExitButton = false; }
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::clearHighlighter()
+{
+  m_highlighter->clear();
+  if (!m_highlighting && !m_highlighter->noting()) { removeHighlighterWindows(); }
+}
+
+// -------------------------------------------------------------------------------------------------
+// The windows take the pointer only while the highlighter is on.
+void PresenterApplication::setHighlighterWindowsActive(bool active)
+{
+  for (const auto window : m_highlighterWindows) {
+    window->setProperty("active", active);
+    window->setProperty("exitButton", m_highlighting && m_highlighterExitButton);
+    window->setFlag(Qt::WindowTransparentForInput, !active);
+    window->requestUpdate();
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::removeHighlighterWindows()
+{
+  for (const auto window : m_highlighterWindows) {
+    QTimer::singleShot(200, window, [window]() { window->deleteLater(); });
+  }
+  m_highlighterWindows.clear();
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::createHighlighterWindows()
+{
+  auto* component = new QQmlComponent(m_qmlEngine, QUrl(QStringLiteral("qrc:/highlighter.qml")), m_qmlEngine);
+  if (component->status() != QQmlComponent::Status::Ready) {
+    qCWarning(PRESENTER_MAIN_LOG).noquote() << component->errorString();
+    component->deleteLater();
+    return;
+  }
+
+  for (const auto screen : screens())
+  {
+    auto* window = qobject_cast<QWindow*>(component->create());
+    if (!window) { continue; }
+    window->setProperty("screenOrigin", screen->geometry().topLeft());
+    window->setProperty("screenName", screen->name());
+    window->setProperty("screenGeometry", screen->geometry());
+    window->setProperty("screenIdentity", monitorIdentity(screen));
+    window->setScreen(screen);
+
+    auto layerWindow = LayerShellQt::Window::get(window);
+    layerWindow->setScope(QStringLiteral("swiftpoint-presenter-highlighter"));
+    layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
+    auto anchors = LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop};
+    anchors.setFlag(LayerShellQt::Window::AnchorBottom);
+    anchors.setFlag(LayerShellQt::Window::AnchorLeft);
+    anchors.setFlag(LayerShellQt::Window::AnchorRight);
+    layerWindow->setAnchors(anchors);
+    layerWindow->setExclusiveZone(-1);
+    layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    layerWindow->setActivateOnShow(false);
+    layerWindow->setScreen(screen);
+
+    m_highlighterWindows.push_back(window);
+    window->setGeometry(screen->geometry());
+    window->show();
+  }
+  component->deleteLater();
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::followScreens()
+{
+  // What was drawn on a screen stays on it.
+  QList<std::pair<QRect, QPoint>> moves;
+  QList<QRect> remaining; // old areas of the screens that are still there
+  QList<const QWindow*> removed; // windows of screens that are gone
+  for (const auto window : m_highlighterWindows) {
+    const auto name = window->property("screenName").toString();
+    const auto before = window->property("screenGeometry").toRect();
+    const auto all = screens();
+    const auto it = std::find_if(all.cbegin(), all.cend(),
+      [&name](const QScreen* screen) { return screen->name() == name; });
+    if (it == all.cend()) {
+      removed.push_back(window);
+      continue;
+    }
+    remaining.push_back(before);
+    moves.push_back({before, (*it)->geometry().topLeft() - before.topLeft()});
+    window->setProperty("screenGeometry", (*it)->geometry());
+    window->setProperty("screenOrigin", (*it)->geometry().topLeft());
+  }
+  // Before the others move into their place.
+  for (const auto window : removed) {
+    const auto identity = window->property("screenIdentity").toString();
+    m_highlighter->setAside(window->property("screenName").toString(), identity,
+                            window->property("screenGeometry").toRect(), remaining,
+                            m_twinMonitors.contains(identity));
+  }
+  m_highlighter->moveScreens(moves);
+  for (const auto screen : screens()) {
+    m_highlighter->restore(screen->name(), monitorIdentity(screen), screen->geometry().topLeft());
+  }
+
+  for (const auto window : m_previewFrames) {
+    if (window->screen()) {
+      window->setProperty("screenOrigin", window->screen()->geometry().topLeft());
+    }
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::startTextNote()
+{
+  if (!m_qmlEngine || !m_areaSelectors.isEmpty() || m_highlighter->noting()
+      || m_notePending) { return; }
+  // First remember the active window, to give it the focus back afterwards.
+  m_notePending = true;
+  runKWinScript(QStringLiteral("remember"), QStringLiteral(
+    "const w = workspace.activeWindow;\n"
+    "callDBus('org.swiftpoint.Presenter', '/org/swiftpoint/Presenter/Control',\n"
+    "         'org.swiftpoint.Presenter', 'NoteFocus',\n"
+    "         w && !(w.pid === %1 && w.skipTaskbar) ? String(w.internalId) : '');\n"));
+  QTimer::singleShot(300, this, [this]() { beginTextNote({}); }); // if the script cannot report
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::beginTextNote(const QString& activeWindow)
+{
+  if (!activeWindow.isEmpty()) { m_focusBeforeNote = activeWindow; }
+  if (!std::exchange(m_notePending, false) || !m_areaSelectors.isEmpty()) { return; }
+  if (m_highlighterWindows.isEmpty()) { createHighlighterWindows(); }
+  if (!m_highlighterWindows.isEmpty()) { m_highlighter->startNote(); }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -722,6 +1022,49 @@ void PresenterApplication::closeAreaSelection()
   if (m_restoreDialog) { showAndActivate(m_dialog.get()); }
 }
 
+namespace {
+QDBusMessage kwinScripting(const QString& method, const QVariantList& arguments)
+{
+  auto message = QDBusMessage::createMethodCall(
+    QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
+    QStringLiteral("org.kde.kwin.Scripting"), method);
+  message.setArguments(arguments);
+  return QDBusConnection::sessionBus().call(message);
+}
+} // namespace
+
+// -------------------------------------------------------------------------------------------------
+// Runs a one-shot KWin script, "%1" in it stands for our process id.
+void PresenterApplication::runKWinScript(const QString& name, const QString& code)
+{
+  const QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
+  dir.mkpath(QStringLiteral("."));
+  QFile script(dir.filePath(name + QStringLiteral(".js"))); // KWin needs a file on disk
+  if (!script.open(QIODevice::WriteOnly | QIODevice::Truncate)) { return; }
+  script.write(code.arg(applicationPid()).toUtf8());
+  script.close();
+  const auto scriptName = QStringLiteral("swiftpoint-presenter-") + name;
+  kwinScripting(QStringLiteral("unloadScript"), {scriptName});
+  kwinScripting(QStringLiteral("loadScript"), {script.fileName(), scriptName});
+  kwinScripting(QStringLiteral("start"), {});
+}
+
+// -------------------------------------------------------------------------------------------------
+// After a note: activate the window that was active before. Our overlay would stay the active one.
+void PresenterApplication::refocusAfterNote()
+{
+  const auto id = QUuid(m_focusBeforeNote);
+  if (id.isNull() || m_highlighter->noting() || !m_areaSelectors.isEmpty()) { return; }
+  runKWinScript(QStringLiteral("refocus"), QStringLiteral(
+    "const active = workspace.activeWindow;\n"
+    // Not if something else was activated meanwhile.
+    "if (!active || (active.pid === %1 && active.skipTaskbar)) {\n"
+    "    const previous = workspace.windowList().find(w => String(w.internalId) === '")
+    + id.toString() + QStringLiteral("');\n"
+    "    if (previous) workspace.activeWindow = previous;\n"
+    "}\n"));
+}
+
 // -------------------------------------------------------------------------------------------------
 void PresenterApplication::spotlightWindowClicked()
 {
@@ -775,7 +1118,8 @@ void PresenterApplication::updatePointerArea()
   if (m_settings->mirrorEnabled() && m_settings->mirrorKeepInside() && !activeWindow()
       && (!m_settings->mirrorAutoEnabled()
           || (m_autoPresentation && m_autoPresentation->appInForeground()))
-      && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty())
+      && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty()
+      && !highlighterEnabled() && !m_highlighter->noting())
   {
     // Only if the area is on a screen at all, otherwise the pointer could never reach it.
     const auto currentScreens = screens();
@@ -860,6 +1204,7 @@ void PresenterApplication::setupScreenOverlays()
     disconnect(screen, nullptr, this, nullptr);
     connect(screen, &QScreen::geometryChanged, this, [this, screen]()
     {
+      emit screenLayoutChanged();
       if (m_settings->overlayOnAllScreens())
       {
         const auto it = m_screenWindowMap.find(screen);
@@ -998,6 +1343,17 @@ void PresenterApplication::applyCommand(const QString& command)
                             || cmdValue.toLower() == "true");
       qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command spot = %1").arg(active);
       m_spotlight->setSpotActive(active);
+    }
+  }
+  else if (cmdKey == "highlighter")
+  {
+    const auto value = cmdValue.toLower();
+    qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command highlighter = %1").arg(value);
+    if (value == "note") { startTextNote(); }
+    else if (value == "clear") { clearHighlighter(); }
+    else if (!value.isEmpty()) {
+      setHighlighterEnabled(value == "toggle" ? !highlighterEnabled()
+                            : value == "on" || value == "1" || value == "true");
     }
   }
   else if (cmdKey == "settings" || cmdKey == "preferences")

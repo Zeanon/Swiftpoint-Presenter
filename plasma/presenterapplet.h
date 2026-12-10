@@ -70,6 +70,9 @@ public:
   Q_INVOKABLE void restartTimer();
   Q_INVOKABLE void resetTimer();
   Q_INVOKABLE void setTimerDurationSeconds(int seconds);
+  Q_INVOKABLE void startHighlighter();
+  Q_INVOKABLE void addTextNote();
+  Q_INVOKABLE void clearHighlighter();
   Q_INVOKABLE void showPreferences();
   Q_INVOKABLE void showAbout();
   Q_INVOKABLE void quitPresenter();

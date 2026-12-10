@@ -61,6 +61,9 @@
     </method>
     <method name="SelectPreviewArea"/>
     <method name="DetectPreviewArea"/>
+    <method name="NoteFocus">
+      <arg name="window" type="s" direction="in"/>
+    </method>
     <method name="ReportActiveWindow">
       <arg name="windowClass" type="s" direction="in"/>
       <arg name="fullScreen" type="b" direction="in"/>
@@ -81,6 +84,9 @@
     <method name="SetTimerDurationSeconds">
       <arg name="seconds" type="i" direction="in"/>
     </method>
+    <method name="StartHighlighter"/>
+    <method name="AddTextNote"/>
+    <method name="ClearHighlighter"/>
     <method name="ShowPreferences"/>
     <method name="ShowAbout"/>
     <method name="ApplyCommands">

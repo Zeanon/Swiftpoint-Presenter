@@ -354,6 +354,7 @@ namespace {
         print() << "  preset=NAME              " << i18n("Set a preset.");
         print() << "  spot.size.adjust=[+|-]N  " << i18n("Increase or decrease spot size by N.");
       }
+      print() << "  highlighter=[on|off|toggle|note|clear] " << i18n("Turn the highlighter on/off or toggle, type a note or remove all drawings.");
       print() << "  settings=[show|hide]     " << i18n("Show/hide preferences dialog.");
       if (fullHelp) {
         print() << "  preset=NAME              " << i18n("Set a preset.");

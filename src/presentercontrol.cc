@@ -309,6 +309,11 @@ void PresenterControl::ReportActiveWindow(const QString& windowClass, bool fullS
   m_application->reportActiveWindow(windowClass, fullScreen);
 }
 
+void PresenterControl::NoteFocus(const QString& window)
+{
+  m_application->beginTextNote(window);
+}
+
 QVariantMap PresenterControl::presentationSettings() const
 {
   // The first entry resets the presentation screen.
@@ -448,6 +453,22 @@ void PresenterControl::loadNextPreset()
 void PresenterControl::loadPreviousPreset()
 {
   loadRelativePreset(-1);
+}
+
+// Started from the applet: the highlighter covers the panel, so it gets a button to end it.
+void PresenterControl::StartHighlighter()
+{
+  m_application->startHighlighterWithExitButton();
+}
+
+void PresenterControl::AddTextNote()
+{
+  m_application->startTextNote();
+}
+
+void PresenterControl::ClearHighlighter()
+{
+  m_application->clearHighlighter();
 }
 
 void PresenterControl::ShowPreferences()

@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QPointer>
+#include <QSet>
 
 #include <map>
 #include <memory>
@@ -16,8 +17,10 @@ class KDBusService;
 class LinuxDesktop;
 class PreferencesDialog;
 class PresentationTimer;
+class QAction;
 class PresenterControl;
 class AutoPresentation;
+class Highlighter;
 class QQmlApplicationEngine;
 class QQmlComponent;
 class Settings;
@@ -51,12 +54,23 @@ public:
   int startupExitCode() const { return m_startupExitCode; }
   bool overlayVisible() const { return m_overlayVisible; }
   void activate();
+  /// The highlighter is independent of the spotlight overlay and its presets.
+  bool highlighterEnabled() const { return m_highlighting; }
+  /// Drawings stay on the screen while it is off, until they are erased or cleared.
+  void setHighlighterEnabled(bool enable);
+  Q_INVOKABLE void endHighlighter() { setHighlighterEnabled(false); }
+  /// With a button on the screen that switches the highlighter off again.
+  void startHighlighterWithExitButton();
+  void clearHighlighter();
+  /// Type a text note next to the pointer; switches the highlighter on if needed.
+  void startTextNote();
   void applyCommands(const QStringList& commands);
   void reportActiveWindow(const QString& windowClass, bool fullScreen);
 
 signals:
   /// Preview frame, detection result or recently used applications changed.
   void presentationStateChanged();
+  void screenLayoutChanged(); //!< a screen was moved or resized
   void previewFrameShownChanged(bool shown);
   void overlayVisibleChanged(bool visible);
   void currentSpotScreenChanged(quint64 screen);
@@ -71,6 +85,10 @@ public slots:
   void selectPreviewArea();
   void showPreviewFrame(bool show);
   void detectPreviewArea(int attempts = 1);
+  void updateEscapeShortcut();
+  void refocusAfterNote();
+  void runKWinScript(const QString& name, const QString& code);
+  void beginTextNote(const QString& activeWindow);
   void setDetectionState(const QString& state);
   void previewAreaSelected(int x, int y, int width, int height);
   void closeAreaSelection();
@@ -85,6 +103,10 @@ private:
   void setScreenForCursorPos();
   QScreen* screenAtCursorPos() const;
   QWindow* createOverlayWindow();
+  void createHighlighterWindows();
+  void followScreens(); //!< adjusts drawings, notes and frames to moved screens
+  void removeHighlighterWindows();
+  void setHighlighterWindowsActive(bool active);
   void updateOverlayWindow(QWindow* window, QScreen* screen);
   void setupScreenOverlays();
   quint64 currentSpotScreen() const;
@@ -118,7 +140,16 @@ private:
   QList<QWindow*> m_overlayWindows;
   QList<QWindow*> m_areaSelectors; // open while the preview area is selected
   bool m_restoreDialog = false;
+  bool m_followScreensPending = false;
+  QAction* m_escapeAction = nullptr; // global Esc while the highlighter is on
+  bool m_notePending = false;
+  QString m_focusBeforeNote; // window id
+  QSet<QString> m_twinMonitors; // identities that more than one monitor reported
   QList<QWindow*> m_previewFrames; // frame around the preview area, if it is shown
+  Highlighter* m_highlighter = nullptr;
+  QList<QWindow*> m_highlighterWindows; // one per screen while it is on or something is drawn
+  bool m_highlighting = false;
+  bool m_highlighterExitButton = false;
   bool m_detecting = false;
   QString m_detectionState; // result of the last preview detection: "", searching, found, notfound
   AutoPresentation* m_autoPresentation = nullptr;

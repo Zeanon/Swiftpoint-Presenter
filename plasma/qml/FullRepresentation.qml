@@ -392,6 +392,60 @@ PlasmaExtras.Representation {
                 }
             }
 
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents3.Label {
+                        text: i18n("Highlighter")
+                        font.bold: true
+                    }
+
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents3.Button {
+                        Layout.fillWidth: true
+                        enabled: root.backend && root.backend.serviceAvailable
+                        text: i18n("Draw")
+                        icon.name: "draw-highlight"
+                        onClicked: {
+                            root.plasmoidItem.expanded = false;
+                            root.backend.startHighlighter();
+                        }
+                    }
+
+                    PlasmaComponents3.Button {
+                        Layout.fillWidth: true
+                        enabled: root.backend && root.backend.serviceAvailable
+                        text: i18n("Text Note")
+                        icon.name: "draw-text"
+                        onClicked: {
+                            root.plasmoidItem.expanded = false;
+                            root.backend.addTextNote();
+                        }
+                    }
+
+                    PlasmaComponents3.Button {
+                        Layout.fillWidth: true
+                        enabled: root.backend && root.backend.serviceAvailable
+                        text: i18n("Remove All")
+                        icon.name: "edit-clear-all"
+                        onClicked: root.backend.clearHighlighter()
+                    }
+                }
+            }
+
             PresentationSettings {
                 Layout.fillWidth: true
                 Layout.bottomMargin: Kirigami.Units.largeSpacing

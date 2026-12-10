@@ -35,6 +35,8 @@ namespace {
   uint16_t backReplacedBy = 0;    // so that its release is replaced too
   uint16_t swallowedKey = 0;      // swallowed button press: swallow its release too
 
+  bool erasing = false; // highlighter: the right button is down for the held back button
+
   // Button events that wait for the overlay to disappear, see below.
   bool delayingClicks = false;
   std::vector<std::pair<DeviceId, std::vector<input_event>>> delayedClicks;
@@ -188,6 +190,31 @@ void Spotlight::setSpotActive(bool active)
 }
 
 // -------------------------------------------------------------------------------------------------
+void Spotlight::setErasing(bool pressed)
+{
+  if (erasing == pressed) { return; }
+  erasing = pressed;
+  if (!m_virtualMouseDevice) { return; }
+  input_event events[2] = {};
+  events[0].type = EV_KEY;
+  events[0].code = BTN_RIGHT;
+  events[0].value = pressed ? 1 : 0;
+  events[1].type = EV_SYN;
+  events[1].code = SYN_REPORT;
+  m_virtualMouseDevice->emitEvents(events, 2);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Spotlight::setHighlighting(bool highlighting)
+{
+  m_highlighting = highlighting;
+  heldButtonPreset = false;
+  setErasing(false); // the button must not stay down
+  swallowedKey = 0;
+  frontReplacedBy = backReplacedBy = 0;
+}
+
+// -------------------------------------------------------------------------------------------------
 void Spotlight::showOnRequest()
 {
   m_shownOnRequest = true;
@@ -298,6 +325,9 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
       dc_it = m_deviceConnections.erase(dc_it);
       setSpotActive(false); // no button can end an overlay that is kept anymore
       heldButtonPreset = false;
+      setErasing(false); // nor release a held button
+      swallowedKey = 0; // its release will not come, the one of the next press must pass
+      frontReplacedBy = backReplacedBy = 0;
     }
     else {
       ++dc_it;
@@ -425,7 +455,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         // Right after a short press ended the overlay, a movement of the hand must not bring
         // it back.
         constexpr qint64 tapQuietMs = 400;
-        if (!spotActive() && !(tappedAt.isValid() && tappedAt.elapsed() < tapQuietMs))
+        if (!m_highlighting && !spotActive() && !(tappedAt.isValid() && tappedAt.elapsed() < tapQuietMs))
         {
           setSpotActive(true);
 
@@ -474,7 +504,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         }
         // Scale the pointer movement (cursor speed while the overlay is enabled). The fractional
         // part is carried over to the next event, so slow movements are not lost.
-        const int speed = m_settings->overlayDisabled() ? 100 : m_settings->deviceCursorSpeed(deviceId);
+        const int speed = (m_settings->overlayDisabled() && !m_highlighting) ? 100 : m_settings->deviceCursorSpeed(deviceId);
         if (speed != 100)
         {
           static double remainderX = 0.0, remainderY = 0.0;
@@ -520,7 +550,26 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           { KEY_P, DeviceButton::Middle }, { KEY_L, DeviceButton::Back }, { KEY_A, DeviceButton::Front },
         };
 
-        // While the middle or back button is held the ProPoint also sends a left button press.
+        if (m_highlighting)
+        { // Held, the middle button sends Ctrl+P and a left button press, which draws. The back
+          // button only sends Ctrl+L: press the right button for it, which erases, until the
+          // Ctrl+A of the release. The keys are dropped.
+          if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_P)
+              || isCtrlKeyPress(buf.data(), buf.pos(), KEY_L)
+              || isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) {
+            if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_L)) { setErasing(true); }
+            else if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) { setErasing(false); }
+            buf.reset();
+            continue;
+          }
+          if (const auto dc = deviceConnection(deviceId)) {
+            dc->forwardEvents(buf.data(), buf.pos());
+          }
+          buf.reset();
+          continue;
+        }
+
+        // While the middle button is held the ProPoint also sends a left button press.
         // Forwarded, it would start a drag and the compositor would keep the pointer focus on the
         // window below, so the overlay would not follow the pointer. Swallow it with its release.
         if (heldButtonPreset)

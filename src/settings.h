@@ -138,6 +138,14 @@ class Settings : public QObject
   Q_PROPERTY(bool zoomEnabled READ zoomEnabled WRITE setZoomEnabled NOTIFY zoomEnabledChanged)
   Q_PROPERTY(double zoomFactor READ zoomFactor WRITE setZoomFactor NOTIFY zoomFactorChanged)
   Q_PROPERTY(QString zoomMode READ zoomMode WRITE setZoomMode NOTIFY zoomModeChanged)
+  Q_PROPERTY(QColor highlighterColor READ highlighterColor NOTIFY highlighterChanged)
+  Q_PROPERTY(int highlighterWidth READ highlighterWidth NOTIFY highlighterChanged)
+  Q_PROPERTY(double highlighterOpacity READ highlighterOpacity NOTIFY highlighterChanged)
+  Q_PROPERTY(int highlighterTextSize READ highlighterTextSize NOTIFY highlighterChanged)
+  Q_PROPERTY(QColor highlighterTextColor READ highlighterTextColor NOTIFY highlighterChanged)
+  Q_PROPERTY(double highlighterTextOpacity READ highlighterTextOpacity NOTIFY highlighterChanged)
+  Q_PROPERTY(QColor highlighterTextBackground READ highlighterTextBackground NOTIFY highlighterChanged)
+  Q_PROPERTY(QColor highlighterTextBorder READ highlighterTextBorder NOTIFY highlighterChanged)
   Q_PROPERTY(bool mirrorEnabled READ mirrorEnabled WRITE setMirrorEnabled NOTIFY mirrorEnabledChanged)
   Q_PROPERTY(QRect mirrorSourceRect READ mirrorSourceRect NOTIFY mirrorSourceRectChanged)
   Q_PROPERTY(QString mirrorTargetScreen READ mirrorTargetScreen NOTIFY mirrorTargetScreenChanged)
@@ -197,6 +205,27 @@ public:
   void setOverlayDisabled(bool disabled); // persisted, restored on the next start
   /// Presentation mode: the spot over the preview area (global coordinates, e.g. the slide in
   /// the presenter view) is shown at the matching position on the target screen.
+  QColor highlighterColor() const;
+  void setHighlighterColor(const QColor& color);
+  int highlighterWidth() const;
+  void setHighlighterWidth(int width);
+  double highlighterOpacity() const;
+  void setHighlighterOpacity(double opacity);
+  int highlighterTextSize() const;
+  void setHighlighterTextSize(int size);
+  QColor highlighterTextColor() const;
+  void setHighlighterTextColor(const QColor& color);
+  double highlighterTextOpacity() const;
+  void setHighlighterTextOpacity(double opacity);
+  QColor highlighterTextBackground() const;
+  void setHighlighterTextBackground(const QColor& color);
+  QColor highlighterTextBorder() const;
+  void setHighlighterTextBorder(const QColor& color);
+  void setHighlighterDefaults();
+  bool highlighterIsDefault() const;
+  void setTextNoteDefaults();
+  bool textNoteIsDefault() const;
+
   bool mirrorEnabled() const { return m_mirrorEnabled; }
   void setMirrorEnabled(bool enabled);
   QRect mirrorSourceRect() const { return m_mirrorSourceRect; }
@@ -379,6 +408,7 @@ signals:
   void zoomModeChanged(const QString& mode);
   void multiScreenOverlayEnabledChanged(bool enabled);
   void overlayDisabledChanged(bool disabled);
+  void highlighterChanged();
   void mirrorEnabledChanged(bool enabled);
   void mirrorSourceRectChanged(const QRect& rect);
   void mirrorTargetScreenChanged(const QString& screenName);

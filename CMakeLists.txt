@@ -51,6 +51,7 @@ add_executable(swiftpoint-presenter
   src/kwinscreencast.cc        src/kwinscreencast.h
   src/iconwidgets.cc           src/iconwidgets.h
   src/imageitem.cc             src/imageitem.h
+  src/highlighter.cc           src/highlighter.h
   src/preferencesdlg.cc        src/preferencesdlg.h
   src/presentationtimer.cc     src/presentationtimer.h
   src/autopresentation.cc      src/autopresentation.h

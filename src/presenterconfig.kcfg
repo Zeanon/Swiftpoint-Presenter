@@ -84,6 +84,38 @@
     <entry name="MultiScreenOverlay" key="multiScreenOverlay" type="Bool">
       <default>false</default>
     </entry>
+    <entry name="HighlighterColor" key="highlighterColor" type="Color">
+      <default>#ffd500</default>
+    </entry>
+    <entry name="HighlighterWidth" key="highlighterWidth" type="Int">
+      <default>8</default>
+      <min>2</min>
+      <max>60</max>
+    </entry>
+    <entry name="HighlighterOpacity" key="highlighterOpacity" type="Double">
+      <default>0.7</default>
+      <min>0.1</min>
+      <max>1.0</max>
+    </entry>
+    <entry name="HighlighterTextSize" key="highlighterTextSize" type="Int">
+      <default>28</default>
+      <min>10</min>
+      <max>120</max>
+    </entry>
+    <entry name="HighlighterTextColor" key="highlighterTextColor" type="Color">
+      <default>#ffd500</default>
+    </entry>
+    <entry name="HighlighterTextOpacity" key="highlighterTextOpacity" type="Double">
+      <default>1.0</default>
+      <min>0.1</min>
+      <max>1.0</max>
+    </entry>
+    <entry name="HighlighterTextBackground" key="highlighterTextBackground" type="Color">
+      <default>#00000000</default>
+    </entry>
+    <entry name="HighlighterTextBorder" key="highlighterTextBorder" type="Color">
+      <default>#00000000</default>
+    </entry>
     <entry name="MirrorEnabled" key="mirrorEnabled" type="Bool">
       <default>false</default>
     </entry>

@@ -93,6 +93,8 @@ private:
   void resetPresetCombo();
 
   QWidget* createPresentationPage(Settings* settings);
+  QWidget* createHighlighterPage(Settings* settings);
+  QWidget* createTextNotePage(Settings* settings);
   QWidget* createSettingsTabWidget(Settings* settings);
   QGroupBox* createShapeGroupBox(Settings* settings);
   QGroupBox* createSpotGroupBox(Settings* settings);
@@ -113,6 +115,8 @@ private:
   QLabel* m_detectionLabel = nullptr;
   QPushButton* m_frameButton = nullptr;
   QPushButton* m_presentationDefaults = nullptr;
+  QPushButton* m_highlighterDefaults = nullptr;
+  QPushButton* m_textNoteDefaults = nullptr;
   DevicesWidget* m_deviceswidget = nullptr;
   KShortcutsEditor* m_shortcutsEditor = nullptr;
   bool m_active = false;

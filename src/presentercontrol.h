@@ -76,6 +76,7 @@ public slots:
   void SetDeviceNotification(bool enabled);
   void SetSpotlightActive(bool active);
   void ReportActiveWindow(const QString& windowClass, bool fullScreen); // from the KWin script
+  void NoteFocus(const QString& window); // from the KWin script of a text note
   void SetPresentationSetting(const QString& key, const QDBusVariant& value);
   void SelectPreviewArea();
   void DetectPreviewArea();
@@ -85,6 +86,9 @@ public slots:
   void RestartTimer();
   void ResetTimer();
   void SetTimerDurationSeconds(int seconds);
+  void StartHighlighter();
+  void AddTextNote();
+  void ClearHighlighter();
   void ShowPreferences();
   void ShowAbout();
   void ApplyCommands(const QStringList& commands);

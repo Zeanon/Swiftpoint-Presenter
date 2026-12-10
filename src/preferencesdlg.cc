@@ -28,6 +28,7 @@
 #include <QScrollArea>
 #include <QGuiApplication>
 #include <QFormLayout>
+#include <QRegularExpression>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -114,6 +115,10 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
           QString(), false);
   const auto presentationPage = addPage(createPresentationPage(settings), i18n("Presentation"),
                                         QStringLiteral("view-presentation"), QString(), false);
+  const auto highlighterPage = addPage(createHighlighterPage(settings), i18n("Highlighter"),
+                                       QStringLiteral("draw-highlight"), QString(), false);
+  const auto textNotePage = addPage(createTextNotePage(settings), i18n("Text Notes"),
+                                    QStringLiteral("draw-text"), QString(), false);
   m_deviceswidget = new DevicesWidget(settings, spotlight, this);
   const auto devicesPage = addPage(m_deviceswidget, i18n("Devices"), QStringLiteral("input-mouse"),
                                    QString(), false);
@@ -134,18 +139,23 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   // The settings on these pages apply right away: only their own "Defaults" button is shown
   // there. A window without close button keeps the others: they are needed to get rid of it.
   const auto devicesDefaults = m_deviceswidget->defaultsButton();
-  for (const auto button : {m_presentationDefaults, devicesDefaults}) {
+  for (const auto button : {m_presentationDefaults, m_highlighterDefaults, m_textNoteDefaults,
+                            devicesDefaults}) {
     buttonBox()->addButton(button, QDialogButtonBox::ResetRole);
     button->hide();
   }
   connect(this, &KPageDialog::currentPageChanged, this,
-          [this, presentationPage, devicesPage, devicesDefaults](KPageWidgetItem* page) {
-    const bool immediate = page == presentationPage || page == devicesPage;
+          [=, this](KPageWidgetItem* page) {
+    const bool immediate = page == presentationPage || page == devicesPage
+                           || page == highlighterPage || page == textNotePage;
     m_presentationDefaults->setVisible(page == presentationPage);
+    m_highlighterDefaults->setVisible(page == highlighterPage);
+    m_textNoteDefaults->setVisible(page == textNotePage);
     devicesDefaults->setVisible(page == devicesPage);
     if (auto* button = buttonBox()->button(QDialogButtonBox::RestoreDefaults)) {
       // Look exactly like the button of the other pages.
-      for (const auto own : {m_presentationDefaults, devicesDefaults}) {
+      for (const auto own : {m_presentationDefaults, m_highlighterDefaults, m_textNoteDefaults,
+                             devicesDefaults}) {
         own->setText(button->text());
         own->setIcon(button->icon());
       }
@@ -233,6 +243,167 @@ QWidget* PreferencesDialog::createSettingsTabWidget(Settings* settings)
   mainVBox->addLayout(hbox);
 
   return widget;
+}
+
+// -------------------------------------------------------------------------------------------------
+QWidget* PreferencesDialog::createHighlighterPage(Settings* settings)
+{
+  const auto page = new QWidget(this);
+  const auto layout = new QFormLayout(page);
+
+  const auto color = new KColorButton(settings->highlighterColor(), page);
+  const auto width = new NoWheelSpinBox(page);
+  width->setRange(2, 60);
+  width->setSuffix(i18n(" px"));
+  width->setValue(settings->highlighterWidth());
+  const auto opacity = new NoWheelSpinBox(page);
+  opacity->setRange(10, 100);
+  opacity->setSingleStep(5);
+  opacity->setSuffix(i18n(" %"));
+  opacity->setValue(qRound(settings->highlighterOpacity() * 100));
+
+  layout->addRow(i18n("Color"), color);
+  layout->addRow(i18n("Line width"), width);
+  layout->addRow(i18n("Opacity"), opacity);
+  const auto hint = new QLabel(i18n("Switch the highlighter on and off with its global shortcut "
+                                    "(page Shortcuts). Drag with the left button to draw, with "
+                                    "the right button to erase. With the ProPoint hold the middle "
+                                    "button to draw and the back button to erase.\n\nDrawings stay when the "
+                                    "highlighter is switched off, until you erase them or use the "
+                                    "shortcut Remove All Drawings and Notes."), page);
+  hint->setWordWrap(true);
+  layout->addRow(hint);
+
+  connect(color, &KColorButton::changed, settings, &Settings::setHighlighterColor);
+  connect(width, &QSpinBox::valueChanged, settings, &Settings::setHighlighterWidth);
+  connect(opacity, &QSpinBox::valueChanged, settings,
+          [settings](int percent) { settings->setHighlighterOpacity(percent / 100.0); });
+  m_highlighterDefaults = new QPushButton(page);
+  KStandardGuiItem::assign(m_highlighterDefaults, KStandardGuiItem::Defaults);
+  connect(m_highlighterDefaults, &QPushButton::clicked, settings, &Settings::setHighlighterDefaults);
+
+  const auto update = [=, defaults = m_highlighterDefaults]() {
+    // Showing the settings must not write them back.
+    const QSignalBlocker blockers[] = {QSignalBlocker(color), QSignalBlocker(width),
+                                       QSignalBlocker(opacity)};
+    color->setColor(settings->highlighterColor());
+    width->setValue(settings->highlighterWidth());
+    opacity->setValue(qRound(settings->highlighterOpacity() * 100));
+    defaults->setEnabled(!settings->highlighterIsDefault());
+  };
+  update();
+  connect(settings, &Settings::highlighterChanged, page, update);
+  return page;
+}
+
+namespace {
+// A color button with the opacity of the color right of it.
+QHBoxLayout* colorRow(KColorButton* button, QSpinBox* opacity)
+{
+  const auto row = new QHBoxLayout;
+  row->addWidget(button);
+  row->addWidget(opacity);
+  row->addStretch();
+  return row;
+}
+
+QColor withoutAlpha(QColor color)
+{
+  color.setAlpha(255);
+  return color;
+}
+}
+
+// -------------------------------------------------------------------------------------------------
+QWidget* PreferencesDialog::createTextNotePage(Settings* settings)
+{
+  const auto page = new QWidget(this);
+  const auto layout = new QFormLayout(page);
+  layout->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint); // all color buttons alike
+
+  const auto color = new KColorButton(settings->highlighterTextColor(), page);
+  const auto opacity = new NoWheelSpinBox(page);
+  opacity->setRange(10, 100);
+  opacity->setSingleStep(5);
+  opacity->setSuffix(i18n(" %"));
+  const auto background = new KColorButton(withoutAlpha(settings->highlighterTextBackground()), page);
+  const auto backgroundOpacity = new NoWheelSpinBox(page);
+  backgroundOpacity->setRange(0, 100);
+  backgroundOpacity->setSingleStep(5);
+  backgroundOpacity->setSuffix(i18n(" %"));
+  const auto border = new KColorButton(withoutAlpha(settings->highlighterTextBorder()), page);
+  const auto borderOpacity = new NoWheelSpinBox(page);
+  borderOpacity->setRange(0, 100);
+  borderOpacity->setSingleStep(5);
+  borderOpacity->setSuffix(i18n(" %"));
+  const auto size = new NoWheelSpinBox(page);
+  size->setRange(10, 120);
+  size->setSuffix(i18n(" px"));
+
+  layout->addRow(i18n("Text color"), color);
+  layout->addRow(i18n("Background color"), colorRow(background, backgroundOpacity));
+  layout->addRow(i18n("Border color"), colorRow(border, borderOpacity));
+  layout->addRow(i18n("Opacity"), opacity);
+  layout->addRow(i18n("Text size"), size);
+  const auto hint = new QLabel(i18n("The global shortcut Add Text Note (page Shortcuts) opens a "
+                                    "note next to the pointer. Type it and click to place it; Esc "
+                                    "drops it. To remove a placed note, erase it with the "
+                                    "highlighter or use the shortcut Remove All Drawings and "
+                                    "Notes.\n\nBackground and border are drawn as a box with round "
+                                    "corners; at 0 % they are left out."), page);
+  hint->setWordWrap(true);
+  layout->addRow(hint);
+
+  // Background and border keep their opacity in the alpha channel of the color.
+  m_textNoteDefaults = new QPushButton(page);
+  KStandardGuiItem::assign(m_textNoteDefaults, KStandardGuiItem::Defaults);
+  connect(m_textNoteDefaults, &QPushButton::clicked, settings, &Settings::setTextNoteDefaults);
+
+  const auto update = [=, defaults = m_textNoteDefaults]() {
+    // Showing the settings must not write them back: a color button would otherwise store
+    // its color with the opacity that is still shown.
+    const QSignalBlocker blockers[] = {
+      QSignalBlocker(color), QSignalBlocker(opacity), QSignalBlocker(background),
+      QSignalBlocker(backgroundOpacity), QSignalBlocker(border), QSignalBlocker(borderOpacity),
+      QSignalBlocker(size)};
+    defaults->setEnabled(!settings->textNoteIsDefault());
+    const auto percent = [](const QColor& c) { return qRound(c.alphaF() * 100); };
+    color->setColor(settings->highlighterTextColor());
+    opacity->setValue(qRound(settings->highlighterTextOpacity() * 100));
+    background->setColor(withoutAlpha(settings->highlighterTextBackground()));
+    backgroundOpacity->setValue(percent(settings->highlighterTextBackground()));
+    border->setColor(withoutAlpha(settings->highlighterTextBorder()));
+    borderOpacity->setValue(percent(settings->highlighterTextBorder()));
+    size->setValue(settings->highlighterTextSize());
+  };
+  update();
+
+  const auto withOpacity = [](QColor c, int percent) {
+    c.setAlpha(qRound(percent * 2.55));
+    return c;
+  };
+  connect(color, &KColorButton::changed, settings, &Settings::setHighlighterTextColor);
+  connect(opacity, &QSpinBox::valueChanged, settings,
+          [settings](int percent) { settings->setHighlighterTextOpacity(percent / 100.0); });
+  connect(background, &KColorButton::changed, settings,
+          [settings, backgroundOpacity, withOpacity](const QColor& c) {
+    settings->setHighlighterTextBackground(withOpacity(c, backgroundOpacity->value()));
+  });
+  connect(backgroundOpacity, &QSpinBox::valueChanged, settings,
+          [settings, background, withOpacity](int percent) {
+    settings->setHighlighterTextBackground(withOpacity(background->color(), percent));
+  });
+  connect(border, &KColorButton::changed, settings,
+          [settings, borderOpacity, withOpacity](const QColor& c) {
+    settings->setHighlighterTextBorder(withOpacity(c, borderOpacity->value()));
+  });
+  connect(borderOpacity, &QSpinBox::valueChanged, settings,
+          [settings, border, withOpacity](int percent) {
+    settings->setHighlighterTextBorder(withOpacity(border->color(), percent));
+  });
+  connect(size, &QSpinBox::valueChanged, settings, &Settings::setHighlighterTextSize);
+  connect(settings, &Settings::highlighterChanged, page, update);
+  return page;
 }
 
 // -------------------------------------------------------------------------------------------------

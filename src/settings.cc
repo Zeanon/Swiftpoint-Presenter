@@ -1296,6 +1296,148 @@ void Settings::setMirrorAutoAppCondition(const QString& name, const QString& con
 }
 
 // -------------------------------------------------------------------------------------------------
+QColor Settings::highlighterColor() const { return m_config->highlighterColor(); }
+int Settings::highlighterWidth() const { return m_config->highlighterWidth(); }
+double Settings::highlighterOpacity() const { return m_config->highlighterOpacity(); }
+int Settings::highlighterTextSize() const { return m_config->highlighterTextSize(); }
+QColor Settings::highlighterTextColor() const { return m_config->highlighterTextColor(); }
+double Settings::highlighterTextOpacity() const { return m_config->highlighterTextOpacity(); }
+QColor Settings::highlighterTextBackground() const { return m_config->highlighterTextBackground(); }
+QColor Settings::highlighterTextBorder() const { return m_config->highlighterTextBorder(); }
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterTextBackground(const QColor& color)
+{
+  if (highlighterTextBackground() == color) { return; }
+  m_config->setHighlighterTextBackground(color);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterTextBorder(const QColor& color)
+{
+  if (highlighterTextBorder() == color) { return; }
+  m_config->setHighlighterTextBorder(color);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterTextColor(const QColor& color)
+{
+  if (highlighterTextColor() == color) { return; }
+  m_config->setHighlighterTextColor(color);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterTextOpacity(double opacity)
+{
+  if (qFuzzyCompare(highlighterTextOpacity(), opacity)) { return; }
+  m_config->setHighlighterTextOpacity(opacity);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterTextSize(int size)
+{
+  if (highlighterTextSize() == size) { return; }
+  m_config->setHighlighterTextSize(size);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterColor(const QColor& color)
+{
+  if (highlighterColor() == color) { return; }
+  m_config->setHighlighterColor(color);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterWidth(int width)
+{
+  if (highlighterWidth() == width) { return; }
+  m_config->setHighlighterWidth(width);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterOpacity(double opacity)
+{
+  if (qFuzzyCompare(highlighterOpacity(), opacity)) { return; }
+  m_config->setHighlighterOpacity(opacity);
+  save();
+  emit highlighterChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterDefaults()
+{
+  m_config->useDefaults(true);
+  const auto color = m_config->highlighterColor();
+  const auto width = m_config->highlighterWidth();
+  const auto opacity = m_config->highlighterOpacity();
+  m_config->useDefaults(false);
+  setHighlighterColor(color);
+  setHighlighterWidth(width);
+  setHighlighterOpacity(opacity);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::highlighterIsDefault() const
+{
+  m_config->useDefaults(true);
+  const auto color = m_config->highlighterColor();
+  const auto width = m_config->highlighterWidth();
+  const auto opacity = m_config->highlighterOpacity();
+  m_config->useDefaults(false);
+  return highlighterColor() == color
+         && highlighterWidth() == width
+         && highlighterOpacity() == opacity;
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setTextNoteDefaults()
+{
+  m_config->useDefaults(true);
+  const auto textColor = m_config->highlighterTextColor();
+  const auto textOpacity = m_config->highlighterTextOpacity();
+  const auto textSize = m_config->highlighterTextSize();
+  const auto textBackground = m_config->highlighterTextBackground();
+  const auto textBorder = m_config->highlighterTextBorder();
+  m_config->useDefaults(false);
+  setHighlighterTextColor(textColor);
+  setHighlighterTextOpacity(textOpacity);
+  setHighlighterTextSize(textSize);
+  setHighlighterTextBackground(textBackground);
+  setHighlighterTextBorder(textBorder);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::textNoteIsDefault() const
+{
+  m_config->useDefaults(true);
+  const auto textColor = m_config->highlighterTextColor();
+  const auto textOpacity = m_config->highlighterTextOpacity();
+  const auto textSize = m_config->highlighterTextSize();
+  const auto textBackground = m_config->highlighterTextBackground();
+  const auto textBorder = m_config->highlighterTextBorder();
+  m_config->useDefaults(false);
+  return highlighterTextColor() == textColor
+         && highlighterTextOpacity() == textOpacity
+         && highlighterTextSize() == textSize
+         && highlighterTextBackground() == textBackground
+         && highlighterTextBorder() == textBorder;
+}
+
+// -------------------------------------------------------------------------------------------------
 void Settings::setMirrorKeepInside(bool keepInside)
 {
   if (m_mirrorKeepInside == keepInside) { return; }

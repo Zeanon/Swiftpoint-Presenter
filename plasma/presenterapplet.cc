@@ -58,6 +58,21 @@ void PresenterApplet::setSpotlightActive(bool active)
   if (m_interface) { m_interface->SetSpotlightActive(active); }
 }
 
+void PresenterApplet::startHighlighter()
+{
+  if (m_interface) { m_interface->StartHighlighter(); }
+}
+
+void PresenterApplet::addTextNote()
+{
+  if (m_interface) { m_interface->AddTextNote(); }
+}
+
+void PresenterApplet::clearHighlighter()
+{
+  if (m_interface) { m_interface->ClearHighlighter(); }
+}
+
 void PresenterApplet::loadPreset(const QString& preset)
 {
   if (m_interface) { m_interface->LoadPreset(preset); }

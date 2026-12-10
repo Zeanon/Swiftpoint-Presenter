@@ -72,6 +72,7 @@ Swiftpoint Presenter registers native KDE global actions for:
 
 - showing and hiding the overlay;
 - enabling or disabling the overlay (it does not appear while it is disabled);
+- switching the highlighter on and off, and typing a text note;
 - opening preferences;
 - starting or resetting the presentation timer;
 - selecting the next or previous preset.
@@ -82,6 +83,44 @@ Shortcuts** or **System Settings → Keyboard → Shortcuts → Swiftpoint Prese
 This also makes Swiftpoint Presenter useful without presenter hardware: assign **Toggle
 Overlay**, then use it while sharing your screen in a meeting or recording a
 demo.
+
+## Highlighter
+
+The highlighter draws on the screen. It is independent of the overlay and its presets: switch it
+on and off with the global shortcut **Enable/Disable Highlighter** (or
+`swiftpoint-presenter --command highlighter=toggle`). While it is on it takes all clicks and no
+overlay appears.
+
+| | Draw | Erase |
+| --- | --- | --- |
+| Mouse, trackpad | drag with the left button | drag with the right button |
+| ProPoint | hold the middle button and move | hold the back button and move |
+
+The system tray applet has **Draw**, **Text Note** and **Remove All** under **Highlighter**.
+The highlighter covers the panel, so when it is started with **Draw** a button **End
+highlighter** at the top of the screen switches it off.
+
+Holding the front button only moves the pointer. Erasing removes whole lines and text notes.
+
+Drawings and notes stay on the screen when the highlighter is switched off, also when the slide is
+changed; clicks then reach the windows below again. They disappear when you erase them, with the
+global shortcut **Remove All Drawings and Notes** (or
+`swiftpoint-presenter --command highlighter=clear`), or when the application quits. In
+presentation mode what is drawn over the slide preview also appears on the presentation screen.
+Color, line width and opacity are set under **Preferences → Highlighter**.
+
+## Text notes
+
+**Add Text Note** (global shortcut, or `swiftpoint-presenter --command highlighter=note`) opens a
+note next to the pointer, also while the highlighter is off. Type it (Return starts a new line),
+then click to place it; **Esc** or a right click drops it. While you type, the keyboard and the
+clicks belong to the note. Afterwards everything is as before: clicks reach the windows below,
+or the highlighter stays on if it was.
+
+Placed notes behave like drawings: erase them with the highlighter or remove everything with
+**Remove All Drawings and Notes**. Text color, background and border color with their opacity, the opacity of the whole note and
+the text size are set under **Preferences → Text Notes**. With a background or border opacity above 0 % (the default
+is 0 %) the note gets a box with round corners.
 
 ## Presentation timer
 
