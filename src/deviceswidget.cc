@@ -270,7 +270,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
 
   const auto speedSb = new QSpinBox(dw);
   speedSb->setRange(settings->cursorSpeedRange().min, settings->cursorSpeedRange().max);
-  speedSb->setSingleStep(10);
+  speedSb->setSingleStep(5);
   speedSb->setSuffix(QStringLiteral(" %"));
   speedSb->setToolTip(i18n("Speed of the cursor while the overlay is enabled. "
                            "100 % leaves the movement unchanged."));
