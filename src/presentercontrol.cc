@@ -100,10 +100,14 @@ PresenterControl::PresenterControl(PresenterApplication* application, Settings* 
   connect(m_application, &PresenterApplication::presentationStateChanged, this, presentation);
   connect(m_application, &QGuiApplication::screenAdded, this, presentation);
   connect(m_application, &QGuiApplication::screenRemoved, this, presentation, Qt::QueuedConnection);
-  connect(m_spotlight, &Spotlight::spotActiveChanged, this, [this](bool active) {
+  // Active means that the overlay is shown, not only that the pointer moves.
+  const auto publishActive = [this]() {
+    const bool active = m_spotlight->overlayShown();
     emit spotlightActiveChanged(active);
     emitPropertiesChanged({{QStringLiteral("SpotlightActive"), active}});
-  });
+  };
+  connect(m_spotlight, &Spotlight::spotActiveChanged, this, publishActive);
+  connect(m_settings, &Settings::overlayDisabledChanged, this, publishActive);
   connect(m_presentationTimer, &PresentationTimer::enabledChanged, this,
           [this](bool enabled) {
     emit timerEnabledChanged(enabled);
@@ -211,7 +215,7 @@ bool PresenterControl::overlayEnabled() const
 
 bool PresenterControl::spotlightActive() const
 {
-  return m_spotlight->spotActive();
+  return m_spotlight->overlayShown();
 }
 
 QStringList PresenterControl::connectedDevices() const
@@ -400,7 +404,8 @@ void PresenterControl::emitPresentationSettingsChanged()
 
 void PresenterControl::SetSpotlightActive(bool active)
 {
-  m_spotlight->setSpotActive(active);
+  if (active) { m_spotlight->showOnRequest(); }
+  else { m_spotlight->setSpotActive(false); }
 }
 
 bool PresenterControl::LoadPreset(const QString& preset)

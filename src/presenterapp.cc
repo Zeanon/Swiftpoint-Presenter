@@ -290,7 +290,7 @@ void PresenterApplication::setupSpotlight()
   [this](bool active)
   {
     if (active) { updatePointerArea(); }
-    if (active && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty())
+    if (active && m_spotlight->overlayShown() && m_areaSelectors.isEmpty())
     {
       QScreen* const cursorScreen = screenAtCursorPos();
       if (!m_settings->overlayOnAllScreens()) {

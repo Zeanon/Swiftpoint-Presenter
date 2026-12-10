@@ -180,10 +180,26 @@ void Spotlight::setSpotActive(bool active)
   if (m_spotActive == active) { return; }
   m_spotActive = active;
   if (!m_spotActive) {
+    m_shownOnRequest = false;
     m_activeTimer->stop();
     heldReleased.invalidate();
   }
   emit spotActiveChanged(m_spotActive);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Spotlight::showOnRequest()
+{
+  m_shownOnRequest = true;
+  m_activeTimer->stop(); // of a movement before
+  if (m_spotActive) { emit spotActiveChanged(true); } // not shown yet while disabled
+  else { setSpotActive(true); }
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Spotlight::overlayShown() const
+{
+  return m_spotActive && (!m_settings->overlayDisabled() || m_shownOnRequest);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -294,8 +310,7 @@ void Spotlight::applyPreset(const QString& preset)
 {
   if (preset.isEmpty() || !m_settings->presetModel()->hasPreset(preset)) { return; }
 
-  // Presets do not store the overlay state; make sure the overlay is visible.
-  m_settings->setOverlayDisabled(false);
+  // Presets do not store the overlay state: a disabled overlay stays disabled.
   m_settings->loadPreset(preset);
 
   // The overlay (e.g. the zoom screen stream) is set up when the spot gets active. If the
@@ -601,7 +616,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         // would get them, is gone.
         const bool click = hasKey(buf.data(), buf.pos(), BTN_LEFT)
                            || hasKey(buf.data(), buf.pos(), BTN_RIGHT);
-        if (!consumed && keepOverlay && spotActive() && !m_settings->overlayDisabled()
+        if (!consumed && keepOverlay && overlayShown()
             && (click || hasKey(buf.data(), buf.pos(), KEY_UP)))
         {
           tappedAt.start();

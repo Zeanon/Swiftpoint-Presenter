@@ -141,8 +141,9 @@ ProPoint sends Ctrl+A; Swiftpoint Presenter uses it to return to the default pre
 away and does not forward it. The device does not report whether it is in mouse
 or presenter mode, so the overlay also appears in mouse mode.
 
-A disabled overlay stays disabled when the pointer is only moved, also after a restart.
-Holding a button with a preset enables it again.
+A disabled overlay stays disabled, also after a restart: neither moving the pointer nor the
+buttons switch it on. **Show Overlay** in the applet still shows it, until **Hide Overlay**, a
+click or a button press ends it.
 
 The battery level of the selected device is shown next to the device list, if the
 device reports it (Bluetooth).

@@ -36,6 +36,10 @@ public:
 
   bool spotActive() const { return m_spotActive; }
   void setSpotActive(bool active);
+  /// Shows the overlay even while it is disabled, until it ends the usual way.
+  void showOnRequest();
+  /// The spot is active and the overlay may appear.
+  bool overlayShown() const;
 
   /// Area the pointer is kept in while moving the device (empty: no limit).
   void setPointerArea(const QRect& area) { m_pointerArea = area; }
@@ -84,6 +88,7 @@ private:
   QTimer* m_activeTimer = nullptr;
   QTimer* m_connectionTimer = nullptr;
   bool m_spotActive = false;
+  bool m_shownOnRequest = false;
   QRect m_pointerArea;
   QPoint m_pointerPosition;
   bool m_pointerKnown = false;
