@@ -35,7 +35,7 @@ namespace {
       QStringLiteral("swiftpoint-presenter"),
       QStringLiteral("Swiftpoint Presenter"),
       QString::fromUtf8(swiftpoint_presenter::version_string()),
-      i18n("A KDE Plasma spotlight for the Swiftpoint ProPoint."),
+      i18n("A KDE Plasma presentation overlay for the Swiftpoint ProPoint."),
       KAboutLicense::MIT,
       i18n("Copyright 2018–2021 Jahn Fuchs\n"
            "Copyright 2026 Guillaume Binet\n"
@@ -266,7 +266,7 @@ namespace {
     const QCommandLineOption showDlgOnStartOption_ = {QStringList{ "show-dialog" }, i18n("Show preferences dialog on start.")};
     const QCommandLineOption hideSysTrayOption_ = {QStringList{ "hide-systray-icon"}, i18n("Hide the system tray icon.")};
     const QCommandLineOption dialogMinOnlyOption_ = {QStringList{ "m", "minimize-only" }, i18n("Only allow minimizing the dialog.")};
-    const QCommandLineOption disableOverlayOption_ = {QStringList{ "disable-overlay" }, i18n("Disable spotlight overlay completely.")};
+    const QCommandLineOption disableOverlayOption_ = {QStringList{ "disable-overlay" }, i18n("Disable the overlay completely.")};
     const QCommandLineOption additionalDeviceOption_ = {QStringList{ "D", "additional-device"},
                                i18n("Additional accepted device; DEVICE = vendorId:productId\n"
                                         "                         "
@@ -349,7 +349,7 @@ namespace {
       }
       print() << "  -c COMMAND|PROPERTY    " << commandOption_.description() << std::endl;
       print() << "<Commands>";
-      print() << "  spot=[on|off|toggle]     " << i18n("Turn spotlight on/off or toggle.");
+      print() << "  spot=[on|off|toggle]     " << i18n("Show/hide the overlay or toggle.");
       if (fullHelp) {
         print() << "  preset=NAME              " << i18n("Set a preset.");
         print() << "  spot.size.adjust=[+|-]N  " << i18n("Increase or decrease spot size by N.");

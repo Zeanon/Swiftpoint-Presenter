@@ -621,7 +621,7 @@ QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
   deleteBtn->setEnabled(m_presetCombo->currentIndex() > 0);
   const auto saveBtn = new QToolButton(widget);
   saveBtn->setIcon(QIcon::fromTheme(QStringLiteral("document-save")));
-  saveBtn->setToolTip(i18n("Save the current spotlight settings as a preset (asks for a name)."));
+  saveBtn->setToolTip(i18n("Save the current overlay settings as a preset (asks for a name)."));
 
   const std::vector<QWidget*> widgets{m_presetCombo, saveBtn, deleteBtn};
   for (const auto w : widgets) {
@@ -958,7 +958,7 @@ QGroupBox* PreferencesDialog::createBorderGroupBox(Settings* settings)
   borderSizeSpinBox->setValue(settings->borderSize());
   auto bordersizeHBox = new QHBoxLayout;
   bordersizeHBox->addWidget(borderSizeSpinBox);
-  bordersizeHBox->addWidget(new QLabel(i18n("% of spotlight size")));
+  bordersizeHBox->addWidget(new QLabel(i18n("% of spot size")));
   connect(borderSizeSpinBox, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
           settings, &Settings::setBorderSize);
   connect(settings, &Settings::borderSizeChanged, borderSizeSpinBox, &QSpinBox::setValue);

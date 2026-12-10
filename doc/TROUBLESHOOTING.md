@@ -76,7 +76,7 @@ Swiftpoint Presenter uses KWin's low-latency stream for normal live zoom and fal
 KWin's screenshot interface when streaming is unavailable. KWin excludes
 Swiftpoint Presenter's own windows from capture to prevent recursive overlay images.
 
-## Spotlight is opaque
+## Overlay is opaque
 
 Transparency requires the Plasma Wayland compositor. Confirm that
 `XDG_SESSION_TYPE` is `wayland` and that the Swiftpoint Presenter log reports the Wayland

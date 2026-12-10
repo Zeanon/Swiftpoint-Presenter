@@ -10,7 +10,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-2ea44f)](./LICENSE.md)
 
 Swiftpoint Presenter turns a Swiftpoint ProPoint into an
-on-screen spotlight your audience can see in the room, in a screen share, and in
+on-screen overlay your audience can see in the room, in a screen share, and in
 the recording. Point, magnify, change slides, run a timer, and keep everything
 close at hand in Plasma.
 
@@ -24,15 +24,15 @@ close at hand in Plasma.
 
 ## Why Swiftpoint Presenter?
 
-- **Visible everywhere.** Unlike a physical laser, the spotlight appears in
+- **Visible everywhere.** Unlike a physical laser, the overlay appears in
   projectors, screen shares, and recordings.
 - **Live magnification.** KWin and KPipeWire keep video, animation, and changing
   content moving inside the zoom area.
 - **Made for Plasma.** Native system tray controls, global shortcuts,
   notifications, and multi-screen support feel at home on KDE.
-- **Designed for presenting.** Save spotlight presets and assign one to each button of the
-  ProPoint, for example laser pointer, spotlight and magnifier.
-- **Useful without hardware.** Trigger the spotlight from a global shortcut for
+- **Designed for presenting.** Save overlay presets and assign one to each button of the
+  ProPoint, for example laser pointer, spot and magnifier.
+- **Useful without hardware.** Show the overlay with a global shortcut for
   online demos and video calls.
 
 ## See it in action
@@ -41,24 +41,24 @@ close at hand in Plasma.
 
 Choose smooth scaling for images, edge-enhanced **Text and UI** mode for
 documents and application demos, or pixel-perfect scaling for source pixels.
-The zoom mode is saved with each spotlight preset.
+The zoom mode is saved with each overlay preset.
 
-[<img src="doc/screenshot-text-zoom.png" alt="Swiftpoint Presenter magnifying text and interface content with a sharp green-bordered spotlight" width="620">](./doc/screenshot-text-zoom.png)
+[<img src="doc/screenshot-text-zoom.png" alt="Swiftpoint Presenter magnifying text and interface content with a sharp green-bordered spot" width="620">](./doc/screenshot-text-zoom.png)
 
 ### Stay in control from the Plasma panel
 
-See connected presenters and their battery level, test the spotlight, switch
+See connected presenters and their battery level, show the overlay, switch
 presets, start a presentation timer, and open preferences without breaking your
 flow. The applet only shows up in the system tray while Swiftpoint Presenter is running.
 
 [<img src="doc/screenshot-traymenu.png" alt="Swiftpoint Presenter Plasma applet showing a connected Logitech Spotlight 2 and quick controls" width="480">](./doc/screenshot-traymenu.png)
 
-### Make the spotlight yours
+### Make the overlay yours
 
 Tune the shape, shade, zoom, cursor, border, multi-screen behavior, and presets
 with native KDE controls.
 
-[<img src="doc/screenshot-settings.png" alt="Swiftpoint Presenter preferences with spotlight shape, shade, zoom, cursor, border, and preset controls" width="620">](./doc/screenshot-settings.png)
+[<img src="doc/screenshot-settings.png" alt="Swiftpoint Presenter preferences with spot shape, shade, zoom, cursor, border, and preset controls" width="620">](./doc/screenshot-settings.png)
 
 ## Install
 
@@ -108,9 +108,9 @@ starting it again while it is running opens the preferences.
 
 1. Open the Swiftpoint Presenter applet in the Plasma system tray.
 2. Confirm that your presenter appears under **Connected presenters**.
-3. Select **Test Spotlight** to try the current look.
-4. Open **Preferences** to adjust the spotlight or assign presets to the buttons.
-5. Optionally assign **Toggle Spotlight** under **Preferences → Shortcuts** for
+3. Select **Show Overlay** to try the current look.
+4. Open **Preferences** to adjust the overlay or assign presets to the buttons.
+5. Optionally assign **Toggle Overlay** under **Preferences → Shortcuts** for
    keyboard-only use.
 
 The applet can also start a presentation timer immediately or on the next button
@@ -120,7 +120,7 @@ read from the standard Bluetooth battery service.
 ### Presets on buttons
 
 Under **Preferences → Devices** every button of the ProPoint gets a saved preset,
-for example the laser pointer on the front button, the spotlight on the middle
+for example the laser pointer on the front button, the spot on the middle
 button and the magnifier on the back button. The preset is applied as soon as the
 button is held. The preset of the **front button is also the default preset**: it
 is loaded when the ProPoint moves without holding another button, and again when a

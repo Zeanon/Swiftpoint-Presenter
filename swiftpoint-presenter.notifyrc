@@ -2,7 +2,7 @@
 IconName=swiftpoint-presenter
 DesktopEntry=org.swiftpoint.Presenter
 Name=Swiftpoint Presenter
-Comment=KDE Plasma spotlight for presenter devices
+Comment=KDE Plasma presentation overlay for presenter devices
 
 [Event/presentationTimerFinished]
 Name=Presentation timer finished

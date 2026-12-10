@@ -253,7 +253,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   timeoutSb->setRange(settings->movePresetTimeoutRange().min, settings->movePresetTimeoutRange().max);
   timeoutSb->setSingleStep(10);
   timeoutSb->setSuffix(i18n(" ms"));
-  timeoutSb->setToolTip(i18n("Time without movement after which the spotlight ends while "
+  timeoutSb->setToolTip(i18n("Time without movement after which the overlay ends while "
                              "the default preset is active."));
   form->addRow(i18n("Default preset timeout"), timeoutSb);
   connect(keepCb, &QCheckBox::toggled, this, [this, settings, timeoutSb, swallowCb](bool keep) {

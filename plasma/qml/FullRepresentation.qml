@@ -321,7 +321,7 @@ PlasmaExtras.Representation {
                     spacing: Kirigami.Units.smallSpacing
 
                     PlasmaComponents3.Label {
-                        text: i18n("Spotlight")
+                        text: i18n("Overlay")
                         font.bold: true
                     }
 
@@ -373,7 +373,7 @@ PlasmaExtras.Representation {
 
                             Layout.fillWidth: true
                             enabled: root.backend && root.backend.serviceAvailable
-                            text: spotVisible ? i18n("Hide Spotlight") : i18n("Test Spotlight")
+                            text: spotVisible ? i18n("Hide Overlay") : i18n("Show Overlay")
                             icon.name: spotVisible ? "visibility-hidden-symbolic" : "visibility-symbolic"
                             onClicked: root.backend.setSpotlightActive(!spotVisible)
                         }

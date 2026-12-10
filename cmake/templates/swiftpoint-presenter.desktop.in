@@ -2,7 +2,7 @@
 Type=Application
 Exec=@PRESENTER_INSTALL_PATH@
 Name=Swiftpoint Presenter
-GenericName=Wayland spotlight for the Swiftpoint ProPoint
+GenericName=Wayland presentation overlay for the Swiftpoint ProPoint
 Icon=swiftpoint-presenter
 Terminal=false
 StartupNotify=false

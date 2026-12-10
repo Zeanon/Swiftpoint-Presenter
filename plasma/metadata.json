@@ -6,7 +6,7 @@
             }
         ],
         "Category": "Utilities",
-        "Description": "Quick controls for the Swiftpoint Presenter desktop spotlight",
+        "Description": "Quick controls for the Swiftpoint Presenter desktop overlay",
         "EnabledByDefault": true,
         "Icon": "swiftpoint-presenter",
         "License": "MIT",

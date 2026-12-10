@@ -385,7 +385,7 @@ void PresenterApplication::setupGlobalShortcuts()
     [this]() { m_settings->setMirrorEnabled(!m_settings->mirrorEnabled()); });
 
   addAction(
-    QStringLiteral("toggle_spotlight"), i18n("Toggle Spotlight"),
+    QStringLiteral("toggle_spotlight"), i18n("Toggle Overlay"),
     QStringLiteral("view-visible"),
     [this]() {
       if (!m_settings->overlayDisabled()) {
@@ -413,11 +413,11 @@ void PresenterApplication::setupGlobalShortcuts()
     QStringLiteral("edit-undo"),
     [this]() { m_control->ResetTimer(); });
   addAction(
-    QStringLiteral("next_preset"), i18n("Next Spotlight Preset"),
+    QStringLiteral("next_preset"), i18n("Next Overlay Preset"),
     QStringLiteral("go-next"),
     [this]() { m_control->loadNextPreset(); });
   addAction(
-    QStringLiteral("previous_preset"), i18n("Previous Spotlight Preset"),
+    QStringLiteral("previous_preset"), i18n("Previous Overlay Preset"),
     QStringLiteral("go-previous"),
     [this]() { m_control->loadPreviousPreset(); });
 }
@@ -431,8 +431,8 @@ void PresenterApplication::setupNotifications()
           [this, overlayNotification](bool disabled) {
     if (!m_settings->overlayToggleNotification()) { return; }
     const auto title = disabled ? i18n("Overlay disabled") : i18n("Overlay enabled");
-    const auto text = disabled ? i18n("The spotlight overlay is switched off.")
-                               : i18n("The spotlight overlay is switched on.");
+    const auto text = disabled ? i18n("The overlay is switched off.")
+                               : i18n("The overlay is switched on.");
     if (!*overlayNotification) {
       *overlayNotification = new KNotification(
         QStringLiteral("overlayToggled"), KNotification::CloseOnTimeout, this);

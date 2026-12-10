@@ -11,8 +11,8 @@ again while it is running opens its preferences. During
 normal use, its Plasma system tray applet shows connected presenters, including
 their battery level, and provides quick access to:
 
-- the current spotlight preset;
-- **Test Spotlight**;
+- the current overlay preset;
+- **Show Overlay**;
 - presentation timer controls;
 - preferences, About, and Quit.
 
@@ -29,13 +29,13 @@ Devices** or next to **Connected presenters** in the system tray applet.
 
 Swiftpoint Presenter stores its settings in `~/.config/swiftpoint-presenterrc`.
 
-## Spotlight and presets
+## Overlay and presets
 
-Under **Preferences → Spotlight**, you can configure:
+Under **Preferences → Overlay**, you can configure:
 
-- spotlight size, shape, and rotation;
+- spot size, shape, and rotation;
 - shade color and opacity;
-- center-dot appearance and fading trail, plus the spotlight border;
+- center-dot appearance and fading trail, plus the spot border;
 - cursor appearance;
 - zoom level and content type;
 - multi-screen behavior.
@@ -70,8 +70,8 @@ only from the build directory cannot use the normal zoom path.
 
 Swiftpoint Presenter registers native KDE global actions for:
 
-- toggling the spotlight;
-- enabling or disabling the overlay (no spotlight appears while it is disabled);
+- showing and hiding the overlay;
+- enabling or disabling the overlay (it does not appear while it is disabled);
 - opening preferences;
 - starting or resetting the presentation timer;
 - selecting the next or previous preset.
@@ -80,7 +80,7 @@ No key combinations are assigned by default. Set them under **Preferences →
 Shortcuts** or **System Settings → Keyboard → Shortcuts → Swiftpoint Presenter**.
 
 This also makes Swiftpoint Presenter useful without presenter hardware: assign **Toggle
-Spotlight**, then use it while sharing your screen in a meeting or recording a
+Overlay**, then use it while sharing your screen in a meeting or recording a
 demo.
 
 ## Presentation timer
