@@ -8,6 +8,7 @@
 #include "presenter_settings_debug.h"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include <KConfig>
@@ -31,6 +32,35 @@ namespace {
     for (auto& entry : result) {
       if (auto_app::separator(entry) >= 0) { continue; }
       entry += QLatin1Char('=') + (presentationOnly ? auto_app::presentation : auto_app::foreground);
+    }
+    // Earlier names of the built-in entries. "soffice" is part of the LibreOffice entry now.
+    result.removeIf([](const QString& entry) {
+      return auto_app::name(entry).compare(QStringLiteral("soffice"), Qt::CaseInsensitive) == 0;
+    });
+    const std::array<std::pair<QString, QString>, 3> renamed{{
+      {QStringLiteral("libreoffice"), auto_app::libreOffice},
+      {QStringLiteral("openoffice"), auto_app::openOffice},
+      {QStringLiteral("softmaker"), auto_app::softMaker},
+    }};
+    for (auto& entry : result) {
+      auto name = auto_app::name(entry);
+      for (const auto& [before, now] : renamed) {
+        if (name.compare(before, Qt::CaseInsensitive) == 0) { name = now; }
+      }
+      for (const auto& builtIn : auto_app::builtIn) { // also the spelling
+        if (name.compare(builtIn, Qt::CaseInsensitive) == 0) { name = builtIn; }
+      }
+      auto condition = auto_app::condition(entry);
+      if (condition == auto_app::presentation) { condition = auto_app::defaultCondition(name); }
+      entry = name + QLatin1Char('=') + condition;
+    }
+    // Built-in entries missing in the configuration of an earlier version.
+    for (const auto& name : auto_app::builtIn) {
+      const bool present = std::any_of(result.cbegin(), result.cend(), [&name](const QString& entry) {
+        return auto_app::name(entry).compare(name, Qt::CaseInsensitive) == 0;
+      });
+      if (!present) { result.push_back(name + QLatin1Char('=')
+                                          + (presentationOnly ? auto_app::defaultCondition(name) : auto_app::foreground)); }
     }
     return result;
   }
@@ -1247,6 +1277,7 @@ void Settings::addMirrorAutoApp(const QString& name)
 // -------------------------------------------------------------------------------------------------
 void Settings::removeMirrorAutoApp(const QString& name)
 {
+  if (auto_app::builtIn.contains(name, Qt::CaseInsensitive)) { return; }
   auto apps = m_mirrorAutoApps;
   apps.removeIf([&name](const QString& entry) { return auto_app::name(entry) == name; });
   setMirrorAutoApps(apps);
@@ -1256,6 +1287,7 @@ void Settings::removeMirrorAutoApp(const QString& name)
 void Settings::setMirrorAutoAppCondition(const QString& name, const QString& condition)
 {
   if (!auto_app::isCondition(condition)) { return; }
+  if (condition == auto_app::presentation && !auto_app::canDetectPresentation(name)) { return; }
   auto apps = m_mirrorAutoApps;
   for (auto& entry : apps) {
     if (auto_app::name(entry) == name) { entry = name + QLatin1Char('=') + condition; }

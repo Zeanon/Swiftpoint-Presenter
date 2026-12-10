@@ -282,7 +282,12 @@ ColumnLayout {
 
                             required property string modelData
                             required property int index
-                            readonly property var conditions: ["presentation", "fullscreen", "foreground"]
+                            // The built-in entries can be disabled instead of removed.
+                            readonly property bool builtIn: (root.settings.builtInApps ?? []).includes(modelData)
+                            // SoftMaker does not tell when a presentation is running.
+                            readonly property var conditions: ["presentation", "fullscreen", "foreground", "off"]
+                                .filter(condition => (condition !== "off" || builtIn)
+                                    && (condition !== "presentation" || modelData !== "SoftMaker Presentations"))
 
                             Layout.fillWidth: true
 
@@ -294,7 +299,11 @@ ColumnLayout {
 
                             NoWheelComboBox {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 10
-                                model: [i18n("Presentation running"), i18n("Fullscreen"), i18n("In foreground")]
+                                readonly property var labels: ({
+                                    presentation: i18n("Presentation running"), fullscreen: i18n("Fullscreen"),
+                                    foreground: i18n("In foreground"), off: i18n("Disabled")
+                                })
+                                model: appRow.conditions.map(condition => labels[condition])
                                 currentIndex: appRow.conditions.indexOf(
                                     root.settings.appConditions?.[appRow.index] ?? "")
                                 onActivated: (index) => root.set("appCondition",
@@ -302,6 +311,9 @@ ColumnLayout {
                             }
 
                             PlasmaComponents3.ToolButton {
+                                // Invisible instead of hidden, so that the columns stay aligned.
+                                opacity: appRow.builtIn ? 0 : 1
+                                enabled: !appRow.builtIn
                                 icon.name: "edit-delete-remove"
                                 text: i18n("Remove %1", appRow.modelData)
                                 display: PlasmaComponents3.AbstractButton.IconOnly

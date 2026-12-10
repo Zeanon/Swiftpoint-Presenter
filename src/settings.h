@@ -2,6 +2,7 @@
 // - See LICENSE.md and README.md
 # pragma once
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
@@ -40,10 +41,20 @@ namespace auto_app {
   inline const auto presentation = QStringLiteral("presentation"); ///< a presentation is running
   inline const auto fullscreen = QStringLiteral("fullscreen");     ///< the window is fullscreen
   inline const auto foreground = QStringLiteral("foreground");     ///< the window is active
+  inline const auto off = QStringLiteral("off");                   ///< entry is switched off
+
+  /// The entries that come with the application: they can be switched off, but not removed.
+  inline const auto libreOffice = QStringLiteral("LibreOffice Impress");
+  inline const auto openOffice = QStringLiteral("OpenOffice Impress");
+  inline const auto softMaker = QStringLiteral("SoftMaker Presentations");
+  inline const auto onlyOffice = QStringLiteral("ONLYOFFICE");
+  inline const auto okular = QStringLiteral("Okular");
+  inline const auto pdfpc = QStringLiteral("pdfpc");
+  inline const QStringList builtIn{libreOffice, openOffice, softMaker, onlyOffice, okular, pdfpc};
 
   inline bool isCondition(const QString& text)
   {
-    return text == presentation || text == fullscreen || text == foreground;
+    return text == presentation || text == fullscreen || text == foreground || text == off;
   }
   /// Position of the separator in front of the condition, -1 if the entry has none.
   inline int separator(const QString& entry)
@@ -60,6 +71,45 @@ namespace auto_app {
   {
     const int pos = separator(entry);
     return pos < 0 ? presentation : entry.mid(pos + 1);
+  }
+  /// SoftMaker Presentations does not block the screen locking during a slide show, so there is
+  /// no "presentation running" for it; its slide show is fullscreen.
+  inline bool canDetectPresentation(const QString& name)
+  {
+    return name.compare(softMaker, Qt::CaseInsensitive) != 0;
+  }
+  /// Condition of a new entry, and instead of one that cannot be detected.
+  inline QString defaultCondition(const QString& name)
+  {
+    return canDetectPresentation(name) ? presentation : fullscreen;
+  }
+  /// Whether a window with this class belongs to the application of the entry \a name. The built-in
+  /// entries know their window classes, other entries stand for classes containing their name.
+  inline bool matches(const QString& name, const QString& windowClass)
+  {
+    const auto is = [&name](const QString& entry) { return name.compare(entry, Qt::CaseInsensitive) == 0; };
+    const auto contains = [&windowClass](const QString& part) {
+      return windowClass.contains(part, Qt::CaseInsensitive);
+    };
+    if (is(libreOffice)) {
+      // Some windows and older versions only report "soffice", whatever the document.
+      return contains(QStringLiteral("libreoffice-impress")) || contains(QStringLiteral("soffice"));
+    }
+    if (is(openOffice)) {
+      // All of OpenOffice, except for the windows that name another of its programs.
+      static const QStringList others{QStringLiteral("writer"), QStringLiteral("calc"), QStringLiteral("draw"),
+        QStringLiteral("math"), QStringLiteral("base"), QStringLiteral("startcenter")};
+      return contains(QStringLiteral("openoffice"))
+        && std::none_of(others.cbegin(), others.cend(), contains);
+    }
+    if (is(softMaker)) { // a very short window class, which must match as a whole
+      return windowClass.compare(QStringLiteral("pr"), Qt::CaseInsensitive) == 0
+        || contains(QStringLiteral("presentations"));
+    }
+    if (is(onlyOffice)) { // one program for all documents
+      return contains(onlyOffice) || contains(QStringLiteral("DesktopEditors"));
+    }
+    return contains(name);
   }
 }
 

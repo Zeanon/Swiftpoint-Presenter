@@ -112,7 +112,8 @@ bool AutoPresentation::appInForeground() const
   const auto apps = m_settings->mirrorAutoApps();
   return !m_windowClass.isEmpty() && std::any_of(apps.cbegin(), apps.cend(),
     [this](const QString& app) {
-      return m_windowClass.contains(auto_app::name(app), Qt::CaseInsensitive);
+      return auto_app::condition(app) != auto_app::off
+        && auto_app::matches(auto_app::name(app), m_windowClass);
     });
 }
 
@@ -123,7 +124,7 @@ bool AutoPresentation::conditionMet() const
   const auto apps = m_settings->mirrorAutoApps();
   return !m_windowClass.isEmpty() && std::any_of(apps.cbegin(), apps.cend(),
     [this](const QString& app) {
-      if (!m_windowClass.contains(auto_app::name(app), Qt::CaseInsensitive)) { return false; }
+      if (!auto_app::matches(auto_app::name(app), m_windowClass)) { return false; }
       const auto condition = auto_app::condition(app);
       return condition == auto_app::foreground
         || (condition == auto_app::fullscreen && m_fullScreen)

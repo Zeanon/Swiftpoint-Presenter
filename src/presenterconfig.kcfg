@@ -109,7 +109,7 @@
       <default>false</default>
     </entry>
     <entry name="MirrorAutoApps" key="mirrorAutoApps" type="StringList">
-      <default>libreoffice,soffice</default>
+      <default>LibreOffice Impress,OpenOffice Impress,SoftMaker Presentations,ONLYOFFICE,Okular,pdfpc</default>
     </entry>
     <entry name="OverlayDisabled" key="overlayDisabled" type="Bool">
       <default>false</default>

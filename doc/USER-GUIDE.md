@@ -189,6 +189,13 @@ yourself. **Detect automatically** does the same search on request. Slides witho
 content (for example completely black) cannot be located; steps 2 and 3 above set the area
 by hand.
 
+The entries **LibreOffice Impress** (also windows that only report `soffice`), **OpenOffice
+Impress**, **SoftMaker Presentations**, **ONLYOFFICE**, **Okular** and **pdfpc** of the
+application list cannot be removed; choose **Disabled** to switch one off. ONLYOFFICE uses one
+program for all documents. SoftMaker Presentations does not block the screen locking, so it
+has no **Presentation running** and starts with **Fullscreen**. If **Presentation running** does
+not react for another application, choose **Fullscreen**.
+
 **Automatically enable the overlay** switches the overlay on, if it was off, and off again
 afterwards, unless you switched it yourself in the meantime:
 

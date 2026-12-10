@@ -339,6 +339,7 @@ QVariantMap PresenterControl::presentationSettings() const
     {QStringLiteral("autoEnabled"), m_settings->mirrorAutoEnabled()},
     {QStringLiteral("apps"), apps},
     {QStringLiteral("appConditions"), appConditions},
+    {QStringLiteral("builtInApps"), auto_app::builtIn},
     {QStringLiteral("recentApps"), m_application->m_autoPresentation
        ? m_application->m_autoPresentation->recentWindowClasses() : QStringList()},
   };

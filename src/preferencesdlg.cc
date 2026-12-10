@@ -424,24 +424,36 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     for (const auto& entry : settings->mirrorAutoApps()) {
       const auto name = auto_app::name(entry);
       const auto combo = new NoWheelComboBox(appsWidget);
-      combo->addItem(i18n("Presentation running"), auto_app::presentation);
-      combo->setItemData(0, i18n("The program blocks the screen locking for a presentation, as "
-                                 "LibreOffice Impress does during a slide show."), Qt::ToolTipRole);
+      if (auto_app::canDetectPresentation(name)) {
+        combo->addItem(i18n("Presentation running"), auto_app::presentation);
+        combo->setItemData(0, i18n("The program blocks the screen locking for a presentation, as "
+                                   "LibreOffice Impress does during a slide show."), Qt::ToolTipRole);
+      }
       combo->addItem(i18n("Fullscreen"), auto_app::fullscreen);
       combo->addItem(i18n("In foreground"), auto_app::foreground);
+      const bool builtIn = auto_app::builtIn.contains(name, Qt::CaseInsensitive);
+      if (builtIn) { combo->addItem(i18n("Disabled"), auto_app::off); }
       combo->setCurrentIndex(combo->findData(auto_app::condition(entry)));
       connect(combo, &QComboBox::activated, settings, [settings, combo, name]() {
         settings->setMirrorAutoAppCondition(name, combo->currentData().toString());
       });
-      const auto removeButton = new QToolButton(appsWidget);
-      removeButton->setAutoRaise(true);
-      removeButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete-remove")));
-      removeButton->setToolTip(i18n("Remove %1", name));
-      connect(removeButton, &QToolButton::clicked, settings,
-              [settings, name]() { settings->removeMirrorAutoApp(name); });
+      // The built-in entries can only be disabled; an empty widget keeps the columns.
+      QWidget* last = nullptr;
+      if (builtIn) {
+        last = new QWidget(appsWidget);
+      }
+      else {
+        const auto removeButton = new QToolButton(appsWidget);
+        removeButton->setAutoRaise(true);
+        removeButton->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete-remove")));
+        removeButton->setToolTip(i18n("Remove %1", name));
+        connect(removeButton, &QToolButton::clicked, settings,
+                [settings, name]() { settings->removeMirrorAutoApp(name); });
+        last = removeButton;
+      }
       appsGrid->addWidget(new QLabel(name, appsWidget), row, 0);
       appsGrid->addWidget(combo, row, 1);
-      appsGrid->addWidget(removeButton, row, 2);
+      appsGrid->addWidget(last, row, 2);
       ++row;
     }
     // Keep the position, but show an application that was just added. Delayed: the size of
