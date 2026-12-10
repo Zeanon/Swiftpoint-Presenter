@@ -9,12 +9,15 @@
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusServiceWatcher>
 #include <QDBusVariant>
 #include <QDir>
 #include <QGuiApplication>
 #include <QFile>
 #include <QScreen>
 #include <QStandardPaths>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -55,6 +58,21 @@ AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QOb
           this, &AutoPresentation::updateDetection);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, &AutoPresentation::apply);
 
+  // Moved windows are also of interest while the mode is on and the area is detected. Queued: the
+  // mode may just be switched on by apply().
+  connect(m_settings, &Settings::mirrorEnabledChanged,
+          this, &AutoPresentation::updateDetection, Qt::QueuedConnection);
+  connect(m_settings, &Settings::mirrorAutoDetectAreaChanged,
+          this, &AutoPresentation::updateDetection, Qt::QueuedConnection);
+
+  // A restarted KWin has lost the script.
+  const auto kwin = new QDBusServiceWatcher(QStringLiteral("org.kde.KWin"),
+    QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration, this);
+  connect(kwin, &QDBusServiceWatcher::serviceRegistered, this, [this]() {
+    m_scriptLoaded = false;
+    reloadScript(5);
+  });
+
   updateDetection();
 }
 
@@ -89,6 +107,7 @@ void AutoPresentation::updateInhibitions()
   if (running == m_presentationRunning) { return; }
   m_presentationRunning = running;
   apply();
+  if (!running) { emit presentationEnded(); }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -102,7 +121,8 @@ AutoPresentation::~AutoPresentation()
 // -------------------------------------------------------------------------------------------------
 bool AutoPresentation::detectionEnabled() const
 {
-  return (m_settings->mirrorAutoEnabled() || m_settings->mirrorAutoOverlay())
+  return (m_settings->mirrorAutoEnabled() || m_settings->mirrorAutoOverlay()
+          || (m_settings->mirrorEnabled() && m_settings->mirrorAutoDetectArea()))
     && m_spotlight->anySpotlightDeviceConnected();
 }
 
@@ -115,6 +135,21 @@ bool AutoPresentation::appInForeground() const
       return auto_app::condition(app) != auto_app::off
         && auto_app::matches(auto_app::name(app), m_windowClass);
     });
+}
+
+// -------------------------------------------------------------------------------------------------
+QList<QRect> AutoPresentation::appWindows() const
+{
+  const auto apps = m_settings->mirrorAutoApps();
+  QList<QRect> result;
+  for (const auto& [windowClass, geometry] : m_windows) {
+    if (std::any_of(apps.cbegin(), apps.cend(), [&windowClass](const QString& app) {
+          return auto_app::matches(auto_app::name(app), windowClass);
+        })) {
+      result.push_back(geometry);
+    }
+  }
+  return result;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -143,6 +178,7 @@ void AutoPresentation::updateDetection()
   }
   else {
     unloadScript();
+    m_windows.clear(); // would get outdated
     m_windowClass.clear();
     m_presentationRunning = false;
     apply();
@@ -210,6 +246,30 @@ void AutoPresentation::loadScript()
   }
   scriptingCall(QStringLiteral("start"));
   m_scriptLoaded = true;
+}
+
+// -------------------------------------------------------------------------------------------------
+// A KWin that just started may not take scripts yet, or not answer at all: ask without blocking
+// first, loadScript() waits for its replies.
+void AutoPresentation::reloadScript(int attempts)
+{
+  if (!detectionEnabled()) { return; }
+
+  auto message = QDBusMessage::createMethodCall(
+    QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"),
+    QStringLiteral("org.kde.kwin.Scripting"), QStringLiteral("isScriptLoaded"));
+  message.setArguments({scriptName});
+  auto* watcher = new QDBusPendingCallWatcher(
+    QDBusConnection::sessionBus().asyncCall(message, 2000), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this,
+          [this, attempts](QDBusPendingCallWatcher* call) {
+    call->deleteLater();
+    if (!detectionEnabled()) { return; }
+    if (!call->isError()) { loadScript(); }
+    if (!m_scriptLoaded && attempts > 1) {
+      QTimer::singleShot(1000, this, [this, attempts]() { reloadScript(attempts - 1); });
+    }
+  });
 }
 
 // -------------------------------------------------------------------------------------------------

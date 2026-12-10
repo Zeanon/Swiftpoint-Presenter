@@ -31,6 +31,11 @@
 #include <LayerShellQt/Window>
 
 #include <QAction>
+#include <QStandardPaths>
+#include <QFile>
+#include <QDir>
+#include <QDBusMessage>
+#include <QDBusConnection>
 #include <QFontDatabase>
 #include <QIcon>
 #include <QPointer>
@@ -43,11 +48,6 @@
 #include <QScreen>
 #include <QThread>
 #include <QTimer>
-#include <QStandardPaths>
-#include <QFile>
-#include <QDir>
-#include <QDBusMessage>
-#include <QDBusConnection>
 #include <QUuid>
 
 #include <algorithm>
@@ -259,13 +259,27 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
     m_overlayEnabledByPresentation = false;
   });
 
-  // Find the preview of the presenter view automatically. The slide show needs a moment to
-  // appear, so wait and retry a few times.
-  connect(m_autoPresentation, &AutoPresentation::matched, this, [this]() {
-    if (m_settings->mirrorAutoDetectArea()) {
-      QTimer::singleShot(1500, this, [this]() { detectPreviewArea(4); });
-    }
+  // Find the preview of the presenter view automatically, once per presentation: when an
+  // application of the list comes to the foreground or the mode is switched on by hand.
+  connect(m_autoPresentation, &AutoPresentation::matched,
+          this, &PresenterApplication::detectPreviewAreaOnce);
+  connect(m_settings, &Settings::mirrorEnabledChanged, this, [this](bool enabled) {
+    if (enabled && !m_autoPresentation->enabledByUs()) { detectPreviewAreaOnce(); }
   });
+  connect(m_autoPresentation, &AutoPresentation::presentationEnded,
+          this, &PresenterApplication::forgetDetectedArea);
+  connect(this, &PresenterApplication::screenAdded, this, &PresenterApplication::forgetDetectedArea);
+  connect(this, &PresenterApplication::screenRemoved, this, &PresenterApplication::forgetDetectedArea);
+  connect(this, &PresenterApplication::screenLayoutChanged,
+          this, &PresenterApplication::forgetDetectedArea);
+  connect(m_settings, &Settings::mirrorSourceRectChanged, this, [this](const QRect& area) {
+    if (area.isEmpty()) { forgetDetectedArea(); }
+  });
+  connect(m_settings, &Settings::mirrorAutoDetectAreaChanged, this, [this](bool detect) {
+    if (detect) { forgetDetectedArea(); }
+  });
+  connect(this, &PresenterApplication::screenLayoutChanged,
+          m_dialog.get(), &PreferencesDialog::screenLayoutChanged, Qt::QueuedConnection);
   connect(m_dialog.get(), &PreferencesDialog::selectPreviewAreaRequested,
           this, &PresenterApplication::selectPreviewArea);
   connect(m_dialog.get(), &PreferencesDialog::previewFrameRequested,
@@ -329,6 +343,14 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
       followScreens();
     });
   });
+  // The area selection has one window per screen with its position: start over after a change.
+  const auto cancelSelection = [this]() {
+    if (!m_areaSelectors.isEmpty()) { closeAreaSelection(); }
+  };
+  connect(this, &PresenterApplication::screenAdded, this, cancelSelection);
+  connect(this, &PresenterApplication::screenRemoved, this, cancelSelection);
+  connect(this, &PresenterApplication::screenLayoutChanged, this, cancelSelection);
+
   connect(this, &PresenterApplication::aboutToQuit, this, [this](){
     if (m_escapeAction) { KGlobalAccel::self()->removeAllShortcuts(m_escapeAction); }
     delete m_autoPresentation; // unloads the KWin script
@@ -672,6 +694,11 @@ void PresenterApplication::selectPreviewArea()
     if (!window) { continue; }
     window->setProperty("screenOrigin", screen->geometry().topLeft());
     window->setScreen(screen);
+    // The current area is shown on its screen, to be adjusted.
+    const auto current = m_settings->mirrorSourceRect();
+    if (screen->geometry().contains(current.center()) && !current.isEmpty()) {
+      window->setProperty("box", QRectF(current.translated(-screen->geometry().topLeft())));
+    }
 
     auto layerWindow = LayerShellQt::Window::get(window);
     layerWindow->setScope(QStringLiteral("swiftpoint-presenter-area-selection"));
@@ -682,16 +709,53 @@ void PresenterApplication::selectPreviewArea()
     anchors.setFlag(LayerShellQt::Window::AnchorRight);
     layerWindow->setAnchors(anchors);
     layerWindow->setExclusiveZone(-1); // cover panels too, so coordinates match the screen
-    layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+    // One window takes the keyboard right away: the one on the screen with the area, else on
+    // the primary screen. So the arrow keys work, and switching to another window is noticed.
+    const bool hasKeyboard = (screen->geometry().contains(current.center()) && !current.isEmpty())
+      || (screen == primaryScreen() && (current.isEmpty() || !screenAt(current.center())));
+    layerWindow->setKeyboardInteractivity(hasKeyboard
+      ? LayerShellQt::Window::KeyboardInteractivityExclusive
+      : LayerShellQt::Window::KeyboardInteractivityOnDemand);
     layerWindow->setScreen(screen);
 
     connect(window, SIGNAL(selected(int,int,int,int)), this, SLOT(previewAreaSelected(int,int,int,int)));
     connect(window, SIGNAL(cancelled()), this, SLOT(closeAreaSelection()));
+    connect(window, SIGNAL(started()), this, SLOT(newAreaStarted()));
+    // Switching to another window (e.g. Alt+Tab) cancels. Not at once: the keyboard may only
+    // move to the selection on another screen.
+    connect(window, &QWindow::activeChanged, this, [this, window]() {
+      if (window->isActive()) { return; }
+      QTimer::singleShot(60, window, [this]() {
+        const bool active = std::any_of(m_areaSelectors.cbegin(), m_areaSelectors.cend(),
+                                        [](const QWindow* w) { return w->isActive(); });
+        if (active || m_areaSelectors.isEmpty()) { return; }
+        // The preferences must not take the focus back from the window switched to.
+        const bool restore = std::exchange(m_restoreDialog, false);
+        closeAreaSelection();
+        if (restore) { showPreferencesBehind(); }
+      });
+    });
     m_areaSelectors.push_back(window);
     window->setGeometry(screen->geometry());
     window->show();
   }
   component->deleteLater();
+  // Holding the middle button of the presenter drags, as with the highlighter.
+  m_spotlight->setHighlighting(!m_areaSelectors.isEmpty(), true);
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::newAreaStarted()
+{
+  // The keyboard follows the area.
+  for (const auto window : m_areaSelectors) {
+    const bool own = window == sender();
+    if (!own) { window->setProperty("box", QRectF()); }
+    LayerShellQt::Window::get(window)->setKeyboardInteractivity(
+      own ? LayerShellQt::Window::KeyboardInteractivityExclusive
+          : LayerShellQt::Window::KeyboardInteractivityOnDemand);
+    window->requestUpdate();
+  }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -953,11 +1017,19 @@ void PresenterApplication::detectPreviewArea(int attempts)
   if (m_detecting || !m_areaSelectors.isEmpty()) { return; }
 
   // Take the screenshots here, compare them in a thread. Our own windows are not captured.
-  struct Capture { QString name; QRect geometry; QImage image; };
+  struct Capture { QString name; QRect geometry; QImage image; QList<QRect> windows; };
   std::vector<Capture> captures;
+  // On screens with windows of the presentation programs, only those are searched.
+  const auto appWindows = m_autoPresentation ? m_autoPresentation->appWindows() : QList<QRect>();
   for (const auto screen : screens()) {
+    QList<QRect> windows;
+    for (const auto& window : appWindows) {
+      const auto visible = window.intersected(screen->geometry());
+      constexpr int minSize = 200; // smaller ones cannot show a usable preview
+      if (visible.width() >= minSize && visible.height() >= minSize) { windows.push_back(visible); }
+    }
     captures.push_back({screen->name(), screen->geometry(),
-                        m_linuxDesktop->grabScreen(screen).toImage()});
+                        m_linuxDesktop->grabScreen(screen).toImage(), windows});
   }
   // Try the configured presentation screen first.
   std::stable_partition(captures.begin(), captures.end(), [this](const Capture& c) {
@@ -965,29 +1037,53 @@ void PresenterApplication::detectPreviewArea(int attempts)
   });
 
   m_detecting = true;
-  auto* thread = QThread::create([this, attempts, captures]() {
+  const int round = m_detectionRound;
+  auto* thread = QThread::create([this, attempts, round, captures]() {
     QString target;
     QRect area;
     double difference = 255.0;
-    for (const auto& audience : captures) {
-      for (const auto& presenter : captures) {
-        if (&audience == &presenter) { continue; }
-        const auto result = slidefinder::find(audience.image, presenter.image);
-        if (result.area.isEmpty() || result.difference >= difference) { continue; }
-        difference = result.difference;
-        target = audience.name;
-        const auto& g = presenter.geometry;
-        area = QRect(g.x() + qRound(result.area.x() * g.width()),
-                     g.y() + qRound(result.area.y() * g.height()),
-                     qRound(result.area.width() * g.width()),
-                     qRound(result.area.height() * g.height()));
+
+    // Searches the slide of the audience screen in a part of the presenter screen.
+    const auto search = [&](const Capture& audience, const Capture& presenter, const QRect& part) {
+      if (QThread::currentThread()->isInterruptionRequested()) { return; }
+      const auto& g = presenter.geometry;
+      const double scale = double(presenter.image.width()) / g.width(); // image pixels
+      const QRect pixels(qRound((part.x() - g.x()) * scale), qRound((part.y() - g.y()) * scale),
+                         qRound(part.width() * scale), qRound(part.height() * scale));
+      const auto result = slidefinder::find(audience.image, presenter.image.copy(pixels));
+      if (result.area.isEmpty() || result.difference >= difference) { return; }
+      difference = result.difference;
+      target = audience.name;
+      area = QRect(part.x() + qRound(result.area.x() * part.width()),
+                   part.y() + qRound(result.area.y() * part.height()),
+                   qRound(result.area.width() * part.width()),
+                   qRound(result.area.height() * part.height()));
+    };
+
+    // Nothing in the windows at the last try: they may not be the right ones, search it all.
+    for (const bool wholeScreens : {false, true}) {
+      if (wholeScreens && (attempts > 1 || !area.isEmpty())) { break; }
+      for (const auto& audience : captures) {
+        for (const auto& presenter : captures) {
+          if (&audience == &presenter) { continue; }
+          if (wholeScreens) { // those without windows are searched already
+            if (!presenter.windows.isEmpty()) { search(audience, presenter, presenter.geometry); }
+          }
+          else if (presenter.windows.isEmpty()) {
+            search(audience, presenter, presenter.geometry);
+          }
+          else {
+            for (const auto& window : presenter.windows) { search(audience, presenter, window); }
+          }
+        }
+        if (!area.isEmpty()) { break; }
       }
-      if (!area.isEmpty()) { break; }
     }
 
-    QMetaObject::invokeMethod(this, [this, attempts, target, area]() {
+    QMetaObject::invokeMethod(this, [this, attempts, round, target, area]() {
       m_detecting = false;
       if (!area.isEmpty()) {
+        if (round == m_detectionRound) { m_areaDetected = true; }
         qCInfo(PRESENTER_MAIN_LOG).noquote() << "Slide preview found:" << area << "for screen" << target;
         m_settings->setMirrorTargetScreen(target);
         m_settings->setMirrorSourceRect(area);
@@ -1003,8 +1099,47 @@ void PresenterApplication::detectPreviewArea(int attempts)
     }, Qt::QueuedConnection);
   });
   connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-  connect(this, &PresenterApplication::aboutToQuit, thread, [thread]() { thread->wait(); });
+  connect(this, &PresenterApplication::aboutToQuit, thread, [thread]() {
+    thread->requestInterruption();
+    thread->wait();
+  });
   thread->start();
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::detectPreviewAreaOnce()
+{
+  if (!m_settings->mirrorAutoDetectArea() || m_areaDetected || m_detectionScheduled) { return; }
+  // The slide show needs a moment to appear, so wait and retry a few times.
+  m_detectionScheduled = true;
+  QTimer::singleShot(1500, this, [this]() {
+    m_detectionScheduled = false;
+    if (m_settings->mirrorEnabled() && !m_areaDetected) { detectPreviewArea(4); }
+  });
+}
+
+// -------------------------------------------------------------------------------------------------
+// The window with the slide preview was moved or resized: search the preview again.
+void PresenterApplication::reportWindowMoved(const QString& windowClass, const QRect& before)
+{
+  const auto apps = m_settings->mirrorAutoApps();
+  if (std::none_of(apps.cbegin(), apps.cend(), [&windowClass](const QString& app) {
+        return auto_app::matches(auto_app::name(app), windowClass);
+      })) {
+    return;
+  }
+  // As long as nothing was found, any window of these applications may be the one.
+  const auto area = m_settings->mirrorSourceRect();
+  if (m_areaDetected && !before.contains(area.center())) { return; }
+  forgetDetectedArea();
+  if (m_settings->mirrorEnabled()) { detectPreviewAreaOnce(); }
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::forgetDetectedArea()
+{
+  m_areaDetected = false;
+  ++m_detectionRound;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1019,10 +1154,13 @@ void PresenterApplication::closeAreaSelection()
 {
   for (const auto window : m_areaSelectors) { window->deleteLater(); }
   m_areaSelectors.clear();
+  m_spotlight->setHighlighting(false);
   if (m_restoreDialog) { showAndActivate(m_dialog.get()); }
 }
 
 namespace {
+const auto keepFocusScript = QStringLiteral("swiftpoint-presenter-keepfocus");
+
 QDBusMessage kwinScripting(const QString& method, const QVariantList& arguments)
 {
   auto message = QDBusMessage::createMethodCall(
@@ -1032,6 +1170,50 @@ QDBusMessage kwinScripting(const QString& method, const QVariantList& arguments)
   return QDBusConnection::sessionBus().call(message);
 }
 } // namespace
+
+// -------------------------------------------------------------------------------------------------
+// Shows the preferences without taking the focus. Wayland has no request for that, and KWin
+// focuses new windows: a short-lived KWin script hands the focus back.
+void PresenterApplication::showPreferencesBehind()
+{
+  const QDir dir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
+  dir.mkpath(QStringLiteral("."));
+  QFile script(dir.filePath(QStringLiteral("keepfocus.js"))); // KWin needs a file on disk
+  if (script.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    // Only until the preferences are there: afterwards switching to them has to work.
+    script.write(QStringLiteral(
+      "let previous = workspace.activeWindow;\n"
+      "const ours = window => window && window.pid === %1;\n"
+      "function giveBack(window) {\n"
+      "    window.demandsAttention = false;\n"
+      "    if (previous) { workspace.activeWindow = previous; workspace.raiseWindow(previous); }\n"
+      "}\n"
+      "function activated(window) {\n"
+      "    if (ours(window) && window.normalWindow) giveBack(window);\n"
+      "    else if (window && !ours(window)) previous = window;\n"
+      "}\n"
+      // Activated once and given back, they are next in the window switcher.
+      "function added(window) {\n"
+      "    if (!ours(window) || !window.normalWindow) return;\n"
+      "    workspace.activeWindow = window;\n"
+      "    giveBack(window);\n"
+      "    workspace.windowActivated.disconnect(activated);\n"
+      "    workspace.windowAdded.disconnect(added);\n"
+      "}\n"
+      "workspace.windowActivated.connect(activated);\n"
+      "workspace.windowAdded.connect(added);\n"
+      "callDBus('org.swiftpoint.Presenter', '/org/swiftpoint/Presenter/Control',\n"
+      "         'org.swiftpoint.Presenter', 'KeepFocusReady');\n").arg(applicationPid()).toUtf8());
+    script.close();
+    kwinScripting(QStringLiteral("unloadScript"), {keepFocusScript});
+    kwinScripting(QStringLiteral("loadScript"), {script.fileName(), keepFocusScript});
+    kwinScripting(QStringLiteral("start"), {});
+  }
+
+  // The script reports when it is in place; the timer is in case it cannot.
+  m_preferencesPending = true;
+  QTimer::singleShot(500, this, &PresenterApplication::showPreferencesNow);
+}
 
 // -------------------------------------------------------------------------------------------------
 // Runs a one-shot KWin script, "%1" in it stands for our process id.
@@ -1063,6 +1245,16 @@ void PresenterApplication::refocusAfterNote()
     + id.toString() + QStringLiteral("');\n"
     "    if (previous) workspace.activeWindow = previous;\n"
     "}\n"));
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::showPreferencesNow()
+{
+  if (!std::exchange(m_preferencesPending, false)) { return; }
+  m_dialog->show();
+  QTimer::singleShot(2000, this, []() {
+    kwinScripting(QStringLiteral("unloadScript"), {keepFocusScript});
+  });
 }
 
 // -------------------------------------------------------------------------------------------------

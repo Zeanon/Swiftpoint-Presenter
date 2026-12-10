@@ -201,7 +201,12 @@ much as the preview is smaller than the slide.
 1. Use the two screens in extended (not mirrored) mode and start the slide show.
 2. Under **Preferences → Presentation** choose the presentation screen. **None** resets it.
 3. Click **Select preview area…** and drag a rectangle tightly around the current
-   slide in the presenter view.
+   slide in the presenter view. An existing area is shown as a frame: drag it to move it,
+   drag its handles to resize it, or draw a new one. The arrow keys move it by one pixel, with
+   Shift they resize it, with Ctrl in steps of ten. With the pointer on an edge or corner they
+   move that edge; it is marked and stays selected until you move the pointer. Apply with **Done**, Enter or a double
+   click; Escape, a right click or switching to another window cancels (the preferences then
+   appear behind that window). With the ProPoint hold the middle button to drag.
 4. Enable presentation mode. The global shortcut **Enable/Disable Presentation
    Mode** switches it too.
 

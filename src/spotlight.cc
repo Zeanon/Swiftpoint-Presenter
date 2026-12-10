@@ -36,6 +36,7 @@ namespace {
   uint16_t swallowedKey = 0;      // swallowed button press: swallow its release too
 
   bool erasing = false; // highlighter: the right button is down for the held back button
+  bool dropHeldRelease = false; // highlighter: the Ctrl+A of a held button is still to come
 
   // Button events that wait for the overlay to disappear, see below.
   bool delayingClicks = false;
@@ -205,9 +206,10 @@ void Spotlight::setErasing(bool pressed)
 }
 
 // -------------------------------------------------------------------------------------------------
-void Spotlight::setHighlighting(bool highlighting)
+void Spotlight::setHighlighting(bool highlighting, bool selectingArea)
 {
   m_highlighting = highlighting;
+  m_selectingArea = highlighting && selectingArea;
   heldButtonPreset = false;
   setErasing(false); // the button must not stay down
   swallowedKey = 0;
@@ -326,6 +328,7 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
       setSpotActive(false); // no button can end an overlay that is kept anymore
       heldButtonPreset = false;
       setErasing(false); // nor release a held button
+      dropHeldRelease = false;
       swallowedKey = 0; // its release will not come, the one of the next press must pass
       frontReplacedBy = backReplacedBy = 0;
     }
@@ -559,6 +562,12 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
               || isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) {
             if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_L)) { setErasing(true); }
             else if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) { setErasing(false); }
+            dropHeldRelease = !isCtrlKeyPress(buf.data(), buf.pos(), KEY_A);
+            buf.reset();
+            continue;
+          }
+          // A short press of the middle button must not move the area that is selected.
+          if (m_selectingArea && hasKey(buf.data(), buf.pos(), KEY_UP)) {
             buf.reset();
             continue;
           }
@@ -568,6 +577,16 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           buf.reset();
           continue;
         }
+
+        // The highlighting ended while a button was held, e.g. the held back button cancelled
+        // the area selection: the Ctrl+A of its release must not select all in the application.
+        if (dropHeldRelease && isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) {
+          dropHeldRelease = false;
+          buf.reset();
+          continue;
+        }
+        if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_P)
+            || isCtrlKeyPress(buf.data(), buf.pos(), KEY_L)) { dropHeldRelease = false; }
 
         // While the middle button is held the ProPoint also sends a left button press.
         // Forwarded, it would start a drag and the compositor would keep the pointer focus on the

@@ -2,7 +2,9 @@
 // - See LICENSE.md and README.md
 #pragma once
 
+#include <QList>
 #include <QObject>
+#include <QRect>
 #include <QStringList>
 
 class QScreen;
@@ -25,6 +27,12 @@ public:
   const QStringList& recentWindowClasses() const { return m_recent; }
   /// One of the configured applications is in the foreground.
   bool appInForeground() const;
+  /// The visible windows, as reported by the KWin script: window class and geometry.
+  void setWindows(const QList<std::pair<QString, QRect>>& windows) { m_windows = windows; }
+  /// Geometries of the visible windows of the configured applications.
+  QList<QRect> appWindows() const;
+  /// The presentation mode is on because it was switched on automatically.
+  bool enabledByUs() const { return m_enabledByUs; }
 
 signals:
   /// One of the configured applications came to the foreground.
@@ -32,6 +40,8 @@ signals:
   void activeWindowChanged();
   /// A configured application meets its condition and the overlay shall be shown for that.
   void presentingChanged(bool presenting);
+  /// A program stopped blocking the screen locking for its presentation.
+  void presentationEnded();
 
 private slots:
   void updateInhibitions();
@@ -43,12 +53,14 @@ private:
   void watchSystem(bool watch);
   void watchScreen(const QScreen* screen);
   void loadScript();
+  void reloadScript(int attempts);
   void unloadScript();
   void apply();
 
   Settings* const m_settings;
   Spotlight* const m_spotlight;
   QStringList m_recent;
+  QList<std::pair<QString, QRect>> m_windows;
   QString m_windowClass;
   bool m_fullScreen = false;
   bool m_scriptLoaded = false;

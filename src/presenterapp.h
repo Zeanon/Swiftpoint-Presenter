@@ -85,13 +85,17 @@ public slots:
   void selectPreviewArea();
   void showPreviewFrame(bool show);
   void detectPreviewArea(int attempts = 1);
+  void detectPreviewAreaOnce();
+  void forgetDetectedArea();
   void updateEscapeShortcut();
   void refocusAfterNote();
   void runKWinScript(const QString& name, const QString& code);
   void beginTextNote(const QString& activeWindow);
+  void reportWindowMoved(const QString& windowClass, const QRect& before);
   void setDetectionState(const QString& state);
   void previewAreaSelected(int x, int y, int width, int height);
   void closeAreaSelection();
+  void newAreaStarted();
 
 private:
   friend class PresenterControl;
@@ -99,6 +103,8 @@ private:
   void applyCommand(const QString& command);
   void showAndActivate(QWidget* widget);
   void showPreferences(bool show = true);
+  void showPreferencesBehind();
+  void showPreferencesNow(); //!< second half of showPreferencesBehind
   void showAbout();
   void setScreenForCursorPos();
   QScreen* screenAtCursorPos() const;
@@ -140,6 +146,7 @@ private:
   QList<QWindow*> m_overlayWindows;
   QList<QWindow*> m_areaSelectors; // open while the preview area is selected
   bool m_restoreDialog = false;
+  bool m_preferencesPending = false;
   bool m_followScreensPending = false;
   QAction* m_escapeAction = nullptr; // global Esc while the highlighter is on
   bool m_notePending = false;
@@ -151,6 +158,9 @@ private:
   bool m_highlighting = false;
   bool m_highlighterExitButton = false;
   bool m_detecting = false;
+  bool m_areaDetected = false; // automatically: not again until the presentation ends
+  bool m_detectionScheduled = false;
+  int m_detectionRound = 0; // counts the reasons to detect again
   QString m_detectionState; // result of the last preview detection: "", searching, found, notfound
   AutoPresentation* m_autoPresentation = nullptr;
   std::map<QScreen*, QWindow*> m_screenWindowMap;

@@ -59,6 +59,8 @@ signals:
   void selectPreviewAreaRequested();
   void previewFrameRequested(bool show);
   void detectPreviewAreaRequested();
+  /// Screens were moved or resized; emitted by the application.
+  void screenLayoutChanged();
 
 public:
   /// Provider for the applications offered in the "Add application" menu.

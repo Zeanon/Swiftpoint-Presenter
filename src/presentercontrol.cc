@@ -18,6 +18,8 @@
 #include <QDBusVariant>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <QScreen>
 #include <QQmlPropertyMap>
@@ -100,6 +102,9 @@ PresenterControl::PresenterControl(PresenterApplication* application, Settings* 
   connect(m_application, &PresenterApplication::presentationStateChanged, this, presentation);
   connect(m_application, &QGuiApplication::screenAdded, this, presentation);
   connect(m_application, &QGuiApplication::screenRemoved, this, presentation, Qt::QueuedConnection);
+  // Their sizes and positions are part of the settings.
+  connect(m_application, &PresenterApplication::screenLayoutChanged,
+          this, presentation, Qt::QueuedConnection);
   // Active means that the overlay is shown, not only that the pointer moves.
   const auto publishActive = [this]() {
     const bool active = m_spotlight->overlayShown();
@@ -312,6 +317,34 @@ void PresenterControl::ReportActiveWindow(const QString& windowClass, bool fullS
 void PresenterControl::NoteFocus(const QString& window)
 {
   m_application->beginTextNote(window);
+}
+
+void PresenterControl::ReportWindows(const QString& windows)
+{
+  if (!m_application->m_autoPresentation) { return; }
+  QList<std::pair<QString, QRect>> result;
+  for (const auto& entry : QJsonDocument::fromJson(windows.toUtf8()).array()) {
+    const auto window = entry.toArray(); // [class, "x,y,width,height"]
+    const auto values = window.at(1).toString().split(QLatin1Char(','));
+    if (values.size() != 4) { continue; }
+    result.push_back({window.at(0).toString(), QRect(values[0].toInt(), values[1].toInt(),
+                                                     values[2].toInt(), values[3].toInt())});
+  }
+  m_application->m_autoPresentation->setWindows(result);
+}
+
+void PresenterControl::ReportWindowMoved(const QString& windowClass,
+                                         const QString& previousGeometry)
+{
+  const auto values = previousGeometry.split(QLatin1Char(','));
+  if (values.size() != 4) { return; }
+  m_application->reportWindowMoved(windowClass, QRect(values[0].toInt(), values[1].toInt(),
+                                                      values[2].toInt(), values[3].toInt()));
+}
+
+void PresenterControl::KeepFocusReady()
+{
+  m_application->showPreferencesNow();
 }
 
 QVariantMap PresenterControl::presentationSettings() const

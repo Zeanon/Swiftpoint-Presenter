@@ -77,6 +77,9 @@ public slots:
   void SetSpotlightActive(bool active);
   void ReportActiveWindow(const QString& windowClass, bool fullScreen); // from the KWin script
   void NoteFocus(const QString& window); // from the KWin script of a text note
+  void ReportWindows(const QString& windows); // as above
+  void ReportWindowMoved(const QString& windowClass, const QString& previousGeometry); // as above
+  void KeepFocusReady(); // from the KWin script of PresenterApplication::showPreferencesBehind
   void SetPresentationSetting(const QString& key, const QDBusVariant& value);
   void SelectPreviewArea();
   void DetectPreviewArea();

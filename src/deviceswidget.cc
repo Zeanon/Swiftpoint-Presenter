@@ -102,7 +102,9 @@ DevicesWidget::DevicesWidget(Settings* settings, Spotlight* spotlight, QWidget* 
   m_devicesCombo->setEnabled(spotlight->anySpotlightDeviceConnected());
   connect(defaultsButton, &QPushButton::clicked, this, [this, settings]() {
     const auto answer = KMessageBox::warningContinueCancel(this,
-      i18n("Reset the button presets, the timeout and the cursor speed of this device?"),
+      i18n("Reset all settings of this device? This includes the button presets, the keys for "
+           "the slide preview and the scroll wheel, the overlay options, the timeout and the "
+           "cursor speed."),
       i18n("Defaults"), KStandardGuiItem::reset());
     if (answer != KMessageBox::Continue || currentDeviceId() == invalidDeviceId) { return; }
     settings->setDeviceDefaults(currentDeviceId());

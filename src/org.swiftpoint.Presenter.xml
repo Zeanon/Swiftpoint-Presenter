@@ -61,8 +61,16 @@
     </method>
     <method name="SelectPreviewArea"/>
     <method name="DetectPreviewArea"/>
+    <method name="KeepFocusReady"/>
     <method name="NoteFocus">
       <arg name="window" type="s" direction="in"/>
+    </method>
+    <method name="ReportWindows">
+      <arg name="windows" type="s" direction="in"/>
+    </method>
+    <method name="ReportWindowMoved">
+      <arg name="windowClass" type="s" direction="in"/>
+      <arg name="previousGeometry" type="s" direction="in"/>
     </method>
     <method name="ReportActiveWindow">
       <arg name="windowClass" type="s" direction="in"/>

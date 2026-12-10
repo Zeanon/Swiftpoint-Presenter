@@ -41,7 +41,7 @@ public:
   /// The spot is active and the overlay may appear.
   bool overlayShown() const;
   /// While the highlighter is on the buttons draw and erase instead of working with the spot.
-  void setHighlighting(bool highlighting);
+  void setHighlighting(bool highlighting, bool selectingArea = false);
 
   /// Area the pointer is kept in while moving the device (empty: no limit).
   void setPointerArea(const QRect& area) { m_pointerArea = area; }
@@ -92,6 +92,7 @@ private:
   bool m_spotActive = false;
   bool m_shownOnRequest = false;
   bool m_highlighting = false;
+  bool m_selectingArea = false;
   void setErasing(bool pressed);
   QRect m_pointerArea;
   QPoint m_pointerPosition;

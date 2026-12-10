@@ -492,6 +492,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   connect(settings, &Settings::mirrorSourceRectChanged, outsideLabel, updateOutside);
   connect(qApp, &QGuiApplication::screenAdded, outsideLabel, updateOutside);
   connect(qApp, &QGuiApplication::screenRemoved, outsideLabel, updateOutside);
+  connect(this, &PreferencesDialog::screenLayoutChanged, outsideLabel, updateOutside);
   // Also covers screens that only moved.
   connect(frameButton, &QPushButton::toggled, outsideLabel, updateOutside);
   const auto detectButton = new QPushButton(i18n("Detect automatically"), page);
@@ -515,9 +516,10 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
 
   const auto autoDetectCb = new QCheckBox(i18n("Detect the preview area automatically"), page);
   autoDetectCb->setChecked(settings->mirrorAutoDetectArea());
-  autoDetectCb->setToolTip(i18n("When presentation mode is enabled automatically for one of the "
-                                "applications below, search the preview area and the presentation "
-                                "screen. Switch this off to keep the values set here."));
+  autoDetectCb->setToolTip(i18n("When presentation mode is enabled, search the preview area and "
+                                "the presentation screen. Once found, it is searched again after "
+                                "the presentation has ended or the screens have changed. Switch "
+                                "this off to keep the values set here."));
   const auto overlayCombo = new NoWheelComboBox(page);
   overlayCombo->addItem(i18n("Never"), QStringLiteral("off"));
   overlayCombo->addItem(i18n("While presentation mode is on"), QStringLiteral("mode"));
@@ -742,6 +744,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
 
   connect(qApp, &QGuiApplication::screenAdded, page, fillScreens);
   connect(qApp, &QGuiApplication::screenRemoved, page, fillScreens);
+  connect(this, &PreferencesDialog::screenLayoutChanged, page, fillScreens);
   connect(enableCb, &QCheckBox::toggled, settings, &Settings::setMirrorEnabled);
   connect(settings, &Settings::mirrorEnabledChanged, enableCb, &QCheckBox::setChecked);
   connect(screenCombo, QOverload<int>::of(&QComboBox::activated), settings,

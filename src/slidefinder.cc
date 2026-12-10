@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <future>
 #include <vector>
 
 namespace {
@@ -38,8 +39,9 @@ namespace {
     return result;
   }
 
-  // The slide may be letterboxed on the audience screen: remove symmetric black borders.
-  QImage removeLetterbox(const QImage& image)
+  // The slide may be letterboxed on the audience screen. Symmetric black borders can also be part
+  // of a slide with a black background, so this returns the picture and what it may be without them.
+  std::vector<QImage> slideVariants(const QImage& image)
   {
     const auto img = image.convertToFormat(QImage::Format_Grayscale8);
     const auto blackRow = [&img](int y) {
@@ -59,10 +61,29 @@ namespace {
     while (left < img.width() / 3 && blackColumn(left)) { ++left; }
     while (right < img.width() / 3 && blackColumn(img.width() - 1 - right)) { ++right; }
 
-    // A letterbox is only on one axis.
-    int x = std::min(left, right), y = std::min(top, bottom);
-    if (x > y) { y = 0; } else { x = 0; }
-    return img.copy(x, y, img.width() - 2 * x, img.height() - 2 * y);
+    const int x = std::min(left, right), y = std::min(top, bottom);
+    std::vector<QRect> parts{img.rect()};
+    const auto add = [&parts, &img](int cutX, int cutY) {
+      const auto part = img.rect().adjusted(cutX, cutY, -cutX, -cutY);
+      if (std::none_of(parts.cbegin(), parts.cend(),
+                       [&part](const QRect& other) { return other == part; })) {
+        parts.push_back(part);
+      }
+    };
+    // A letterbox is only on one axis. With borders on both, it is somewhere inside the black and
+    // makes the slide one of the usual shapes.
+    if (x == 0 && y > 0) { add(0, y); }
+    if (y == 0 && x > 0) { add(x, 0); }
+    for (const double aspect : {16.0 / 9, 16.0 / 10, 4.0 / 3}) {
+      const int cutX = int(std::lround((img.width() - img.height() * aspect) / 2));
+      const int cutY = int(std::lround((img.height() - img.width() / aspect) / 2));
+      if (cutX > 0 && cutX <= x) { add(cutX, 0); }
+      if (cutY > 0 && cutY <= y) { add(0, cutY); }
+    }
+
+    std::vector<QImage> result;
+    for (const auto& part : parts) { result.push_back(img.copy(part)); }
+    return result;
   }
 
   // Points of the template to compare: a regular grid plus the points with the most detail,
@@ -188,121 +209,157 @@ namespace {
     const double mean = double(sum) / (width * height);
     return details ? std::max(mean, double(detailSum) / details / 4.0) : mean;
   }
+  // Locates exactly this picture of the slide.
+  slidefinder::Result locate(const QImage& slide, const QImage& presenter)
+  {
+    slidefinder::Result result;
+    const double aspect = static_cast<double>(slide.width()) / slide.height();
+
+    // A slide without any content (e.g. completely black) cannot be located.
+    if (samples(gray(slide, 160, std::max(1, int(std::lround(160 / aspect))))).size() < 24 * 16 + 20) {
+      return result;
+    }
+
+    // Coarse search over all sizes and positions
+    const int cw = std::min(coarseWidth, presenter.width());
+    const int ch = std::max(1, int(std::lround(double(cw) * presenter.height() / presenter.width())));
+    const auto coarse = gray(presenter, cw, ch);
+    std::vector<Match> candidates;
+    for (int w = cw / 5; w <= cw * 9 / 10; w += 2)
+    {
+      const int h = int(std::lround(w / aspect));
+      if (h < 8 || h > ch) { continue; }
+      const auto points = samples(gray(slide, w, h));
+      Match best;
+      best.difference = 60.0;
+      for (int y = 0; y + h <= ch; ++y) {
+        for (int x = 0; x + w <= cw; ++x) {
+          const double d = difference(coarse, points, x, y, best.difference);
+          if (d < best.difference) { best = {x, y, w, h, d}; }
+        }
+      }
+      if (best.width) { candidates.push_back(best); }
+    }
+    std::sort(candidates.begin(), candidates.end(),
+              [](const Match& a, const Match& b) { return a.difference < b.difference; });
+    if (candidates.size() > maxCandidates) { candidates.resize(maxCandidates); }
+
+    // Refine the best candidates at a higher resolution
+    const int fw = std::min(fineWidth, presenter.width());
+    const int fh = std::max(1, int(std::lround(double(fw) * presenter.height() / presenter.width())));
+    const auto fine = gray(presenter, fw, fh);
+    const double factor = double(fw) / cw;
+    const int range = int(std::ceil(factor));
+    std::vector<Match> refined;
+    for (const auto& c : candidates)
+    {
+      Match best;
+      best.difference = 60.0;
+      const int cx = int(std::lround(c.x * factor)), cy = int(std::lround(c.y * factor));
+      const int width = int(std::lround(c.width * factor));
+      for (int w = width - 2 * range; w <= width + 2 * range; ++w)
+      {
+        const int h = int(std::lround(w / aspect));
+        if (w < 16 || h < 8 || w > fw || h > fh) { continue; }
+        const auto points = samples(gray(slide, w, h));
+        for (int y = std::max(0, cy - range); y <= cy + range && y + h <= fh; ++y) {
+          for (int x = std::max(0, cx - range); x <= cx + range && x + w <= fw; ++x) {
+            const double d = difference(fine, points, x, y, best.difference);
+            if (d < best.difference) { best = {x, y, w, h, d}; }
+          }
+        }
+      }
+      if (best.width) { refined.push_back(best); }
+    }
+    if (refined.empty()) { return result; }
+
+    // The match can have the wrong size, especially for slides with little content: the text is too
+    // small to determine it. So look for the visible borders of the preview around every candidate
+    // and compare the slide again with the rectangles found that way.
+    const auto fullGray = presenter.convertToFormat(QImage::Format_Grayscale8);
+    const double toPresenter = double(presenter.width()) / fw;
+    std::vector<std::pair<QRect, double>> bordered;
+    double lowest = maxBorderedDifference;
+    for (const auto& m : refined)
+    {
+      const auto match = QRect(int(std::lround(m.x * toPresenter)), int(std::lround(m.y * toPresenter)),
+                               int(std::lround(m.width * toPresenter)),
+                               int(std::lround(m.height * toPresenter))).intersected(presenter.rect());
+      auto area = snapToEdges(fullGray, slide, match);
+      if (area.isEmpty()) { continue; }
+      area = snapToEdges(fullGray, slide, area); // again, now along the whole length of the borders
+      if (area.width() < presenter.width() / 5) { continue; }
+
+      const double d = smallDifference(slide, fullGray.copy(area));
+      if (d > maxBorderedDifference) { continue; }
+      bordered.emplace_back(area, d);
+      lowest = std::min(lowest, d);
+    }
+
+    // Of similarly good rectangles take the largest one: the next slide preview can look the same.
+    QRect area;
+    for (const auto& [rect, d] : bordered) {
+      if (d <= lowest + 2 && rect.width() > area.width()) {
+        area = rect;
+        result.difference = d;
+      }
+    }
+
+    if (area.isEmpty())
+    {
+      // No visible borders: use the best match as it is
+      const auto best = *std::min_element(refined.begin(), refined.end(),
+        [](const Match& a, const Match& b) { return a.difference < b.difference; });
+      result.difference = best.difference;
+      if (best.difference > maxDifference) { return result; }
+      result.area = QRectF(double(best.x) / fw, double(best.y) / fh,
+                           double(best.width) / fw, double(best.height) / fh);
+      return result;
+    }
+
+    result.area = QRectF(double(area.x()) / presenter.width(), double(area.y()) / presenter.height(),
+                         double(area.width()) / presenter.width(),
+                         double(area.height()) / presenter.height());
+    return result;
+  }
 } // anonymous namespace
 
 // -------------------------------------------------------------------------------------------------
 slidefinder::Result slidefinder::find(const QImage& audience, const QImage& presenter)
 {
-  Result result;
-  if (audience.isNull() || presenter.isNull()) { return result; }
+  if (audience.isNull() || presenter.isNull()) { return {}; }
 
-  const auto slide = removeLetterbox(audience);
-  const double aspect = static_cast<double>(slide.width()) / slide.height();
-
-  // A slide without any content (e.g. completely black) cannot be located.
-  if (samples(gray(slide, 160, std::max(1, int(std::lround(160 / aspect))))).size() < 24 * 16 + 20) {
-    return result;
+  // The variants are searched at the same time, dark slides would take several times as long.
+  const auto slides = slideVariants(audience);
+  std::vector<std::future<Result>> searches;
+  for (const auto& slide : slides) {
+    searches.push_back(std::async(std::launch::async, locate, slide, presenter));
   }
 
-  // Coarse search over all sizes and positions
-  const int cw = std::min(coarseWidth, presenter.width());
-  const int ch = std::max(1, int(std::lround(double(cw) * presenter.height() / presenter.width())));
-  const auto coarse = gray(presenter, cw, ch);
-  std::vector<Match> candidates;
-  for (int w = cw / 5; w <= cw * 9 / 10; w += 2)
-  {
-    const int h = int(std::lround(w / aspect));
-    if (h < 8 || h > ch) { continue; }
-    const auto points = samples(gray(slide, w, h));
-    Match best;
-    best.difference = 60.0;
-    for (int y = 0; y + h <= ch; ++y) {
-      for (int x = 0; x + w <= cw; ++x) {
-        const double d = difference(coarse, points, x, y, best.difference);
-        if (d < best.difference) { best = {x, y, w, h, d}; }
-      }
-    }
-    if (best.width) { candidates.push_back(best); }
-  }
-  std::sort(candidates.begin(), candidates.end(),
-            [](const Match& a, const Match& b) { return a.difference < b.difference; });
-  if (candidates.size() > maxCandidates) { candidates.resize(maxCandidates); }
-
-  // Refine the best candidates at a higher resolution
-  const int fw = std::min(fineWidth, presenter.width());
-  const int fh = std::max(1, int(std::lround(double(fw) * presenter.height() / presenter.width())));
-  const auto fine = gray(presenter, fw, fh);
-  const double factor = double(fw) / cw;
-  const int range = int(std::ceil(factor));
-  std::vector<Match> refined;
-  for (const auto& c : candidates)
-  {
-    Match best;
-    best.difference = 60.0;
-    const int cx = int(std::lround(c.x * factor)), cy = int(std::lround(c.y * factor));
-    const int width = int(std::lround(c.width * factor));
-    for (int w = width - 2 * range; w <= width + 2 * range; ++w)
-    {
-      const int h = int(std::lround(w / aspect));
-      if (w < 16 || h < 8 || w > fw || h > fh) { continue; }
-      const auto points = samples(gray(slide, w, h));
-      for (int y = std::max(0, cy - range); y <= cy + range && y + h <= fh; ++y) {
-        for (int x = std::max(0, cx - range); x <= cx + range && x + w <= fw; ++x) {
-          const double d = difference(fine, points, x, y, best.difference);
-          if (d < best.difference) { best = {x, y, w, h, d}; }
-        }
-      }
-    }
-    if (best.width) { refined.push_back(best); }
-  }
-  if (refined.empty()) { return result; }
-
-  // The match can have the wrong size, especially for slides with little content: the text is too
-  // small to determine it. So look for the visible borders of the preview around every candidate
-  // and compare the slide again with the rectangles found that way.
   const auto fullGray = presenter.convertToFormat(QImage::Format_Grayscale8);
-  const double toPresenter = double(presenter.width()) / fw;
-  std::vector<std::pair<QRect, double>> bordered;
-  double lowest = maxBorderedDifference;
-  for (const auto& m : refined)
+  std::vector<Result> found;
+  double lowest = 255.0;
+  for (size_t i = 0; i < searches.size(); ++i)
   {
-    const auto match = QRect(int(std::lround(m.x * toPresenter)), int(std::lround(m.y * toPresenter)),
-                             int(std::lround(m.width * toPresenter)),
-                             int(std::lround(m.height * toPresenter))).intersected(presenter.rect());
-    auto area = snapToEdges(fullGray, slide, match);
-    if (area.isEmpty()) { continue; }
-    area = snapToEdges(fullGray, slide, area); // again, now along the whole length of the borders
-    if (area.width() < presenter.width() / 5) { continue; }
-
-    const double d = smallDifference(slide, fullGray.copy(area));
-    if (d > maxBorderedDifference) { continue; }
-    bordered.emplace_back(area, d);
-    lowest = std::min(lowest, d);
+    auto result = searches[i].get();
+    if (result.area.isEmpty()) { continue; }
+    // With and without visible borders locate() measures differently: compare them the same way.
+    const QRect area(qRound(result.area.x() * presenter.width()),
+                     qRound(result.area.y() * presenter.height()),
+                     qRound(result.area.width() * presenter.width()),
+                     qRound(result.area.height() * presenter.height()));
+    result.difference = smallDifference(slides[i], fullGray.copy(area));
+    found.push_back(result);
+    lowest = std::min(lowest, result.difference);
   }
 
-  // Of similarly good rectangles take the largest one: the next slide preview can look the same.
-  QRect area;
-  for (const auto& [rect, d] : bordered) {
-    if (d <= lowest + 2 && rect.width() > area.width()) {
-      area = rect;
-      result.difference = d;
+  // A cut slide matches a part of its preview just as well: of similarly good ones the largest.
+  Result best;
+  for (const auto& result : found) {
+    if (result.difference <= lowest + 2
+        && result.area.width() * result.area.height() > best.area.width() * best.area.height()) {
+      best = result;
     }
   }
-
-  if (area.isEmpty())
-  {
-    // No visible borders: use the best match as it is
-    const auto best = *std::min_element(refined.begin(), refined.end(),
-      [](const Match& a, const Match& b) { return a.difference < b.difference; });
-    result.difference = best.difference;
-    if (best.difference > maxDifference) { return result; }
-    result.area = QRectF(double(best.x) / fw, double(best.y) / fh,
-                         double(best.width) / fw, double(best.height) / fh);
-    return result;
-  }
-
-  result.area = QRectF(double(area.x()) / presenter.width(), double(area.y()) / presenter.height(),
-                       double(area.width()) / presenter.width(),
-                       double(area.height()) / presenter.height());
-  return result;
+  return best;
 }
