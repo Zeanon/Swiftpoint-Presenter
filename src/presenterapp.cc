@@ -321,6 +321,7 @@ void PresenterApplication::setupSpotlight()
           }
           window->setPosition(screenGeometry.topLeft());
         }
+        window->setFlag(Qt::WindowTransparentForInput, false);
         window->show();
       }
       m_overlayVisible = true;
@@ -330,14 +331,13 @@ void PresenterApplication::setupSpotlight()
     {
       m_overlayVisible = false;
       emit overlayVisibleChanged(false);
-      for (const auto window : m_overlayWindows)
-      {
-        QTimer::singleShot(200, window, [this, window]() {
-          if (!m_spotlight->spotActive()) {
-            window->hide();
-          }
-        });
-      }
+      // Click through at once: the window below gets the pointer right away instead of when the
+      // overlay is gone a moment later (otherwise it needed a click before it reacted).
+      for (const auto window : m_overlayWindows) { window->setFlag(Qt::WindowTransparentForInput, true); }
+      QTimer::singleShot(200, this, [this]() {
+        if (m_spotlight->spotActive()) { return; }
+        for (const auto window : m_overlayWindows) { window->hide(); }
+      });
     }
   });
 }
