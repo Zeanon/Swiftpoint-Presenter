@@ -455,17 +455,25 @@ Window {
             // Not for a jump to another place, e.g. into or out of the preview.
             visible: blurFrames.running && distance > 1 && distance < 300 * mainWindow.mirrorScale
 
+            // Frames are only followed while the dot moves: they would redraw the overlay all the time.
+            readonly property bool wanted: mainWindow.visible && PresenterApp.overlayVisible
+                                           && Settings.showCenterDot && Settings.dotMotionBlur
+            readonly property point target: Qt.point(ma.exactX, ma.exactY)
+            property bool resting: true
+            onTargetChanged: resting = false
+            onWantedChanged: if (wanted) {
+                last = target
+                start = target
+                resting = true
+            }
+
             FrameAnimation {
                 id: blurFrames
-                running: mainWindow.visible && PresenterApp.overlayVisible
-                         && Settings.showCenterDot && Settings.dotMotionBlur
-                onRunningChanged: if (running) {
-                    dotBlur.last = Qt.point(ma.exactX, ma.exactY)
-                    dotBlur.start = dotBlur.last
-                }
+                running: dotBlur.wanted && !dotBlur.resting
                 onTriggered: {
                     dotBlur.start = dotBlur.last
-                    dotBlur.last = Qt.point(ma.exactX, ma.exactY)
+                    dotBlur.last = dotBlur.target
+                    dotBlur.resting = dotBlur.start.x === dotBlur.last.x && dotBlur.start.y === dotBlur.last.y
                 }
             }
         }
