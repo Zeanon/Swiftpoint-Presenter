@@ -944,15 +944,20 @@ void PresenterApplication::startTextNote()
     "const w = workspace.activeWindow;\n"
     "callDBus('org.swiftpoint.Presenter', '/org/swiftpoint/Presenter/Control',\n"
     "         'org.swiftpoint.Presenter', 'NoteFocus',\n"
-    "         w && !(w.pid === %1 && w.skipTaskbar) ? String(w.internalId) : '');\n"));
+    // Our overlay still has the focus right after a note: keep the window remembered then.
+    "         !w ? '' : w.pid === %1 && w.skipTaskbar ? 'keep' : String(w.internalId));\n"));
   QTimer::singleShot(300, this, [this]() { beginTextNote({}); }); // if the script cannot report
 }
 
 // -------------------------------------------------------------------------------------------------
 void PresenterApplication::beginTextNote(const QString& activeWindow)
 {
-  if (!activeWindow.isEmpty()) { m_focusBeforeNote = activeWindow; }
-  if (!std::exchange(m_notePending, false) || !m_areaSelectors.isEmpty()) { return; }
+  const bool pending = std::exchange(m_notePending, false);
+  // Empty: no window was active, or the script did not report in time. A late report counts too.
+  if (activeWindow != QLatin1String("keep") && (pending || !activeWindow.isEmpty())) {
+    m_focusBeforeNote = activeWindow;
+  }
+  if (!pending || !m_areaSelectors.isEmpty()) { return; }
   if (m_highlighterWindows.isEmpty()) { createHighlighterWindows(); }
   if (!m_highlighterWindows.isEmpty()) { m_highlighter->startNote(); }
 }
