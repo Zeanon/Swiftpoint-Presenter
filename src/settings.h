@@ -343,6 +343,9 @@ public:
   {
     enum Type { Integer, Double, Bool, StringEnum, Color };
     static QString typeToString(Type type);
+    // False for a text that is no number, color or switch. Names of an enum are not checked here,
+    // the set function ignores unknown ones.
+    bool accepts(const QString& value) const;
 
     Type type;
     QVariantList range;

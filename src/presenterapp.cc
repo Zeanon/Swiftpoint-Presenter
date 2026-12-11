@@ -1614,7 +1614,11 @@ void PresenterApplication::applyCommand(const QString& command)
     [&cmdKey](const auto& pair){
       return (pair.first == cmdKey);
     });
-    if (it != m_settings->stringProperties().cend()) {
+    if (it != m_settings->stringProperties().cend() && !it->second.accepts(cmdValue)) {
+      // A typo must not overwrite the stored setting.
+      qCWarning(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received invalid value '%1' for command '%2'").arg(cmdValue, cmdKey);
+    }
+    else if (it != m_settings->stringProperties().cend()) {
       qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command '%1'='%2'").arg(cmdKey).arg(cmdValue);
       it->second.setFunction(cmdValue);
     }

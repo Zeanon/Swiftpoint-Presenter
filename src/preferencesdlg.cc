@@ -831,6 +831,12 @@ QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
                                       QLineEdit::Normal, QString(), &ok).trimmed();
     if (!ok || name.isEmpty()) { return; }
 
+    // The config file would read it as a nested group.
+    if (name.contains(QLatin1Char('/'))) {
+      QMessageBox::warning(this, i18n("Save Preset"), i18n("A preset name must not contain \"/\"."));
+      return;
+    }
+
     if (settings->presetModel()->hasPreset(name)
         && QMessageBox::question(this, i18n("Save Preset"),
              i18n("A preset named \"%1\" already exists. Overwrite it?", name)) != QMessageBox::Yes)

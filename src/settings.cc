@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 #include <KConfig>
@@ -1630,6 +1631,25 @@ QString Settings::StringProperty::typeToString(Type type)
   case Type::StringEnum: return "Value";
   }
   return QString();
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::StringProperty::accepts(const QString& value) const
+{
+  bool ok = true;
+  switch(type) {
+  case Type::Integer: value.toInt(&ok); break;
+  case Type::Double: ok = std::isfinite(value.toDouble(&ok)) && ok; break;
+  case Type::Color: ok = QColor::isValidColorName(value); break;
+  case Type::Bool: {
+    const auto name = value.toLower();
+    value.toInt(&ok);
+    ok = ok || name == "true" || name == "false" || name == "on" || name == "off";
+    break;
+  }
+  case Type::StringEnum: break;
+  }
+  return ok;
 }
 
 // -------------------------------------------------------------------------------------------------
