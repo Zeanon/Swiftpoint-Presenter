@@ -9,6 +9,7 @@
 #include <KAboutData>
 #include <KDBusService>
 #include <KLocalizedString>
+#include <KSignalHandler>
 
 #include <QCommandLineParser>
 #include <QElapsedTimer>
@@ -112,14 +113,6 @@ namespace {
     auto& operator<<(const T& a) const { return std::cerr << a; }
     ~error() { std::cerr << std::endl; }
   };
-
-  void ctrl_c_signal_handler(int sig)
-  {
-    if (sig == SIGINT || sig == SIGTERM) {
-      print() << "...";
-      if (qApp) { QCoreApplication::quit(); }
-    }
-  }
 
   // -----------------------------------------------------------------------------------------------
   // Helper function to get the range of valid values for a string property
@@ -496,7 +489,13 @@ int main(int argc, char *argv[])
       }
     });
 
-  signal(SIGINT, ctrl_c_signal_handler);
-  signal(SIGTERM, ctrl_c_signal_handler); // quit properly, to restore what was changed in KWin
+  // Quit properly, to restore what was changed in KWin. The signals are handled in the event loop:
+  // a signal handler may not call anything of this.
+  KSignalHandler::self()->watchSignal(SIGINT);
+  KSignalHandler::self()->watchSignal(SIGTERM);
+  QObject::connect(KSignalHandler::self(), &KSignalHandler::signalReceived, &app, [](int) {
+    print() << "...";
+    QCoreApplication::quit();
+  });
   return app.exec();
 }
