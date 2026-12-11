@@ -275,6 +275,10 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   connect(m_settings, &Settings::mirrorSourceRectChanged, this, [this](const QRect& area) {
     if (area.isEmpty()) { forgetDetectedArea(); }
   });
+  // A running search must not overwrite what was set meanwhile.
+  const auto areaEdited = [this]() { ++m_areaEdits; m_detectAgain = false; };
+  connect(m_settings, &Settings::mirrorSourceRectChanged, this, areaEdited);
+  connect(m_settings, &Settings::mirrorTargetScreenChanged, this, areaEdited);
   connect(m_settings, &Settings::mirrorAutoDetectAreaChanged, this, [this](bool detect) {
     if (detect) { forgetDetectedArea(); }
   });
@@ -1007,14 +1011,29 @@ void PresenterApplication::setDetectionState(const QString& state)
   if (state == QLatin1String("found") || state == QLatin1String("notfound")) {
     m_dialog->showDetectionResult(state == QLatin1String("found"));
   }
+  else if (state.isEmpty()) {
+    m_dialog->clearDetectionResult();
+  }
+  if (state == QLatin1String("searching")) { ++m_searchSerial; } // before the search starts
   m_detectionState = state;
   emit presentationStateChanged();
 }
 
 // -------------------------------------------------------------------------------------------------
-void PresenterApplication::detectPreviewArea(int attempts)
+void PresenterApplication::detectPreviewArea(int attempts, bool automatic)
 {
-  if (m_detecting || !m_areaSelectors.isEmpty()) { return; }
+  if (m_detecting) {
+    m_detectAgain = true;
+    m_detectAgainByUser = m_detectAgainByUser || !automatic;
+    return;
+  }
+  // Not if the area is selected by hand. An automatic search also not if it or presentation mode
+  // was switched off meanwhile.
+  if (!m_areaSelectors.isEmpty()
+      || (automatic && (!m_settings->mirrorAutoDetectArea() || !m_settings->mirrorEnabled()))) {
+    if (m_detectionState == QLatin1String("searching")) { setDetectionState({}); }
+    return;
+  }
 
   // Take the screenshots here, compare them in a thread. Our own windows are not captured.
   struct Capture { QString name; QRect geometry; QImage image; QList<QRect> windows; };
@@ -1037,8 +1056,12 @@ void PresenterApplication::detectPreviewArea(int attempts)
   });
 
   m_detecting = true;
+  m_detectAgain = false;
+  m_detectAgainByUser = false;
+  const int serial = ++m_searchSerial;
   const int round = m_detectionRound;
-  auto* thread = QThread::create([this, attempts, round, captures]() {
+  const int edits = m_areaEdits;
+  auto* thread = QThread::create([this, attempts, automatic, serial, round, edits, captures]() {
     QString target;
     QRect area;
     double difference = 255.0;
@@ -1080,17 +1103,35 @@ void PresenterApplication::detectPreviewArea(int attempts)
       }
     }
 
-    QMetaObject::invokeMethod(this, [this, attempts, round, target, area]() {
+    QMetaObject::invokeMethod(this, [this, attempts, automatic, serial, round, edits, target, area]() {
       m_detecting = false;
-      if (!area.isEmpty()) {
-        if (round == m_detectionRound) { m_areaDetected = true; }
+      const bool edited = edits != m_areaEdits;
+      const bool byUser = !automatic || (m_detectAgain && m_detectAgainByUser);
+      if (!byUser && (!m_settings->mirrorAutoDetectArea() || !m_settings->mirrorEnabled())) {
+        setDetectionState({}); // switched off meanwhile: keep the values
+      }
+      else if (edited || round != m_detectionRound) {
+        // The screenshots are outdated. Search again, unless the area was just set by hand.
+        if (m_detectAgain || !edited) {
+          QTimer::singleShot(1500, this, [this, byUser]() { detectPreviewArea(4, !byUser); });
+        }
+        else {
+          setDetectionState({});
+        }
+      }
+      else if (!area.isEmpty()) {
+        m_areaDetected = true;
         qCInfo(PRESENTER_MAIN_LOG).noquote() << "Slide preview found:" << area << "for screen" << target;
         m_settings->setMirrorTargetScreen(target);
         m_settings->setMirrorSourceRect(area);
         setDetectionState(QStringLiteral("found"));
       }
       else if (attempts > 1) {
-        QTimer::singleShot(2000, this, [this, attempts]() { detectPreviewArea(attempts - 1); });
+        QTimer::singleShot(2000, this, [this, attempts, automatic, serial, edits]() {
+          if (serial != m_searchSerial) { return; } // a newer search took over
+          if (edits == m_areaEdits) { detectPreviewArea(attempts - 1, automatic); }
+          else { setDetectionState({}); }
+        });
       }
       else {
         qCInfo(PRESENTER_MAIN_LOG) << "Slide preview not found.";
@@ -1114,7 +1155,7 @@ void PresenterApplication::detectPreviewAreaOnce()
   m_detectionScheduled = true;
   QTimer::singleShot(1500, this, [this]() {
     m_detectionScheduled = false;
-    if (m_settings->mirrorEnabled() && !m_areaDetected) { detectPreviewArea(4); }
+    if (m_settings->mirrorEnabled() && !m_areaDetected) { detectPreviewArea(4, true); }
   });
 }
 
@@ -1146,6 +1187,8 @@ void PresenterApplication::forgetDetectedArea()
 void PresenterApplication::previewAreaSelected(int x, int y, int width, int height)
 {
   m_settings->setMirrorSourceRect(QRect(x, y, width, height));
+  ++m_areaEdits; // also if confirmed unchanged
+  m_detectAgain = false;
   closeAreaSelection();
 }
 

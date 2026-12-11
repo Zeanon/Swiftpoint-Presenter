@@ -777,6 +777,12 @@ void PreferencesDialog::showDetectionResult(bool found)
 }
 
 // -------------------------------------------------------------------------------------------------
+void PreferencesDialog::clearDetectionResult()
+{
+  if (m_detectionLabel) { m_detectionLabel->clear(); }
+}
+
+// -------------------------------------------------------------------------------------------------
 QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
 {
   const auto widget = new QFrame(this);

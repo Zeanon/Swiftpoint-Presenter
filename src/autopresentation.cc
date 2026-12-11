@@ -44,6 +44,14 @@ namespace {
       return !screen->geometry().intersects(screens.first()->geometry());
     });
   }
+
+  // Panel, popups, desktop and our own windows: with the focus there the presentation goes on.
+  bool isShellWindow(const QString& windowClass)
+  {
+    return windowClass.isEmpty()
+      || windowClass.contains(QLatin1String("plasmashell"), Qt::CaseInsensitive)
+      || windowClass.contains(QLatin1String("swiftpoint"), Qt::CaseInsensitive);
+  }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -57,6 +65,10 @@ AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QOb
   connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
           this, &AutoPresentation::updateDetection);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, &AutoPresentation::apply);
+
+  // Not queued: m_applying tells apart our own changes.
+  connect(m_settings, &Settings::mirrorEnabledChanged,
+          this, &AutoPresentation::onMirrorEnabledChanged);
 
   // Moved windows are also of interest while the mode is on and the area is detected. Queued: the
   // mode may just be switched on by apply().
@@ -153,18 +165,25 @@ QList<QRect> AutoPresentation::appWindows() const
 }
 
 // -------------------------------------------------------------------------------------------------
-// One of the entries matching the active window has its condition met.
-bool AutoPresentation::conditionMet() const
+// One of the entries matching the window has its condition met.
+bool AutoPresentation::conditionMet(const QString& windowClass, bool fullScreen) const
 {
   const auto apps = m_settings->mirrorAutoApps();
-  return !m_windowClass.isEmpty() && std::any_of(apps.cbegin(), apps.cend(),
-    [this](const QString& app) {
-      if (!auto_app::matches(auto_app::name(app), m_windowClass)) { return false; }
+  return !windowClass.isEmpty() && std::any_of(apps.cbegin(), apps.cend(),
+    [this, &windowClass, fullScreen](const QString& app) {
+      if (!auto_app::matches(auto_app::name(app), windowClass)) { return false; }
       const auto condition = auto_app::condition(app);
       return condition == auto_app::foreground
-        || (condition == auto_app::fullscreen && m_fullScreen)
+        || (condition == auto_app::fullscreen && fullScreen)
         || (condition == auto_app::presentation && m_presentationRunning);
     });
+}
+
+// -------------------------------------------------------------------------------------------------
+bool AutoPresentation::hasWindow(const QString& windowClass) const
+{
+  return std::any_of(m_windows.cbegin(), m_windows.cend(),
+    [&windowClass](const auto& window) { return window.first == windowClass; });
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -180,6 +199,7 @@ void AutoPresentation::updateDetection()
     unloadScript();
     m_windows.clear(); // would get outdated
     m_windowClass.clear();
+    m_appClass.clear();
     m_presentationRunning = false;
     apply();
     emit activeWindowChanged();
@@ -285,6 +305,10 @@ void AutoPresentation::reportActiveWindow(const QString& windowClass, bool fullS
 {
   m_windowClass = windowClass;
   m_fullScreen = fullScreen;
+  if (!isShellWindow(windowClass)) {
+    m_appClass = windowClass;
+    m_appFullScreen = fullScreen;
+  }
 
   if (!windowClass.isEmpty()) {
     constexpr int maxRecent = 15;
@@ -299,12 +323,21 @@ void AutoPresentation::reportActiveWindow(const QString& windowClass, bool fullS
 // -------------------------------------------------------------------------------------------------
 void AutoPresentation::apply()
 {
+  // While the shell has the focus the window used before counts, as long as it is shown.
+  const bool shell = isShellWindow(m_windowClass);
+  const auto windowClass = !shell ? m_windowClass : hasWindow(m_appClass) ? m_appClass : QString();
+  const bool met = conditionMet(windowClass, shell ? m_appFullScreen : m_fullScreen);
+
   const bool match = detectionEnabled()
     && m_settings->mirrorAutoEnabled()
     && hasExtendedScreens()
-    && conditionMet();
+    && met;
 
-  if (match && !m_settings->mirrorEnabled()) {
+  // A mode switched off by hand may be switched on again once the match has ended.
+  if (!match) { m_dismissed = false; }
+
+  m_applying = true;
+  if (match && !m_dismissed && !m_settings->mirrorEnabled()) {
     m_enabledByUs = true;
     m_settings->setMirrorEnabled(true);
   }
@@ -312,15 +345,24 @@ void AutoPresentation::apply()
     m_enabledByUs = false;
     m_settings->setMirrorEnabled(false);
   }
+  m_applying = false;
 
   const bool newMatch = match && !m_matching;
   m_matching = match;
-  if (newMatch) { emit matched(m_windowClass); }
+  if (newMatch) { emit matched(windowClass); }
 
   // The overlay also without the presentation mode, e.g. with one or duplicated screens.
-  const bool presenting = detectionEnabled() && m_settings->mirrorAutoOverlay() && conditionMet();
+  const bool presenting = detectionEnabled() && m_settings->mirrorAutoOverlay() && met;
   if (presenting != m_presenting) {
     m_presenting = presenting;
     emit presentingChanged(presenting);
   }
+}
+
+// -------------------------------------------------------------------------------------------------
+void AutoPresentation::onMirrorEnabledChanged(bool enabled)
+{
+  if (m_applying) { return; }
+  m_dismissed = !enabled && m_settings->mirrorAutoEnabled() && detectionEnabled();
+  if (!enabled) { m_enabledByUs = false; }
 }

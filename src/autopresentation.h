@@ -28,7 +28,7 @@ public:
   /// One of the configured applications is in the foreground.
   bool appInForeground() const;
   /// The visible windows, as reported by the KWin script: window class and geometry.
-  void setWindows(const QList<std::pair<QString, QRect>>& windows) { m_windows = windows; }
+  void setWindows(const QList<std::pair<QString, QRect>>& windows) { m_windows = windows; apply(); }
   /// Geometries of the visible windows of the configured applications.
   QList<QRect> appWindows() const;
   /// The presentation mode is on because it was switched on automatically.
@@ -48,7 +48,8 @@ private slots:
 
 private:
   bool detectionEnabled() const;
-  bool conditionMet() const;
+  bool conditionMet(const QString& windowClass, bool fullScreen) const;
+  bool hasWindow(const QString& windowClass) const;
   void updateDetection();
   void watchSystem(bool watch);
   void watchScreen(const QScreen* screen);
@@ -56,6 +57,7 @@ private:
   void reloadScript(int attempts);
   void unloadScript();
   void apply();
+  void onMirrorEnabledChanged(bool enabled);
 
   Settings* const m_settings;
   Spotlight* const m_spotlight;
@@ -63,10 +65,14 @@ private:
   QList<std::pair<QString, QRect>> m_windows;
   QString m_windowClass;
   bool m_fullScreen = false;
+  QString m_appClass; // active window before the panel, a popup or one of our own got the focus
+  bool m_appFullScreen = false;
   bool m_scriptLoaded = false;
   bool m_watching = false;
   bool m_presentationRunning = false;
   bool m_matching = false;
   bool m_presenting = false;
   bool m_enabledByUs = false; // only switch off what was switched on automatically
+  bool m_applying = false;    // apply() is switching the mode, not the user
+  bool m_dismissed = false;   // switched off by hand: stays off while the application matches
 };

@@ -65,6 +65,7 @@ signals:
 public:
   /// Provider for the applications offered in the "Add application" menu.
   void showDetectionResult(bool found);
+  void clearDetectionResult();
   void setPreviewFrameShown(bool shown);
   DevicesWidget* devicesWidget() const { return m_deviceswidget; }
   void setRecentWindowClasses(std::function<QStringList()> provider)

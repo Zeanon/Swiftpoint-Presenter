@@ -84,7 +84,7 @@ public slots:
   void cursorPositionChanged(const QPointF& pos);
   void selectPreviewArea();
   void showPreviewFrame(bool show);
-  void detectPreviewArea(int attempts = 1);
+  void detectPreviewArea(int attempts = 1, bool automatic = false);
   void detectPreviewAreaOnce();
   void forgetDetectedArea();
   void updateEscapeShortcut();
@@ -161,6 +161,10 @@ private:
   bool m_areaDetected = false; // automatically: not again until the presentation ends
   bool m_detectionScheduled = false;
   int m_detectionRound = 0; // counts the reasons to detect again
+  int m_areaEdits = 0;      // changes of area or screen, a search started before is outdated
+  bool m_detectAgain = false; // requested while a search was running
+  bool m_detectAgainByUser = false;
+  int m_searchSerial = 0;     // to drop the retry of a search that was followed by another
   QString m_detectionState; // result of the last preview detection: "", searching, found, notfound
   AutoPresentation* m_autoPresentation = nullptr;
   std::map<QScreen*, QWindow*> m_screenWindowMap;
