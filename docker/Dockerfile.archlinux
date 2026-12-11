@@ -25,12 +25,15 @@ RUN pacman --noconfirm -Sy && pacman --noconfirm -S \
   kdbusaddons \
   kglobalaccel \
   ki18n \
+  kpipewire \
   knotifications \
   kwidgetsaddons \
   kwindowsystem \
   kxmlgui \
   libplasma \
-  layer-shell-qt
+  layer-shell-qt \
+  libglvnd \
+  qt6-wayland
 
 RUN pacman --noconfirm -Sy && pacman --noconfirm -S \
   libusb

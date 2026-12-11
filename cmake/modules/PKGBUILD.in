@@ -16,7 +16,11 @@ build() {
   cd $srcdir
   mkdir -p builddir
   cd builddir
-  cmake $srcdir/@PKG_NAME@-@PKG_VERSION_STRING@
+  cmake $srcdir/@PKG_NAME@-@PKG_VERSION_STRING@ \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_UDEVRULESDIR=/usr/lib/udev/rules.d \
+    -DPACKAGE_TARGETS=OFF
   make -j2
 }
 

@@ -23,8 +23,8 @@
         </p>
     </description>
     <provides>
-        <modalias>usb:v046DpC53Ed*</modalias>
-        <modalias>usb:v046DpC548d*</modalias>
+        <modalias>usb:v214Ep0004d*</modalias>
+        <modalias>input:b0005v214Ep0010*</modalias>
     </provides>
     <screenshots>
         <screenshot type="default">
