@@ -47,6 +47,12 @@ Send command/property to a running instance. See \fBCommands\fP and
 \fB\-\-disable-uinput\fR
 Disable uinput support.
 .TP
+\fB\-\-disable\-overlay\fR
+Disable the overlay completely.
+.TP
+\fB\-\-hide\-systray\-icon\fR
+Hide the system tray icon.
+.TP
 \fB\-\-show-dialog\fR
 Show preferences dialog on application start.
 .TP
@@ -59,6 +65,9 @@ have a system tray.
 spot=[on|off|toggle]
 Show/hide the overlay or toggle.
 .TP
+highlighter=[on|off|toggle|note|clear]
+Turn the highlighter on/off or toggle, type a note or remove all drawings.
+.TP
 settings=[show|hide]
 Show/hide preferences dialog.
 .TP
@@ -69,6 +78,10 @@ quit
 Quit the running instance.
 .PP
 .SH Properties
+.TP
+spot.overlay=[Bool]                     (false, true)
+.TP
+spot.multi\-screen=[Bool]                (false, true)
 .TP
 spot.size=[Integer]                     (5 ... 100)
 .TP
@@ -101,6 +114,8 @@ dot.opacity=[Double]                    (0 ... 1)
 dot.mode=[String]                       (solid, diffuse)
 .TP
 dot.trail=[Bool]                        (false, true)
+.TP
+dot.motionblur=[Bool]                   (false, true)
 .TP
 border=[Bool]                           (false, true)
 .TP

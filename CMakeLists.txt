@@ -348,7 +348,9 @@ if(COMPRESS_MAN_PAGE)
   find_program(GZIP_EXECUTABLE gzip)
   add_custom_command(
     OUTPUT ${OUTDIR}/swiftpoint-presenter.1.gz
-    COMMAND ${GZIP_EXECUTABLE} -9f -n "${OUTDIR}/swiftpoint-presenter.1"
+    # -k: the page stays, a changed one is compressed again.
+    COMMAND ${GZIP_EXECUTABLE} -9fkn "${OUTDIR}/swiftpoint-presenter.1"
+    DEPENDS "${OUTDIR}/swiftpoint-presenter.1"
     WORKING_DIRECTORY ${OUTDIR}
   )
   add_custom_target(gzip-manpage ALL DEPENDS "${OUTDIR}/swiftpoint-presenter.1.gz")

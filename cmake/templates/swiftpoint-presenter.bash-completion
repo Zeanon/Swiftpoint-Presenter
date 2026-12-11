@@ -20,11 +20,11 @@ _swiftpoint_presenter()
   case "$prev" in
     "-c")
       # Auto completion for commands and properties
-      local commands="quit spot= spot.size.adjust= settings= preset= vibrate="
+      local commands="quit spot= spot.size.adjust= settings= preset= highlighter="
       commands="${commands} spot.size= spot.rotation= spot.shape= spot.shape.square.radius="
       commands="${commands} spot.multi-screen= spot.overlay="
       commands="${commands} spot.shape.star.points= spot.shape.star.innerradius= spot.shape.ngon.sides="
-      commands="${commands} shade= shade.opacity= shade.color= dot= dot.size= dot.color= dot.opacity= dot.mode= dot.trail="
+      commands="${commands} shade= shade.opacity= shade.color= dot= dot.size= dot.color= dot.opacity= dot.mode= dot.trail= dot.motionblur="
       commands="${commands} border= border.size= border.color= border.opacity= zoom= zoom.factor="
       commands="${commands} zoom.mode="
 
@@ -80,7 +80,13 @@ _swiftpoint_presenter()
         COMPREPLY=( $(compgen -W "solid diffuse" -- $cur) )
       fi
       ;;
-    "dot.trail")
+    "highlighter")
+      if [ "${prev_prev}" = "=" ] || [ "${cur}" = "=" ]; then
+        [ "${cur}" = "=" ] && cur=""
+        COMPREPLY=( $(compgen -W "on off toggle note clear" -- $cur) )
+      fi
+      ;;
+    "dot.trail"|"dot.motionblur")
       if [ "${prev_prev}" = "=" ] || [ "${cur}" = "=" ]; then
         [ "${cur}" = "=" ] && cur=""
         COMPREPLY=( $(compgen -W "false true" -- $cur) )
