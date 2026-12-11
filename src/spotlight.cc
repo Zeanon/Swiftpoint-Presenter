@@ -268,6 +268,9 @@ int Spotlight::connectDevices()
       // Only input event devices are used, hidraw devices are not needed.
       if (scanSubDevice.type != DeviceScan::SubDevice::Type::Event) { continue; }
 
+      // First: a connected device stays open, even if access is withdrawn (e.g. user switch).
+      if (dc->hasSubDevice(scanSubDevice.deviceFile)) { continue; }
+
       if (!scanSubDevice.deviceReadable)
       {
         qCWarning(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Sub-device not accessible: %1 (%2:%3) %4").arg(dc->deviceName()).arg(hexId(dev.id.vendorId)).arg(hexId(dev.id.productId)).arg(scanSubDevice.deviceFile);
@@ -278,7 +281,6 @@ int Spotlight::connectDevices()
           });
         continue;
       }
-      if (dc->hasSubDevice(scanSubDevice.deviceFile)) { continue; }
 
       auto subDeviceConnection = SubEventConnection::create(scanSubDevice, *dc);
       if (!subDeviceConnection || !addInputEventHandler(subDeviceConnection)) { continue; }
@@ -779,10 +781,11 @@ bool Spotlight::setupDevEventInotify()
     }
   }
   fcntl(fd, F_SETFD, FD_CLOEXEC);
-  const int wd = inotify_add_watch(fd, "/dev/input", IN_CREATE | IN_DELETE);
+  const int wd = inotify_add_watch(fd, "/dev/input", IN_CREATE | IN_ATTRIB | IN_DELETE);
 
   if (wd < 0) {
     qCCritical(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("inotify_add_watch for /dev/input returned with failure.");
+    ::close(fd);
     return false;
   }
 
@@ -801,9 +804,12 @@ bool Spotlight::setupDevEventInotify()
     {
       const auto event = reinterpret_cast<const inotify_event*>(at);
 
-      if ((event->mask & (IN_CREATE)) && QString(event->name).startsWith("event"))
+      // An event of the directory itself has no name.
+      if ((event->mask & (IN_CREATE | IN_ATTRIB)) && event->len > 0
+          && QString(event->name).startsWith("event"))
       {
-        // Trigger new device scan and connect if a new event device was created.
+        // Trigger new device scan and connect if a new event device was created, or its
+        // permissions changed: udev may grant access only some time after creating it.
         m_connectionTimer->start();
       }
 
@@ -811,8 +817,7 @@ bool Spotlight::setupDevEventInotify()
     }
   });
 
-  connect(notifier, &QSocketNotifier::destroyed, [notifier]() {
-    ::close(static_cast<int>(notifier->socket()));
-  });
+  // The notifier is destroyed already: do not ask it for the descriptor.
+  connect(notifier, &QSocketNotifier::destroyed, [fd]() { ::close(fd); });
   return true;
 }
