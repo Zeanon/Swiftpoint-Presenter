@@ -8,5 +8,12 @@ Terminal=false
 StartupNotify=false
 DBusActivatable=true
 Categories=Office;Presentation;
+Actions=Preferences;
 X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1
+
+[Desktop Action Preferences]
+Name=Preferences
+Name[de]=Einstellungen
+Icon=swiftpoint-presenter
+Exec=@PRESENTER_INSTALL_PATH@ --show-dialog

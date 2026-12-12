@@ -478,12 +478,18 @@ int main(int argc, char *argv[])
       commands.removeAll(QString());
       if (!commands.isEmpty()) {
         app.applyCommands(commands);
-      } else if (uptime.elapsed() > 2000) {
+      } else if (arguments.contains(QStringLiteral("--show-dialog")) || uptime.elapsed() > 2000) {
         // Starting the application again while it is running opens the preferences. Not right
         // after the start: a launcher using D-Bus activation starts the application and then
         // activates it (see --show-dialog to open the preferences with the start).
         app.activate();
       }
+    });
+
+  // The "Preferences" action of the desktop file, for launchers using D-Bus activation.
+  QObject::connect(app.dbusService(), &KDBusService::activateActionRequested, &app,
+    [&app](const QString& actionName, const QVariant& /*parameter*/) {
+      if (actionName == QStringLiteral("Preferences")) { app.activate(); }
     });
 
   // Quit properly, to restore what was changed in KWin. The signals are handled in the event loop:
