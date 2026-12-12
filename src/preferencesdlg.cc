@@ -1481,13 +1481,11 @@ void PreferencesDialog::closeEvent(QCloseEvent* e)
 // -------------------------------------------------------------------------------------------------
 void PreferencesDialog::keyPressEvent(QKeyEvent* e)
 {
-  if (m_dialogMode == Mode::MinimizeOnlyDialog)
+  // Esc must not close the dialog; without a tray icon it minimizes it.
+  if (e->key() == Qt::Key_Escape)
   {
-    if (e->key() == Qt::Key_Escape)
-    {
-      this->showMinimized();
-      return;
-    }
+    if (m_dialogMode == Mode::MinimizeOnlyDialog) { showMinimized(); }
+    return;
   }
   // Enter must not press the default button (OK) and close the dialog.
   if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) { return; }
