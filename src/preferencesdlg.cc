@@ -47,6 +47,7 @@
 #include <QQmlPropertyMap>
 #include <QSpinBox>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QStyle>
 
 #include <algorithm>
@@ -66,6 +67,39 @@ namespace {
     { CURSOR_PATH "cursor-uparrow.png", {kli18n("Up Arrow Cursor"), Qt::UpArrowCursor}},
     { CURSOR_PATH "cursor-whatsthis.png", {kli18n("What's This Cursor"), Qt::WhatsThisCursor}},
   };
+
+  // KShortcutsEditor sorts by name and offers no way to turn that off, so put the
+  // entries of its list back into the order of the action collection.
+  void keepShortcutOrder(KShortcutsEditor* editor, const KActionCollection* actionCollection)
+  {
+    auto* tree = editor->findChild<QTreeWidget*>();
+    if (!tree) { return; }
+    tree->setSortingEnabled(false);
+
+    QStringList order;
+    for (const auto* action : actionCollection->actions()) {
+      order << KLocalizedString::removeAcceleratorMarker(action->text());
+    }
+
+    const auto reorder = [&order](auto&& self, QTreeWidgetItem* parent) -> void {
+      // Items taken out of the tree lose whether they were expanded.
+      QList<QTreeWidgetItem*> expanded;
+      for (int i = 0; i < parent->childCount(); ++i) {
+        if (parent->child(i)->isExpanded()) { expanded << parent->child(i); }
+      }
+      auto items = parent->takeChildren();
+      std::stable_sort(items.begin(), items.end(),
+        [&order](const QTreeWidgetItem* left, const QTreeWidgetItem* right) {
+          return order.indexOf(left->text(0)) < order.indexOf(right->text(0));
+        });
+      parent->addChildren(items);
+      for (auto* item : items) {
+        item->setExpanded(expanded.contains(item));
+        self(self, item);
+      }
+    };
+    reorder(reorder, tree->invisibleRootItem());
+  }
 } // end anonymous namespace
 
 // -------------------------------------------------------------------------------------------------
@@ -125,6 +159,7 @@ PreferencesDialog::PreferencesDialog(Settings* settings, Spotlight* spotlight,
   m_shortcutsEditor = new KShortcutsEditor(
     actionCollection, this, KShortcutsEditor::GlobalAction,
     KShortcutsEditor::LetterShortcutsDisallowed);
+  keepShortcutOrder(m_shortcutsEditor, actionCollection);
   addPage(m_shortcutsEditor, i18n("Shortcuts"), QStringLiteral("configure-shortcuts"),
           QString(), false);
 

@@ -494,19 +494,7 @@ void PresenterApplication::setupGlobalShortcuts()
       }
     };
 
-  addAction(
-    QStringLiteral("toggle_presentation_mode"), i18n("Enable/Disable Presentation Mode"),
-    QStringLiteral("view-presentation"),
-    [this]() { m_settings->setMirrorEnabled(!m_settings->mirrorEnabled()); });
-
-  addAction(
-    QStringLiteral("toggle_spotlight"), i18n("Toggle Overlay"),
-    QStringLiteral("view-visible"),
-    [this]() {
-      if (!m_settings->overlayDisabled()) {
-        m_control->SetSpotlightActive(!m_control->spotlightActive());
-      }
-    });
+  // The shortcuts are listed in this order in the preferences.
   addAction(
     QStringLiteral("toggle_overlay"), i18n("Enable/Disable Overlay"),
     QStringLiteral("view-hidden"),
@@ -516,21 +504,29 @@ void PresenterApplication::setupGlobalShortcuts()
       if (disable) { m_spotlight->setSpotActive(false); }
     });
   addAction(
+    QStringLiteral("toggle_presentation_mode"), i18n("Enable/Disable Presentation Mode"),
+    QStringLiteral("view-presentation"),
+    [this]() { m_settings->setMirrorEnabled(!m_settings->mirrorEnabled()); });
+  addAction(
     QStringLiteral("toggle_highlighter"), i18n("Enable/Disable Highlighter"),
     QStringLiteral("draw-highlight"),
     [this]() { setHighlighterEnabled(!highlighterEnabled()); });
-  addAction(
-    QStringLiteral("clear_highlighter"), i18n("Remove All Drawings and Notes"),
-    QStringLiteral("edit-clear-all"),
-    [this]() { clearHighlighter(); });
   addAction(
     QStringLiteral("add_text_note"), i18n("Add Text Note"),
     QStringLiteral("draw-text"),
     [this]() { startTextNote(); });
   addAction(
-    QStringLiteral("show_preferences"), i18n("Show Preferences"),
-    QStringLiteral("configure"),
-    [this]() { m_control->ShowPreferences(); });
+    QStringLiteral("clear_highlighter"), i18n("Remove All Drawings and Notes"),
+    QStringLiteral("edit-clear-all"),
+    [this]() { clearHighlighter(); });
+  addAction(
+    QStringLiteral("toggle_spotlight"), i18n("Toggle Overlay"),
+    QStringLiteral("view-visible"),
+    [this]() {
+      if (!m_settings->overlayDisabled()) {
+        m_control->SetSpotlightActive(!m_control->spotlightActive());
+      }
+    });
   addAction(
     QStringLiteral("start_restart_timer"), i18n("Start or Restart Presentation Timer"),
     QStringLiteral("chronometer"),
@@ -547,6 +543,10 @@ void PresenterApplication::setupGlobalShortcuts()
     QStringLiteral("previous_preset"), i18n("Previous Overlay Preset"),
     QStringLiteral("go-previous"),
     [this]() { m_control->loadPreviousPreset(); });
+  addAction(
+    QStringLiteral("show_preferences"), i18n("Show Preferences"),
+    QStringLiteral("configure"),
+    [this]() { m_control->ShowPreferences(); });
 }
 
 // -------------------------------------------------------------------------------------------------
