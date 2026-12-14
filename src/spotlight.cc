@@ -14,8 +14,10 @@
 #include <QTimer>
 #include <QVarLengthArray>
 
+#include <algorithm>
 #include <cmath>
 #include <fcntl.h>
+#include <iterator>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -36,6 +38,8 @@ namespace {
   uint16_t swallowedKey = 0;      // swallowed button press: swallow its release too
 
   bool erasing = false; // highlighter: the right button is down for the held back button
+  bool buttonHeld = false; // between the Ctrl+P / Ctrl+L of a held button and its Ctrl+A
+  uint16_t tappedKey = 0; // swallowed short press over the preview, its release is still to come
   bool dropHeldRelease = false; // highlighter: the Ctrl+A of a held button is still to come
 
   // Button events that wait for the overlay to disappear, see below.
@@ -372,8 +376,9 @@ void Spotlight::replaceWheel(SubEventConnection& connection)
     if (e.code == REL_WHEEL) { notches = std::abs(e.value); }
   }
   if (direction == 0) { return; }
-  const auto code = keyCode(m_settings->deviceWheelKey(connection.deviceId(), direction > 0));
-  if (code == 0) { return; }
+  const auto key = m_settings->deviceWheelKey(connection.deviceId(), direction > 0);
+  const auto code = keyCode(key); // 0 for "none": nothing is sent, the wheel just stops scrolling
+  if (code == 0 && key != QLatin1String(preview_key::none)) { return; }
 
   // High resolution events without a full notch are dropped too, or they would still scroll.
   std::vector<input_event> rest;
@@ -389,7 +394,7 @@ void Spotlight::replaceWheel(SubEventConnection& connection)
   if (const auto dc = deviceConnection(connection.deviceId()))
   {
     const auto syn = buf[buf.pos() - 1];
-    for (int n = 0; n < notches; ++n)
+    for (int n = 0; code != 0 && n < notches; ++n)
     {
       for (const int value : {1, 0})
       {
@@ -410,6 +415,13 @@ void Spotlight::replaceWheel(SubEventConnection& connection)
     buf.current() = e;
     ++buf;
   }
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Spotlight::pointerOverPreview() const
+{
+  return m_settings->mirrorEnabled() && m_pointerKnown
+         && m_settings->mirrorSourceRect().contains(m_pointerPosition);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -555,6 +567,51 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           { KEY_P, DeviceButton::Middle }, { KEY_L, DeviceButton::Back }, { KEY_A, DeviceButton::Front },
         };
 
+        if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_P)
+            || isCtrlKeyPress(buf.data(), buf.pos(), KEY_L)) { buttonHeld = true; }
+        else if (isCtrlKeyPress(buf.data(), buf.pos(), KEY_A)) { buttonHeld = false; }
+
+        // Some settings of a short press over the slide preview are no keys.
+        if (tappedKey != 0 && hasKey(buf.data(), buf.pos(), tappedKey, false)
+            && !hasKey(buf.data(), buf.pos(), tappedKey))
+        {
+          tappedKey = 0;
+          buf.reset();
+          continue;
+        }
+        QString tapAction;
+        uint16_t tapKey = 0;
+        // Not for the left button press of the held middle button, which draws.
+        if (!buttonHeld && pointerOverPreview())
+        {
+          struct TapKey { uint16_t key; DeviceButton button; };
+          static constexpr TapKey tapKeys[] = {
+            { BTN_LEFT, DeviceButton::Front }, { KEY_UP, DeviceButton::Middle },
+            { BTN_RIGHT, DeviceButton::Back },
+          };
+          for (const auto& tap : tapKeys)
+          {
+            if (!hasKey(buf.data(), buf.pos(), tap.key)) { continue; }
+            tapKey = tap.key;
+            tapAction = m_settings->devicePreviewKey(deviceId, tap.button);
+          }
+        }
+        // A press that ends a kept overlay is handled further down.
+        const bool keptShown = m_settings->deviceKeepOverlay(deviceId) && overlayShown();
+        // Switches the highlighter on, and off again while the buttons draw and erase.
+        const bool toggle = tapAction == QLatin1String(preview_key::highlighter)
+                            && !m_typingNote && !m_selectingArea
+                            && !(keptShown && m_settings->deviceSwallowEndingPress(deviceId));
+        const bool ignore = tapAction == QLatin1String(preview_key::none)
+                            && !m_highlighting && !keptShown;
+        if (toggle || ignore)
+        {
+          tappedKey = tapKey;
+          if (toggle) { emit toggleHighlighterRequested(); }
+          buf.reset();
+          continue;
+        }
+
         if (m_highlighting)
         { // Held, the middle button sends Ctrl+P and a left button press, which draws. The back
           // button only sends Ctrl+L: press the right button for it, which erases, until the
@@ -643,8 +700,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         std::vector<input_event> pageKey;
         if (!consumed)
         {
-          const bool overPreview = m_settings->mirrorEnabled() && m_pointerKnown
-                                   && m_settings->mirrorSourceRect().contains(m_pointerPosition);
+          const bool overPreview = pointerOverPreview();
           const auto replacement = [this, &deviceId](DeviceButton button) {
             return keyCode(m_settings->devicePreviewKey(deviceId, button));
           };
@@ -691,7 +747,8 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         {
           tappedAt.start();
           setSpotActive(false);
-          if (m_settings->deviceSwallowEndingPress(deviceId))
+          if (m_settings->deviceSwallowEndingPress(deviceId)
+              || tapAction == QLatin1String(preview_key::none))
           {
             swallowedKey = hasKey(buf.data(), buf.pos(), BTN_LEFT) ? BTN_LEFT
                            : hasKey(buf.data(), buf.pos(), BTN_RIGHT) ? BTN_RIGHT : KEY_UP;

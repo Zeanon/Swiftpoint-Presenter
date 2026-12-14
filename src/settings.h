@@ -33,6 +33,8 @@ namespace preview_key {
   constexpr char up[] = "up";
   constexpr char down[] = "down";
   constexpr char unchanged[] = "unchanged";
+  constexpr char none[] = "none";          // nothing at all
+  constexpr char highlighter[] = "highlighter"; // no key: switches the highlighter on and off
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -193,6 +193,7 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
     if (!m_highlighting) { setHighlighterWindowsActive(noting); }
     // Meanwhile the presenter buttons act as with the highlighter and no spotlight appears.
     m_spotlight->setHighlighting(noting || m_highlighting);
+    m_spotlight->setTypingNote(noting);
     if (noting) { m_spotlight->setSpotActive(false); }
     else if (!m_highlighting && m_highlighter->rowCount() == 0) { removeHighlighterWindows(); }
     // The window that had the keyboard stays the active one, even without it: give the focus
@@ -394,6 +395,9 @@ void PresenterApplication::setupSpotlight()
   connect(m_settings, &Settings::overlayDisabledChanged, this, updateShakeCursor);
   updateShakeCursor();
 
+  // Queued: not while the events of the presenter are still read.
+  connect(m_spotlight, &Spotlight::toggleHighlighterRequested, this,
+    [this]() { setHighlighterEnabled(!highlighterEnabled()); }, Qt::QueuedConnection);
   // Without the fade out of the usual hiding: a click of the presenter is passed on afterwards.
   connect(m_spotlight, &Spotlight::overlayRemovalRequested, this, [this]() {
     for (const auto window : m_overlayWindows) { window->hide(); }

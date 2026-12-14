@@ -42,6 +42,8 @@ public:
   bool overlayShown() const;
   /// While the highlighter is on the buttons draw and erase instead of working with the spot.
   void setHighlighting(bool highlighting, bool selectingArea = false);
+  /// While a text note is typed the buttons must not switch the highlighter.
+  void setTypingNote(bool typing) { m_typingNote = typing; }
 
   /// Area the pointer is kept in while moving the device (empty: no limit).
   void setPointerArea(const QRect& area) { m_pointerArea = area; }
@@ -67,10 +69,12 @@ signals:
   void anySpotlightDeviceConnectedChanged(bool connected);
   void spotActiveChanged(bool isActive);
   void slideNavigationPressed();
+  void toggleHighlighterRequested();
   /// The overlay windows must disappear right away: a click is about to be passed on.
   void overlayRemovalRequested();
 
 private:
+  bool pointerOverPreview() const;
   enum class ConnectionResult { CouldNotOpen, NotASpotlightDevice, Connected };
   ConnectionResult connectSpotlightDevice(const QString& devicePath, bool verbose = false);
 
@@ -92,6 +96,7 @@ private:
   bool m_spotActive = false;
   bool m_shownOnRequest = false;
   bool m_highlighting = false;
+  bool m_typingNote = false;
   bool m_selectingArea = false;
   void setErasing(bool pressed);
   QRect m_pointerArea;

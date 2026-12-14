@@ -165,7 +165,11 @@ also reaches the presentation:
 In presentation mode with the pointer over the slide preview, Impress changes no slides on
 these, so the buttons send the page keys there: front Page Down (next slide), middle and
 back Page Up (previous slide). Each button can be set under **Preferences → Devices** to
-next slide (Page Down), previous slide (Page Up), one of the arrow keys or unchanged.
+**(unchanged)**, **(none)** (the press does nothing there), next slide (Page Down), previous
+slide (Page Up), one of the arrow keys, or
+**Toggle highlighter**: a short press over the slide preview then switches the highlighter on,
+and the next one there switches it off again. With the pointer elsewhere the button works as
+usual.
 
 In presentation mode the scroll wheel can send keys too: **Preferences → Devices** sets
 wheel up and wheel down to the same choices, one key per notch. By default it scrolls as

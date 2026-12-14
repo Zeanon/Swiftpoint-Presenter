@@ -12,16 +12,19 @@
 #include <KStandardGuiItem>
 
 #include <QAbstractItemModel>
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLayout>
+#include <QPainter>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedLayout>
 #include <QStyle>
+#include <QStyledItemDelegate>
 #include <QToolButton>
 
 // -------------------------------------------------------------------------------------------------
@@ -35,15 +38,56 @@ namespace {
 
 // -------------------------------------------------------------------------------------------------
 namespace {
+  // The styles draw the separators of a combo box as mere space: draw a line.
+  class SeparatorDelegate : public QStyledItemDelegate
+  {
+  public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option,
+               const QModelIndex& index) const override
+    {
+      if (!isSeparator(index)) {
+        QStyledItemDelegate::paint(painter, option, index);
+        return;
+      }
+      auto color = option.palette.color(QPalette::Text);
+      color.setAlphaF(0.3);
+      painter->fillRect(QRect(option.rect.left() + 4, option.rect.center().y(),
+                              option.rect.width() - 8, 1), color);
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+      return isSeparator(index) ? QSize(0, 9) : QStyledItemDelegate::sizeHint(option, index);
+    }
+
+  private:
+    static bool isSeparator(const QModelIndex& index) // as marked by QComboBox::insertSeparator()
+    {
+      return index.data(Qt::AccessibleDescriptionRole).toString() == QLatin1String("separator");
+    }
+  };
+
+  void setupComboList(QComboBox* cb)
+  {
+    cb->setItemDelegate(new SeparatorDelegate(cb));
+    // Some room above the first and below the last entry: margins of the popup around the list.
+    cb->view()->parentWidget()->setContentsMargins(0, 2, 0, 3);
+  }
+
   void addPreviewKeyItems(QComboBox* cb)
   {
+    setupComboList(cb);
+    cb->addItem(i18n("(unchanged)"), QString::fromLatin1(preview_key::unchanged));
+    cb->addItem(i18n("(none)"), QString::fromLatin1(preview_key::none));
+    cb->insertSeparator(cb->count());
     cb->addItem(i18n("Next slide (Page Down)"), QString::fromLatin1(preview_key::next));
     cb->addItem(i18n("Previous slide (Page Up)"), QString::fromLatin1(preview_key::previous));
     cb->addItem(i18n("Next slide (Arrow Right)"), QString::fromLatin1(preview_key::right));
     cb->addItem(i18n("Previous slide (Arrow Left)"), QString::fromLatin1(preview_key::left));
     cb->addItem(i18n("Next slide (Arrow Down)"), QString::fromLatin1(preview_key::down));
     cb->addItem(i18n("Previous slide (Arrow Up)"), QString::fromLatin1(preview_key::up));
-    cb->addItem(i18n("Unchanged"), QString::fromLatin1(preview_key::unchanged));
   }
 }
 
@@ -188,6 +232,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   for (const auto& row : rows)
   {
     const auto cb = new NoWheelComboBox(dw);
+    setupComboList(cb);
     form->addRow(row.label, cb);
     combos.emplace_back(row.button, cb);
     connect(cb, QOverload<int>::of(&QComboBox::activated), this,
@@ -199,7 +244,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
 
   // What a short press sends while the pointer is over the slide preview (presentation mode)
   std::vector<std::pair<DeviceButton, QComboBox*>> previewCombos;
-  form->addRow(new QLabel(i18n("Over the slide preview a short press sends:"), dw));
+  form->addRow(new QLabel(i18n("Over the slide preview a short press does:"), dw));
   const ButtonRow previewRows[] = {
     { DeviceButton::Front, i18n("Front button") },
     { DeviceButton::Middle, i18n("Middle button") },
@@ -209,6 +254,8 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   {
     const auto cb = new NoWheelComboBox(dw);
     addPreviewKeyItems(cb);
+    cb->insertSeparator(cb->count());
+    cb->addItem(i18n("Toggle highlighter"), QString::fromLatin1(preview_key::highlighter));
     form->addRow(row.label, cb);
     previewCombos.emplace_back(row.button, cb);
     connect(cb, QOverload<int>::of(&QComboBox::activated), this,
@@ -289,6 +336,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
       const QSignalBlocker blocker(c.second);
       c.second->clear();
       c.second->addItem(i18n("(none)"), QString());
+      if (!settings->presets().empty()) { c.second->insertSeparator(c.second->count()); }
       for (const auto& preset : settings->presets()) { c.second->addItem(preset, preset); }
       const auto idx = c.second->findData(settings->deviceButtonPreset(currentDeviceId(), c.first));
       c.second->setCurrentIndex(idx < 0 ? 0 : idx);
