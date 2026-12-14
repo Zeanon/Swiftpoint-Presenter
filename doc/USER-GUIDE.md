@@ -118,7 +118,8 @@ clicks belong to the note. Afterwards everything is as before: clicks reach the 
 or the highlighter stays on if it was.
 
 Placed notes behave like drawings: erase them with the highlighter or remove everything with
-**Remove All Drawings and Notes**. Text color, background and border color with their opacity, the opacity of the whole note and
+**Remove All Drawings and Notes**. Text color, background and border color with their opacity, the border width, the
+opacity of the whole note and
 the text size are set under **Preferences → Text Notes**. With a background or border opacity above 0 % (the default
 is 0 %) the note gets a box with round corners.
 

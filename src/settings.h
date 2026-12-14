@@ -149,6 +149,7 @@ class Settings : public QObject
   Q_PROPERTY(double highlighterTextOpacity READ highlighterTextOpacity NOTIFY highlighterChanged)
   Q_PROPERTY(QColor highlighterTextBackground READ highlighterTextBackground NOTIFY highlighterChanged)
   Q_PROPERTY(QColor highlighterTextBorder READ highlighterTextBorder NOTIFY highlighterChanged)
+  Q_PROPERTY(int highlighterTextBorderWidth READ highlighterTextBorderWidth NOTIFY highlighterChanged)
   Q_PROPERTY(bool mirrorEnabled READ mirrorEnabled WRITE setMirrorEnabled NOTIFY mirrorEnabledChanged)
   Q_PROPERTY(QRect mirrorSourceRect READ mirrorSourceRect NOTIFY mirrorSourceRectChanged)
   Q_PROPERTY(QString mirrorTargetScreen READ mirrorTargetScreen NOTIFY mirrorTargetScreenChanged)
@@ -226,6 +227,8 @@ public:
   void setHighlighterTextBackground(const QColor& color);
   QColor highlighterTextBorder() const;
   void setHighlighterTextBorder(const QColor& color);
+  int highlighterTextBorderWidth() const; ///< 0: follows the text size
+  void setHighlighterTextBorderWidth(int width);
   void setHighlighterDefaults();
   bool highlighterIsDefault() const;
   void setTextNoteDefaults();

@@ -35,14 +35,20 @@ Window {
         property int textSize: 1
         property color boxColor: "transparent"
         property color lineColor: "transparent"
-        readonly property int padding: boxColor.a > 0 || lineColor.a > 0 ? Math.round(textSize * 0.4) : 0
+        property int lineWidth: 0 // 0: follows the text size
+        readonly property int autoLineWidth: Math.max(2, Math.round(textSize / 14))
+        // A wider border moves the text further in.
+        readonly property int padding: boxColor.a > 0 || lineColor.a > 0
+                                       ? Math.round(textSize * 0.4)
+                                         + Math.max(0, border.width - autoLineWidth) : 0
 
         width: label.implicitWidth + 2 * padding
         height: label.implicitHeight + 2 * padding
         radius: textSize * 0.35
         color: boxColor
         border.color: lineColor
-        border.width: lineColor.a > 0 ? Math.max(2, Math.round(textSize / 14)) : 0
+        border.width: lineColor.a <= 0 ? 0
+                      : lineWidth > 0 ? lineWidth : autoLineWidth
 
         Text {
             id: label
@@ -70,6 +76,7 @@ Window {
                 required property string note
                 required property color boxColor
                 required property color lineColor
+                required property int lineWidth
                 visible: (note !== "") === strokes.notes
 
                 Shape {
@@ -93,6 +100,7 @@ Window {
                     textSize: element.note !== "" ? element.strokeWidth : 1
                     boxColor: element.note !== "" ? element.boxColor : "transparent"
                     lineColor: element.note !== "" ? element.lineColor : "transparent"
+                    lineWidth: element.lineWidth
                 }
             }
         }
@@ -106,6 +114,7 @@ Window {
             textSize: Settings.highlighterTextSize
             boxColor: Settings.highlighterTextBackground
             lineColor: Settings.highlighterTextBorder
+            lineWidth: Settings.highlighterTextBorderWidth
         }
     }
 
@@ -200,7 +209,8 @@ Window {
                     HighlighterStrokes.placeNote(window.notePos, Settings.highlighterTextColor,
                                                  Settings.highlighterTextSize,
                                                  Settings.highlighterTextBackground,
-                                                 Settings.highlighterTextBorder)
+                                                 Settings.highlighterTextBorder,
+                                                 Settings.highlighterTextBorderWidth)
                 }
             } else if (mouse.button === Qt.RightButton) {
                 HighlighterStrokes.end()

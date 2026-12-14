@@ -23,7 +23,7 @@ class Highlighter : public QAbstractListModel
 
 public:
   /// A text note has the role Text, its position as only point and its font size as width.
-  enum Roles { PointsRole = Qt::UserRole + 1, ColorRole, WidthRole, TextRole, BackgroundRole, BorderRole };
+  enum Roles { PointsRole = Qt::UserRole + 1, ColorRole, WidthRole, TextRole, BackgroundRole, BorderRole, BorderWidthRole };
 
   using QAbstractListModel::QAbstractListModel;
 
@@ -56,7 +56,7 @@ public:
   /// Places the typed text with its top left corner at the position. Without text nothing is added.
   /// With a background or border color that is not transparent the text gets a box.
   Q_INVOKABLE void placeNote(const QPointF& pos, const QColor& color, int fontSize,
-                             const QColor& background, const QColor& border);
+                             const QColor& background, const QColor& border, int borderWidth);
   Q_INVOKABLE void cancelNote();
 
 signals:
@@ -65,7 +65,7 @@ signals:
   void pointerChanged();
 
 private:
-  struct Stroke { QList<QPointF> points; QColor color; int width; QString text = {}; QColor background = {}; QColor border = {}; };
+  struct Stroke { QList<QPointF> points; QColor color; int width; QString text = {}; QColor background = {}; QColor border = {}; int borderWidth = 0; };
   QList<Stroke> m_strokes;
   struct SetAside { QString screenName; QString identity; bool twin; QList<Stroke> strokes; };
   QList<SetAside> m_setAside; // of removed screens, relative to their top left

@@ -372,6 +372,10 @@ QWidget* PreferencesDialog::createTextNotePage(Settings* settings)
   borderOpacity->setRange(0, 100);
   borderOpacity->setSingleStep(5);
   borderOpacity->setSuffix(i18n(" %"));
+  const auto borderWidth = new NoWheelSpinBox(page);
+  borderWidth->setRange(0, 20);
+  borderWidth->setSuffix(i18n(" px"));
+  borderWidth->setSpecialValueText(i18n("(automatic)")); // 0: follows the text size
   const auto size = new NoWheelSpinBox(page);
   size->setRange(10, 120);
   size->setSuffix(i18n(" px"));
@@ -379,6 +383,7 @@ QWidget* PreferencesDialog::createTextNotePage(Settings* settings)
   layout->addRow(i18n("Text color"), color);
   layout->addRow(i18n("Background color"), colorRow(background, backgroundOpacity));
   layout->addRow(i18n("Border color"), colorRow(border, borderOpacity));
+  layout->addRow(i18n("Border width"), borderWidth);
   layout->addRow(i18n("Opacity"), opacity);
   layout->addRow(i18n("Text size"), size);
   const auto hint = new QLabel(i18n("The global shortcut Add Text Note (page Shortcuts) opens a "
@@ -401,7 +406,7 @@ QWidget* PreferencesDialog::createTextNotePage(Settings* settings)
     const QSignalBlocker blockers[] = {
       QSignalBlocker(color), QSignalBlocker(opacity), QSignalBlocker(background),
       QSignalBlocker(backgroundOpacity), QSignalBlocker(border), QSignalBlocker(borderOpacity),
-      QSignalBlocker(size)};
+      QSignalBlocker(borderWidth), QSignalBlocker(size)};
     defaults->setEnabled(!settings->textNoteIsDefault());
     const auto percent = [](const QColor& c) { return qRound(c.alphaF() * 100); };
     color->setColor(settings->highlighterTextColor());
@@ -410,6 +415,7 @@ QWidget* PreferencesDialog::createTextNotePage(Settings* settings)
     backgroundOpacity->setValue(percent(settings->highlighterTextBackground()));
     border->setColor(withoutAlpha(settings->highlighterTextBorder()));
     borderOpacity->setValue(percent(settings->highlighterTextBorder()));
+    borderWidth->setValue(settings->highlighterTextBorderWidth());
     size->setValue(settings->highlighterTextSize());
   };
   update();
@@ -437,6 +443,7 @@ QWidget* PreferencesDialog::createTextNotePage(Settings* settings)
           [settings, border, withOpacity](int percent) {
     settings->setHighlighterTextBorder(withOpacity(border->color(), percent));
   });
+  connect(borderWidth, &QSpinBox::valueChanged, settings, &Settings::setHighlighterTextBorderWidth);
   connect(size, &QSpinBox::valueChanged, settings, &Settings::setHighlighterTextSize);
   connect(settings, &Settings::highlighterChanged, page, update);
   return page;

@@ -40,6 +40,7 @@ QVariant Highlighter::data(const QModelIndex& index, int role) const
     case TextRole: return stroke.text;
     case BackgroundRole: return stroke.background;
     case BorderRole: return stroke.border;
+    case BorderWidthRole: return stroke.borderWidth;
     default: return {};
   }
 }
@@ -48,7 +49,7 @@ QVariant Highlighter::data(const QModelIndex& index, int role) const
 QHash<int, QByteArray> Highlighter::roleNames() const
 {
   return {{PointsRole, "points"}, {ColorRole, "strokeColor"}, {WidthRole, "strokeWidth"}, {TextRole, "note"},
-          {BackgroundRole, "boxColor"}, {BorderRole, "lineColor"}};
+          {BackgroundRole, "boxColor"}, {BorderRole, "lineColor"}, {BorderWidthRole, "lineWidth"}};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -85,7 +86,11 @@ void Highlighter::erase(const QPointF& pos, double radius)
       font.setPixelSize(stroke.width);
       auto size = QFontMetricsF(font).size(0, stroke.text);
       if (stroke.background.alpha() > 0 || stroke.border.alpha() > 0) {
-        const double padding = 2 * qRound(stroke.width * 0.4); // as in highlighter.qml
+        // As in highlighter.qml.
+        const int autoLine = std::max(2, qRound(stroke.width / 14.0));
+        const int wider = stroke.border.alpha() == 0 ? 0
+                          : std::max(0, stroke.borderWidth - autoLine);
+        const double padding = 2 * (qRound(stroke.width * 0.4) + wider);
         size += QSizeF(padding, padding);
       }
       hit = QRectF(stroke.points.first(), size).adjusted(-radius, -radius, radius, radius).contains(pos);
@@ -192,12 +197,12 @@ void Highlighter::startNote(const QString& draft)
 
 // -------------------------------------------------------------------------------------------------
 void Highlighter::placeNote(const QPointF& pos, const QColor& color, int fontSize,
-                            const QColor& background, const QColor& border)
+                            const QColor& background, const QColor& border, int borderWidth)
 {
   if (!m_noting) { return; }
   if (!m_draft.trimmed().isEmpty()) {
     beginInsertRows({}, m_strokes.size(), m_strokes.size());
-    m_strokes.push_back({{pos}, color, fontSize, m_draft, background, border});
+    m_strokes.push_back({{pos}, color, fontSize, m_draft, background, border, borderWidth});
     endInsertRows();
   }
   cancelNote();

@@ -1328,6 +1328,16 @@ QColor Settings::highlighterTextColor() const { return m_config->highlighterText
 double Settings::highlighterTextOpacity() const { return m_config->highlighterTextOpacity(); }
 QColor Settings::highlighterTextBackground() const { return m_config->highlighterTextBackground(); }
 QColor Settings::highlighterTextBorder() const { return m_config->highlighterTextBorder(); }
+int Settings::highlighterTextBorderWidth() const { return m_config->highlighterTextBorderWidth(); }
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setHighlighterTextBorderWidth(int width)
+{
+  if (highlighterTextBorderWidth() == width) { return; }
+  m_config->setHighlighterTextBorderWidth(width);
+  save();
+  emit highlighterChanged();
+}
 
 // -------------------------------------------------------------------------------------------------
 void Settings::setHighlighterTextBackground(const QColor& color)
@@ -1436,12 +1446,14 @@ void Settings::setTextNoteDefaults()
   const auto textSize = m_config->highlighterTextSize();
   const auto textBackground = m_config->highlighterTextBackground();
   const auto textBorder = m_config->highlighterTextBorder();
+  const auto textBorderWidth = m_config->highlighterTextBorderWidth();
   m_config->useDefaults(false);
   setHighlighterTextColor(textColor);
   setHighlighterTextOpacity(textOpacity);
   setHighlighterTextSize(textSize);
   setHighlighterTextBackground(textBackground);
   setHighlighterTextBorder(textBorder);
+  setHighlighterTextBorderWidth(textBorderWidth);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1453,12 +1465,14 @@ bool Settings::textNoteIsDefault() const
   const auto textSize = m_config->highlighterTextSize();
   const auto textBackground = m_config->highlighterTextBackground();
   const auto textBorder = m_config->highlighterTextBorder();
+  const auto textBorderWidth = m_config->highlighterTextBorderWidth();
   m_config->useDefaults(false);
   return highlighterTextColor() == textColor
          && highlighterTextOpacity() == textOpacity
          && highlighterTextSize() == textSize
          && highlighterTextBackground() == textBackground
-         && highlighterTextBorder() == textBorder;
+         && highlighterTextBorder() == textBorder
+         && highlighterTextBorderWidth() == textBorderWidth;
 }
 
 // -------------------------------------------------------------------------------------------------
