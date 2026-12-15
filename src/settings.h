@@ -35,6 +35,9 @@ namespace preview_key {
   constexpr char unchanged[] = "unchanged";
   constexpr char none[] = "none";          // nothing at all
   constexpr char highlighter[] = "highlighter"; // no key: switches the highlighter on and off
+  constexpr char overlay[] = "overlay";          // no key: shows and hides the overlay
+  constexpr char note[] = "note";                // no key: a new text note
+  constexpr char clear[] = "clear";              // no key: removes all drawings and notes
 }
 
 // -------------------------------------------------------------------------------------------------

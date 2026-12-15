@@ -283,6 +283,9 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     addPreviewKeyItems(cb);
     cb->insertSeparator(cb->count());
     cb->addItem(i18n("Toggle highlighter"), QString::fromLatin1(preview_key::highlighter));
+    cb->addItem(i18n("Add text note"), QString::fromLatin1(preview_key::note));
+    cb->addItem(i18n("Remove all drawings and notes"), QString::fromLatin1(preview_key::clear));
+    cb->addItem(i18n("Toggle overlay"), QString::fromLatin1(preview_key::overlay));
     form->addRow(row.label, cb);
     previewCombos.emplace_back(row.button, cb);
     connect(cb, QOverload<int>::of(&QComboBox::activated), this,

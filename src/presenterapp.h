@@ -113,6 +113,7 @@ private:
   void createHighlighterWindows();
   void followScreens(); //!< adjusts drawings, notes and frames to moved screens
   void removeHighlighterWindows();
+  void toggleSpotlight();
   void raiseOverlayWindows();
   void setHighlighterWindowsActive(bool active);
   void updateOverlayWindow(QWindow* window, QScreen* screen);

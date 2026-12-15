@@ -449,6 +449,14 @@ void PresenterApplication::setupSpotlight()
     [this]() { setHighlighterEnabled(!highlighterEnabled()); }, Qt::QueuedConnection);
   connect(m_spotlight, &Spotlight::endHighlighterRequested, this,
     [this]() { setHighlighterEnabled(false); }, Qt::QueuedConnection);
+  connect(m_spotlight, &Spotlight::toggleOverlayRequested, this,
+    [this]() { toggleSpotlight(); }, Qt::QueuedConnection);
+  connect(m_spotlight, &Spotlight::textNoteRequested, this, [this]() {
+    m_spotlight->setSpotActive(false); // a kept overlay would lie over the note
+    startTextNote();
+  }, Qt::QueuedConnection);
+  connect(m_spotlight, &Spotlight::clearHighlighterRequested, this,
+    [this]() { clearHighlighter(); }, Qt::QueuedConnection);
   // Without the fade out of the usual hiding: a click of the presenter is passed on afterwards.
   connect(m_spotlight, &Spotlight::overlayRemovalRequested, this, [this]() {
     for (const auto window : m_overlayWindows) { window->hide(); }
@@ -609,11 +617,7 @@ void PresenterApplication::setupGlobalShortcuts()
   addAction(
     QStringLiteral("toggle_spotlight"), i18n("Toggle Overlay"),
     QStringLiteral("view-visible"),
-    [this]() {
-      if (!m_settings->overlayDisabled()) {
-        m_control->SetSpotlightActive(!m_control->spotlightActive());
-      }
-    });
+    [this]() { toggleSpotlight(); });
   addAction(
     QStringLiteral("start_restart_timer"), i18n("Start or Restart Presentation Timer"),
     QStringLiteral("chronometer"),
@@ -911,6 +915,14 @@ void PresenterApplication::startHighlighterWithExitButton()
   m_highlighterExitButton = true;
   setHighlighterEnabled(true);
   if (!m_highlighting) { m_highlighterExitButton = false; }
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::toggleSpotlight()
+{
+  if (!m_settings->overlayDisabled()) {
+    m_control->SetSpotlightActive(!m_control->spotlightActive());
+  }
 }
 
 // -------------------------------------------------------------------------------------------------

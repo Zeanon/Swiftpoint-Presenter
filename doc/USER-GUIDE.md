@@ -176,10 +176,17 @@ In presentation mode with the pointer over the slide preview, Impress changes no
 these, so the buttons send the page keys there: front Page Down (next slide), middle and
 back Page Up (previous slide). Each button can be set under **Preferences → Devices** to
 **(unchanged)**, **(none)** (the press does nothing there), next slide (Page Down), previous
-slide (Page Up), one of the arrow keys, or
-**Toggle highlighter**: a short press over the slide preview then switches the highlighter on,
-and the next one there switches it off again. With the pointer elsewhere the button works as
-usual.
+slide (Page Up), one of the arrow keys, or one of these actions:
+
+- **Toggle highlighter**: a short press over the slide preview switches the highlighter on,
+  and the next one there switches it off again.
+- **Add text note**: starts a new text note.
+- **Remove all drawings and notes**.
+- **Toggle overlay**: shows the overlay, or hides it again, like the shortcut of the same name.
+  It does nothing while the overlay is disabled. While the highlighter is on, the press draws,
+  or ends the highlighter if **A short press of a button ends the highlighter** is set.
+
+With the pointer elsewhere the button works as usual.
 With **Also while a presentation runs, wherever the pointer is** these settings apply to all
 devices during the whole presentation, not only over the slide preview. The presentation has
 to be detected for that (an application of the presentation mode whose condition is met).

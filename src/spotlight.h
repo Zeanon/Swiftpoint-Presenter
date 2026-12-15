@@ -80,6 +80,9 @@ signals:
   void spotActiveChanged(bool isActive);
   void slideNavigationPressed();
   void toggleHighlighterRequested();
+  void toggleOverlayRequested();
+  void textNoteRequested();
+  void clearHighlighterRequested();
   void endHighlighterRequested();
   /// The overlay windows must disappear right away: a click is about to be passed on.
   void overlayRemovalRequested();

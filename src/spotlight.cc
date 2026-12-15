@@ -757,15 +757,36 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         // A press that ends a kept overlay is handled further down.
         const bool keptShown = m_settings->deviceKeepOverlay(deviceId) && overlayShown();
         // Switches the highlighter on, and off again while the buttons draw and erase.
-        const bool toggle = tapAction == QLatin1String(preview_key::highlighter)
-                            && !m_typingNote && !m_selectingArea
-                            && !(keptShown && m_settings->deviceSwallowEndingPress(deviceId));
+        const bool idle = !m_typingNote && !m_selectingArea;
+        const bool actsOnDrawings = idle
+                                    && !(keptShown && m_settings->deviceSwallowEndingPress(deviceId));
+        const bool toggle = actsOnDrawings && tapAction == QLatin1String(preview_key::highlighter);
+        const bool note = actsOnDrawings && tapAction == QLatin1String(preview_key::note);
+        const bool clear = actsOnDrawings && tapAction == QLatin1String(preview_key::clear);
+        // Not while drawing, the overlay does not show then: the press draws as usual.
+        const bool overlay = idle && !m_highlighting
+                             && tapAction == QLatin1String(preview_key::overlay);
         const bool ignore = tapAction == QLatin1String(preview_key::none)
                             && !m_highlighting && !keptShown;
-        if (toggle || ignore)
+        if (toggle || note || clear || overlay || ignore)
         {
           tappedKey = tapKey;
           if (toggle) { emit toggleHighlighterRequested(); }
+          if (note) { emit textNoteRequested(); }
+          if (clear)
+          {
+            if (keptShown) // as any short press, it also ends a kept overlay
+            {
+              tappedAt.start();
+              setSpotActive(false);
+            }
+            emit clearHighlighterRequested();
+          }
+          if (overlay)
+          {
+            tappedAt.start(); // the movement of the hand must not bring back a hidden overlay
+            emit toggleOverlayRequested();
+          }
           buf.reset();
           continue;
         }
