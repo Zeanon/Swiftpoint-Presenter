@@ -458,7 +458,10 @@ void PresenterApplication::setupSpotlight()
   connect(m_spotlight, &Spotlight::spotActiveChanged, this,
   [this](bool active)
   {
-    if (active) { updatePointerArea(); }
+    if (active) {
+      updatePointerArea();
+      if (m_streamIdleTimer) { m_streamIdleTimer->stop(); }
+    }
     if (active && m_spotlight->overlayShown() && m_areaSelectors.isEmpty()
         && !highlighterEnabled() && !m_highlighter->noting())
     {
@@ -494,8 +497,12 @@ void PresenterApplication::setupSpotlight()
               window->setProperty("desktopStreamScreenId", currentScreenId);
               window->setProperty("desktopStreamRegion", region);
               if (stream) {
-                // Not the screenshot of an earlier fallback until the first frame is there.
-                window->setProperty("desktopPixmap", QPixmap());
+                // Not the screenshot of an earlier fallback until the first frame is there. After
+                // a pause that ended the stream: the current screen, not an empty magnifier.
+                const bool afterPause = window->property("desktopStreamEnded").toBool();
+                window->setProperty("desktopStreamEnded", false);
+                window->setProperty("desktopPixmap",
+                                    afterPause ? m_linuxDesktop->grabScreen(window->screen()) : QPixmap());
                 dropBrokenStream(window, stream);
               }
             }
@@ -521,13 +528,29 @@ void PresenterApplication::setupSpotlight()
     {
       m_overlayVisible = false;
       emit overlayVisibleChanged(false);
-      // Click through at once: the window below gets the pointer right away instead of when the
-      // overlay is gone a moment later (otherwise it needed a click before it reacted).
+      // Click through at once: the window below gets the pointer right away. The windows stay
+      // mapped, empty and transparent: showing them anew with every activation made the screen
+      // flicker for a moment.
       for (const auto window : m_overlayWindows) { window->setFlag(Qt::WindowTransparentForInput, true); }
-      QTimer::singleShot(200, this, [this]() {
-        if (m_spotlight->spotActive()) { return; }
-        for (const auto window : m_overlayWindows) { window->hide(); }
-      });
+      // The screen stream of the magnifier would keep the idle windows busy: after a pause it
+      // ends, the next activation starts it again.
+      if (!m_streamIdleTimer) {
+        m_streamIdleTimer = new QTimer(this);
+        m_streamIdleTimer->setSingleShot(true);
+        m_streamIdleTimer->setInterval(5000);
+        connect(m_streamIdleTimer, &QTimer::timeout, this, [this]() {
+          if (m_spotlight->spotActive()) { return; }
+          for (const auto window : m_overlayWindows) {
+            const auto stream = window->property("desktopStream").value<QObject*>();
+            if (!stream) { continue; }
+            window->setProperty("desktopStream", QVariant::fromValue<QObject*>(nullptr));
+            window->setProperty("desktopStreamEnded", true);
+            stream->deleteLater();
+          }
+        });
+      }
+      m_streamIdleTimer->start();
+      if (std::exchange(m_raisePending, false)) { m_raiseTimer->start(100); }
     }
   });
 }
@@ -962,6 +985,28 @@ void PresenterApplication::createHighlighterWindows()
     window->show();
   }
   component->deleteLater();
+
+  // The overlay windows stay mapped, so these new windows would lie above them and draw the
+  // strokes again over the magnifier. Mapping the overlay windows again puts them on top.
+  if (!m_raiseTimer) {
+    m_raiseTimer = new QTimer(this);
+    m_raiseTimer->setSingleShot(true);
+    connect(m_raiseTimer, &QTimer::timeout, this, &PresenterApplication::raiseOverlayWindows);
+  }
+  m_raiseTimer->start(100);
+}
+
+// -------------------------------------------------------------------------------------------------
+// Only while no overlay is shown, and while there are highlighter windows: otherwise later.
+void PresenterApplication::raiseOverlayWindows()
+{
+  if (m_highlighterWindows.isEmpty()) { return; }
+  if (m_spotlight->spotActive()) { m_raisePending = true; return; }
+  for (const auto window : m_overlayWindows) {
+    if (!window->isVisible()) { continue; }
+    window->hide();
+    window->show();
+  }
 }
 
 // -------------------------------------------------------------------------------------------------

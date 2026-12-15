@@ -324,14 +324,16 @@ void PresenterControl::ReportWindows(const QString& windows)
 {
   if (!m_application->m_autoPresentation) { return; }
   QList<std::pair<QString, QRect>> result;
+  QStringList fullScreenClasses;
   for (const auto& entry : QJsonDocument::fromJson(windows.toUtf8()).array()) {
     const auto window = entry.toArray(); // [class, "x,y,width,height"]
     const auto values = window.at(1).toString().split(QLatin1Char(','));
     if (values.size() != 4) { continue; }
     result.push_back({window.at(0).toString(), QRect(values[0].toInt(), values[1].toInt(),
                                                      values[2].toInt(), values[3].toInt())});
+    if (window.at(2).toBool()) { fullScreenClasses.push_back(window.at(0).toString()); }
   }
-  m_application->m_autoPresentation->setWindows(result);
+  m_application->m_autoPresentation->setWindows(result, fullScreenClasses);
 }
 
 void PresenterControl::ReportWindowMoved(const QString& windowClass,

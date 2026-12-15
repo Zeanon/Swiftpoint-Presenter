@@ -204,41 +204,50 @@ Window {
             readonly property point notePos: Qt.point(0, 0)
             function sizeScale(pos) { return 1.0 }
         }
-        Item {
-            id: strokeScene
-            enabled: false // drawn only through the texture below
+        // Only with a magnifier: otherwise the layers would be set up and drawn with every
+        // overlay for nothing (and show up as a flicker when the overlay appears). They stay
+        // while the magnifier is on, so that they are not built again with every overlay.
+        Loader {
             anchors.fill: centerRect
-            clip: true
-            Item {
-                anchors.fill: parent
-                rotation: -rotationItem.rotation // upright like the desktop
-            Item {
-                x: centerRect.width / 2 - ma.posX * Settings.zoomFactor
-                y: centerRect.height / 2 - ma.posY * Settings.zoomFactor
-                width: mainWindow.width; height: mainWindow.height
-                scale: Settings.zoomFactor
-                transformOrigin: Item.TopLeft
-                HighlighterLayer { host: strokeHost; drafts: false; opacity: Settings.highlighterOpacity }
-                HighlighterLayer { host: strokeHost; drafts: false; notes: true; opacity: Settings.highlighterTextOpacity }
+            active: Settings.zoomEnabled
+            sourceComponent: Item {
+                Item {
+                    id: strokeScene
+                    enabled: false // drawn only through the texture below
+                    anchors.fill: parent
+                    clip: true
+                    Item {
+                        anchors.fill: parent
+                        rotation: -rotationItem.rotation // upright like the desktop
+                        Item {
+                            x: centerRect.width / 2 - ma.posX * Settings.zoomFactor
+                            y: centerRect.height / 2 - ma.posY * Settings.zoomFactor
+                            width: mainWindow.width; height: mainWindow.height
+                            scale: Settings.zoomFactor
+                            transformOrigin: Item.TopLeft
+                            HighlighterLayer { host: strokeHost; drafts: false; opacity: Settings.highlighterOpacity }
+                            HighlighterLayer { host: strokeHost; drafts: false; notes: true; opacity: Settings.highlighterTextOpacity }
+                        }
+                    }
+                }
+                ShaderEffectSource {
+                    id: strokeTexture
+                    anchors.fill: parent
+                    visible: false
+                    sourceItem: strokeScene
+                    hideSource: true
+                    live: mainWindow.spotOnCurrentWindow || mainWindow.mirrored
+                }
+                MultiEffect {
+                    visible: mainWindow.spotOnCurrentWindow || mainWindow.mirrored
+                    anchors.fill: parent
+                    source: strokeTexture
+                    maskEnabled: true
+                    maskSource: rotationItem.spotMask
+                    maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
+                    enabled: false
+                }
             }
-            }
-        }
-        ShaderEffectSource {
-            id: strokeTexture
-            anchors.fill: centerRect
-            visible: false
-            sourceItem: strokeScene
-            hideSource: true
-            live: Settings.zoomEnabled && (mainWindow.spotOnCurrentWindow || mainWindow.mirrored)
-        }
-        MultiEffect {
-            visible: Settings.zoomEnabled && (mainWindow.spotOnCurrentWindow || mainWindow.mirrored)
-            anchors.fill: centerRect
-            source: strokeTexture
-            maskEnabled: true
-            maskSource: rotationItem.spotMask
-            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
-            enabled: false
         }
 
         Item {

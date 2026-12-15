@@ -560,13 +560,23 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         constexpr qint64 tapQuietMs = 400;
         if (!m_highlighting && !spotActive() && !(tappedAt.isValid() && tappedAt.elapsed() < tapQuietMs))
         {
+          lastMovingDevice = deviceId;
+          const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
+          // The preset of an overlay that was ended before is replaced by the default one
+          // before the overlay appears, not afterwards: that would show the old overlay for a
+          // moment and set it up again, which flickers.
+          // Not if the keys of a held middle or back button (Ctrl+P, Ctrl+L) come along: its own
+          // preset follows, see below.
+          if (!heldButtonPreset && !defaultPreset.isEmpty() && defaultPreset != currentPreset
+              && !m_settings->overlayDisabled()
+              && !hasKey(buf.data(), buf.pos(), KEY_P) && !hasKey(buf.data(), buf.pos(), KEY_L)) {
+            applyPreset(defaultPreset);
+          }
           setSpotActive(true);
 
           // Movement without a preset from a button press (front button): load the device's
           // default preset. Wait briefly, the middle and back button send their key event at
           // the same time as the movement starts.
-          lastMovingDevice = deviceId;
-          const auto defaultPreset = m_settings->deviceDefaultPreset(deviceId);
           if (!heldButtonPreset && !defaultPreset.isEmpty() && defaultPreset != currentPreset)
           {
             constexpr int defaultPresetDelayMs = 80;
@@ -575,7 +585,8 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
               const bool presetActionRecent = lastPresetAction.isValid()
                 && lastPresetAction.elapsed() < presetActionGraceMs;
               // Moving the pointer must not switch on an overlay that was disabled.
-              if (!spotActive() || presetActionRecent || m_settings->overlayDisabled()) { return; }
+              if (!spotActive() || presetActionRecent || m_settings->overlayDisabled()
+                  || defaultPreset == currentPreset) { return; }
               applyPreset(defaultPreset);
             });
           }

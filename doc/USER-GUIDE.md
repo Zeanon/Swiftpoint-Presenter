@@ -236,8 +236,9 @@ a window class; part of a name is enough). Each application has its own conditio
 - **Presentation running** (default): its window is in the foreground and a presentation
   is running. The program has to block the screen locking for that, which LibreOffice
   Impress does during a slide show. Plasma reports this a few seconds after the start.
-- **Fullscreen**: its window is in the foreground and fullscreen, for example a PDF viewer
-  or slides in a browser. Any other fullscreen content of that program counts too.
+- **Fullscreen**: one of its windows is fullscreen while one of its windows has the focus, for
+  example a PDF viewer or slides in a browser. So the slide show counts also while its preview
+  window is in the foreground. Any other fullscreen content of that program counts too.
 - **In foreground**: its window is in the foreground.
 
 Presentation mode is switched off again when the condition is no longer met. It only

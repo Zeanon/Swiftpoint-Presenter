@@ -113,6 +113,7 @@ private:
   void createHighlighterWindows();
   void followScreens(); //!< adjusts drawings, notes and frames to moved screens
   void removeHighlighterWindows();
+  void raiseOverlayWindows();
   void setHighlighterWindowsActive(bool active);
   void updateOverlayWindow(QWindow* window, QScreen* screen);
   void dropBrokenStream(QWindow* window, QObject* stream);
@@ -150,6 +151,9 @@ private:
   bool m_restoreDialog = false;
   bool m_preferencesPending = false;
   bool m_followScreensPending = false;
+  bool m_raisePending = false; // the overlay windows are to be mapped again once the spot ends
+  QTimer* m_raiseTimer = nullptr;
+  QTimer* m_streamIdleTimer = nullptr;
   QAction* m_escapeAction = nullptr; // global Esc while the highlighter is on
   bool m_notePending = false;
   QString m_focusBeforeNote; // window id

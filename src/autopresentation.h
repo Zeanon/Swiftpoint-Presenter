@@ -27,8 +27,10 @@ public:
   const QStringList& recentWindowClasses() const { return m_recent; }
   /// One of the configured applications is in the foreground.
   bool appInForeground() const;
-  /// The visible windows, as reported by the KWin script: window class and geometry.
-  void setWindows(const QList<std::pair<QString, QRect>>& windows) { m_windows = windows; apply(); }
+  /// The visible windows, as reported by the KWin script: window class and geometry. And the
+  /// classes of those that are fullscreen.
+  void setWindows(const QList<std::pair<QString, QRect>>& windows, const QStringList& fullScreenClasses)
+  { m_windows = windows; m_fullScreenClasses = fullScreenClasses; apply(); }
   /// Geometries of the visible windows of the configured applications.
   QList<QRect> appWindows() const;
   /// The presentation mode is on because it was switched on automatically.
@@ -63,6 +65,7 @@ private:
   Spotlight* const m_spotlight;
   QStringList m_recent;
   QList<std::pair<QString, QRect>> m_windows;
+  QStringList m_fullScreenClasses; // classes with a fullscreen window, e.g. a slide show
   QString m_windowClass;
   bool m_fullScreen = false;
   QString m_appClass; // active window before the panel, a popup or one of our own got the focus

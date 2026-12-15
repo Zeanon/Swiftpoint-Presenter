@@ -17,7 +17,7 @@ function reportWindows() {
     const windows = workspace.windowList()
         .filter(w => w.normalWindow && !w.minimized
                      && (w.desktops.length === 0 || w.desktops.indexOf(desktop) >= 0))
-        .map(w => [String(w.resourceClass), geometry(w)]);
+        .map(w => [String(w.resourceClass), geometry(w), Boolean(w.fullScreen)]);
     send("ReportWindows", JSON.stringify(windows));
 }
 
@@ -48,7 +48,9 @@ function track(window) {
     window.interactiveMoveResizeFinished.connect(moved);
 
     window.fullScreenChanged.connect(function () {
+        // Also another window of the program counts: the slide show while the preview is active.
         if (window === workspace.activeWindow) report(window);
+        else reportWindows();
     });
 }
 

@@ -180,7 +180,9 @@ bool AutoPresentation::conditionMet(const QString& windowClass, bool fullScreen)
       if (!auto_app::matches(auto_app::name(app), windowClass)) { return false; }
       const auto condition = auto_app::condition(app);
       return condition == auto_app::foreground
-        || (condition == auto_app::fullscreen && fullScreen)
+        // Also a slide show of the application while its preview has the focus.
+        || (condition == auto_app::fullscreen
+            && (fullScreen || m_fullScreenClasses.contains(windowClass)))
         || (condition == auto_app::presentation && m_presentationRunning);
     });
 }
@@ -204,6 +206,7 @@ void AutoPresentation::updateDetection()
   else {
     unloadScript();
     m_windows.clear(); // would get outdated
+    m_fullScreenClasses.clear();
     m_windowClass.clear();
     m_appClass.clear();
     m_presentationRunning = false;
