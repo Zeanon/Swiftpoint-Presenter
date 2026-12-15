@@ -62,6 +62,9 @@
     <method name="SelectPreviewArea"/>
     <method name="DetectPreviewArea"/>
     <method name="KeepFocusReady"/>
+    <method name="ReportPointerOverPreview">
+      <arg name="over" type="b" direction="in"/>
+    </method>
     <method name="NoteFocus">
       <arg name="window" type="s" direction="in"/>
     </method>

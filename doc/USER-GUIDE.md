@@ -107,7 +107,11 @@ changed; clicks then reach the windows below again. They disappear when you eras
 global shortcut **Remove All Drawings and Notes** (or
 `swiftpoint-presenter --command highlighter=clear`), or when the application quits. In
 presentation mode what is drawn over the slide preview also appears on the presentation screen.
-Color, line width and opacity are set under **Preferences → Highlighter**.
+While the highlighter is on, the scroll wheel (also that of the ProPoint, whatever it is set to
+send otherwise) makes the lines thicker or thinner.
+Color, line width and opacity are set under **Preferences → Highlighter**. In presentation mode
+they apply to the presentation screen, as with the spot: what you draw or type over the slide
+preview appears smaller there, in the same proportion to the slide.
 
 ## Text notes
 
@@ -154,7 +158,7 @@ when the button is released, until the pointer is moved again (front button): th
 default preset is shown.
 
 Briefly pressing one of the three buttons ends the overlay. By default that press does
-nothing else (**The press that ends the overlay does nothing else**); without that option it
+nothing else (**The press that ends overlay or highlighter does nothing else**); without that option it
 also reaches the presentation:
 
 | Button | pressed briefly sends |
@@ -162,6 +166,11 @@ also reaches the presentation:
 | front | left click |
 | middle | Arrow Up |
 | back | right click |
+
+With **A short press of a button ends the highlighter** (off by default) a short press also
+switches the highlighter off, while holding the middle or back button still draws and erases.
+Whether that press does anything else is set by the same option as for the overlay. Note that
+the front button is a left click: dragging with it no longer draws.
 
 In presentation mode with the pointer over the slide preview, Impress changes no slides on
 these, so the buttons send the page keys there: front Page Down (next slide), middle and
@@ -171,10 +180,15 @@ slide (Page Up), one of the arrow keys, or
 **Toggle highlighter**: a short press over the slide preview then switches the highlighter on,
 and the next one there switches it off again. With the pointer elsewhere the button works as
 usual.
+With **Also while a presentation runs, wherever the pointer is** these settings apply to all
+devices during the whole presentation, not only over the slide preview. The presentation has
+to be detected for that (an application of the presentation mode whose condition is met).
 
 In presentation mode the scroll wheel can send keys too: **Preferences → Devices** sets
 wheel up and wheel down to the same choices, one key per notch. By default it scrolls as
 usual.
+With **Also while a presentation runs, outside the presentation mode** the wheel does this
+during a detected presentation also without presentation mode, e.g. with one screen.
 
 A click with another mouse ends the overlay too, but does not reach the window below. Other
 keys leave the overlay.
@@ -261,8 +275,9 @@ area it is set as soon as width and height are not zero.
 **Show frame** draws a frame around the area on the screen while you do this.
 **Reset** removes the selected area.
 
-With **Keep spot and pointer inside the preview area** (on by default) the ProPoint
-cannot leave the preview while presentation mode is on. With the automatic mode (see
+With **Keep spot, highlighter and pointer inside the preview area** (on by default) the ProPoint
+cannot leave the preview while presentation mode is on, also while you highlight or type a
+note. With the automatic mode (see
 below) this applies only while one of its applications is in the foreground, so
 switching to another window releases it. Without the automatic mode it always applies:
 switch presentation mode off with its shortcut to use the ProPoint elsewhere. It never

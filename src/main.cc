@@ -295,26 +295,42 @@ namespace {
     bool hideSysTrayOptionSet() const { return parser.isSet(hideSysTrayOption_); }
 
     // ---------------------------------------------------------------------------------------------
+    // The commands in the arguments another instance was started with.
+    QStringList forwardedCommands(const QStringList& arguments)
+    {
+      // Not process(): what it does not know must not end this instance.
+      parser.parse(withoutQtOptions(arguments));
+      QStringList commands;
+      for (const auto& command : commandOptionValues()) { commands.push_back(command.trimmed()); }
+      commands.removeAll(QString());
+      return commands;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Without the default arguments of QGuiApplication, which are not parsed here but passed
+    // through to the PresenterApp.
+    static QStringList withoutQtOptions(const QStringList& arguments)
+    {
+      const QStringList qtAppKeyValueOptions = {
+        "-platform", "-platformpluginpath", "-platformtheme", "-plugin", "-display"
+      };
+      const QStringList qtAppSingleOptions = {"-reverse"};
+      QStringList args;
+      for (qsizetype i = 0; i < arguments.size(); ++i)
+      {
+        if (qtAppKeyValueOptions.contains(arguments[i])) { ++i; }
+        else if (qtAppSingleOptions.contains(arguments[i])) { continue; }
+        else { args.push_back(arguments[i]); }
+      }
+      return args;
+    }
+
+    // ---------------------------------------------------------------------------------------------
     void processArgs(int argc, char** argv)
     {
-      const QStringList args = [argc, &argv]()
-      {
-        const QStringList qtAppKeyValueOptions = {
-          "-platform", "-platformpluginpath", "-platformtheme", "-plugin", "-display"
-        };
-        const QStringList qtAppSingleOptions = {"-reverse"};
-        QStringList args;
-        for (int i = 0; i < argc; ++i)
-        { // Skip some default arguments supported by QtGuiApplication, we don't want to parse them
-          // but they will get passed through to the PresenterApp.
-          if (qtAppKeyValueOptions.contains(argv[i])) { ++i; }
-          else if (qtAppSingleOptions.contains(argv[i])) { continue; }
-          else { args.push_back(argv[i]); }
-        }
-        return args;
-      }();
-
-      parser.process(args);
+      QStringList arguments;
+      for (int i = 0; i < argc; ++i) { arguments.push_back(argv[i]); }
+      parser.process(withoutQtOptions(arguments));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -337,6 +353,7 @@ namespace {
       print() << "  -D DEVICE              " << additionalDeviceOption_.description();
       if (fullHelp) {
         print() << "  --disable-uinput       " << disableUInputOption_.description();
+        print() << "  --disable-overlay      " << disableOverlayOption_.description();
         print() << "  --show-dialog          " << showDlgOnStartOption_.description();
         print() << "  --hide-systray-icon    " << hideSysTrayOption_.description();
         print() << "  -m, --minimize-only    " << dialogMinOnlyOption_.description();
@@ -349,7 +366,7 @@ namespace {
         print() << "  spot.size.adjust=[+|-]N  " << i18n("Increase or decrease spot size by N.");
       }
       print() << "  highlighter=[on|off|toggle|note|clear] " << i18n("Turn the highlighter on/off or toggle, type a note or remove all drawings.");
-      print() << "  settings=[show|hide]     " << i18n("Show/hide preferences dialog.");
+      print() << "  settings=[show|hide|toggle] " << i18n("Show/hide preferences dialog.");
       print() << "  quit                     " << i18n("Quit the running instance.");
 
       // Early return if the user not explicitly requested the full help
@@ -465,17 +482,7 @@ int main(int argc, char *argv[])
 
   QObject::connect(app.dbusService(), &KDBusService::activateRequested, &app,
     [&app, &uptime](const QStringList& arguments, const QString& /*workingDirectory*/) {
-      QStringList commands;
-      for (qsizetype i = 1; i < arguments.size(); ++i) {
-        const auto& argument = arguments[i];
-        if ((argument == QStringLiteral("-c") || argument == QStringLiteral("--command"))
-            && i + 1 < arguments.size()) {
-          commands.push_back(arguments[++i].trimmed());
-        } else if (argument.startsWith(QStringLiteral("--command="))) {
-          commands.push_back(argument.mid(QStringLiteral("--command=").size()).trimmed());
-        }
-      }
-      commands.removeAll(QString());
+      const auto commands = PresenterCmdLineParser().forwardedCommands(arguments);
       if (!commands.isEmpty()) {
         app.applyCommands(commands);
       } else if (arguments.contains(QStringLiteral("--show-dialog")) || uptime.elapsed() > 2000) {

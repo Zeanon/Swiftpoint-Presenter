@@ -9,6 +9,7 @@
 #include "autopresentation.h"
 
 #include "imageitem.h"
+#include "kwinscreencast.h"
 #include "linuxdesktop.h"
 #include "preferencesdlg.h"
 #include "presentationtimer.h"
@@ -35,6 +36,7 @@
 #include <QFile>
 #include <QDir>
 #include <QDBusMessage>
+#include <QDBusServiceWatcher>
 #include <QDBusConnection>
 #include <QFontDatabase>
 #include <QIcon>
@@ -54,9 +56,20 @@
 #include <QWindow>
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace {
+  // The value of a command that switches something, nothing if it is none of these.
+  std::optional<bool> switchValue(const QString& value, bool current)
+  {
+    const auto v = value.toLower();
+    if (v == QLatin1String("toggle")) { return !current; }
+    if (v == QLatin1String("on") || v == QLatin1String("1") || v == QLatin1String("true")) { return true; }
+    if (v == QLatin1String("off") || v == QLatin1String("0") || v == QLatin1String("false")) { return false; }
+    return std::nullopt;
+  }
+
 constexpr auto notificationComponent = "swiftpoint-presenter";
 
 // Names the monitor itself, whatever port it is connected to. Without a serial number two
@@ -134,6 +147,7 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
     new PresentationTimer(m_settings, m_spotlight, this);
 
   // The overlay state is restored from the settings; --disable-overlay overrides it.
+  m_noAutoOverlay = options.disableOverlay;
   if (options.disableOverlay) { m_settings->setOverlayDisabled(true); }
   setupControlService(options);
   setupGlobalShortcuts();
@@ -163,7 +177,7 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
     QTimer::singleShot(0, this, [this](){ showPreferences(true); });
   }
   else if (options.dialogMinimizeOnly) {
-    QTimer::singleShot(0, this, [this](){ m_dialog->show(); m_dialog->showMinimized(); });
+    QTimer::singleShot(0, this, [this](){ m_dialog->show(); m_dialog->minimize(); });
   }
 
   // Create qml engine and register context properties
@@ -190,7 +204,9 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
                                    : LayerShellQt::Window::KeyboardInteractivityNone);
       window->requestUpdate(); // the change takes effect with the next frame
     }
-    if (!m_highlighting) { setHighlighterWindowsActive(noting); }
+    if (!m_highlighting) {
+      setHighlighterWindowsActive(noting);
+    }
     // Meanwhile the presenter buttons act as with the highlighter and no spotlight appears.
     m_spotlight->setHighlighting(noting || m_highlighting);
     m_spotlight->setTypingNote(noting);
@@ -256,8 +272,9 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
     m_presenting = presenting;
     updateAutoOverlay();
   });
-  connect(m_settings, &Settings::overlayDisabledChanged, this, [this]() {
+  connect(m_settings, &Settings::overlayDisabledChanged, this, [this](bool disabled) {
     m_overlayEnabledByPresentation = false;
+    m_settings->setOverlayDismissed(disabled && m_autoOverlayWanted);
   });
 
   // Find the preview of the presenter view automatically, once per presentation: when an
@@ -279,6 +296,9 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   // A running search must not overwrite what was set meanwhile.
   const auto areaEdited = [this]() { ++m_areaEdits; m_detectAgain = false; };
   connect(m_settings, &Settings::mirrorSourceRectChanged, this, areaEdited);
+  // E.g. found at the start of a presentation: the pointer is to be kept in the new area.
+  connect(m_settings, &Settings::mirrorSourceRectChanged, this, [this](){ updatePointerArea(); });
+  connect(m_settings, &Settings::overlayDisabledChanged, this, [this](){ updatePointerArea(); });
   connect(m_settings, &Settings::mirrorTargetScreenChanged, this, areaEdited);
   connect(m_settings, &Settings::mirrorAutoDetectAreaChanged, this, [this](bool detect) {
     if (detect) { forgetDetectedArea(); }
@@ -306,6 +326,16 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
   };
   connect(this, &PresenterApplication::screenAdded, this, updatePreviewFrame);
   connect(this, &PresenterApplication::screenRemoved, this, updatePreviewFrame);
+
+  // The mode may be on already, e.g. it was not switched off before quitting. Before the
+  // notifications: nothing to tell at the start.
+  // Switched off by hand while the mode wanted it: it stays off.
+  if (m_settings->overlayDismissed() && m_settings->mirrorEnablesOverlay()
+      && m_settings->mirrorEnabled()) {
+    m_autoOverlayWanted = true;
+  } else {
+    updateAutoOverlay();
+  }
 
   setupNotifications();
 
@@ -358,8 +388,12 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
 
   connect(this, &PresenterApplication::aboutToQuit, this, [this](){
     if (m_escapeAction) { KGlobalAccel::self()->removeAllShortcuts(m_escapeAction); }
+    // Ending the automatic mode must not switch the overlay off again and tell about it: an
+    // overlay switched on automatically is not stored as enabled anyway.
+    m_overlayEnabledByPresentation = false;
     delete m_autoPresentation; // unloads the KWin script
     m_autoPresentation = nullptr;
+    updatePointerWatch(true);
     m_linuxDesktop->setShakeCursorEffectSuppressed(false);
     for (const auto window : m_overlayWindows) { delete window; }
     m_overlayWindows.clear();
@@ -370,6 +404,21 @@ PresenterApplication::PresenterApplication(int &argc, char **argv, const Options
 
   // Setup the spotlight connections.
   setupSpotlight();
+
+  // Where the pointer is, decides what a short press does in presentation mode.
+  const auto watchPointer = [this]() { updatePointerWatch(); };
+  connect(m_settings, &Settings::mirrorEnabledChanged, this, watchPointer);
+  connect(m_settings, &Settings::mirrorSourceRectChanged, this, watchPointer);
+  connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged, this, watchPointer);
+  // A restarted KWin has lost the script. Not at once: it may not take scripts yet.
+  const auto kwin = new QDBusServiceWatcher(QStringLiteral("org.kde.KWin"),
+    QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration, this);
+  connect(kwin, &QDBusServiceWatcher::serviceRegistered, this, [this]() {
+    m_watchedArea = {};
+    m_spotlight->setPointerOverPreview(std::nullopt);
+    QTimer::singleShot(3000, this, [this]() { updatePointerWatch(); });
+  });
+  updatePointerWatch();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -398,6 +447,8 @@ void PresenterApplication::setupSpotlight()
   // Queued: not while the events of the presenter are still read.
   connect(m_spotlight, &Spotlight::toggleHighlighterRequested, this,
     [this]() { setHighlighterEnabled(!highlighterEnabled()); }, Qt::QueuedConnection);
+  connect(m_spotlight, &Spotlight::endHighlighterRequested, this,
+    [this]() { setHighlighterEnabled(false); }, Qt::QueuedConnection);
   // Without the fade out of the usual hiding: a click of the presenter is passed on afterwards.
   connect(m_spotlight, &Spotlight::overlayRemovalRequested, this, [this]() {
     for (const auto window : m_overlayWindows) { window->hide(); }
@@ -428,7 +479,10 @@ void PresenterApplication::setupSpotlight()
             const auto streamScreenId =
               window->property("desktopStreamScreenId").toULongLong();
             const auto currentScreenId = quint64(window->screen());
-            if (stream && streamScreenId != currentScreenId) {
+            // The stream shows a fixed region of the desktop.
+            const auto region = window->screen()->geometry();
+            if (stream && (streamScreenId != currentScreenId
+                           || window->property("desktopStreamRegion").toRect() != region)) {
               window->setProperty("desktopStream",
                                   QVariant::fromValue<QObject*>(nullptr));
               stream->deleteLater();
@@ -438,6 +492,12 @@ void PresenterApplication::setupSpotlight()
               stream = m_linuxDesktop->streamScreen(window->screen(), window);
               window->setProperty("desktopStream", QVariant::fromValue(stream));
               window->setProperty("desktopStreamScreenId", currentScreenId);
+              window->setProperty("desktopStreamRegion", region);
+              if (stream) {
+                // Not the screenshot of an earlier fallback until the first frame is there.
+                window->setProperty("desktopPixmap", QPixmap());
+                dropBrokenStream(window, stream);
+              }
             }
             if (!stream) {
               window->setProperty("desktopPixmap",
@@ -638,6 +698,7 @@ void PresenterApplication::showAbout()
 void PresenterApplication::showAndActivate(QWidget* widget)
 {
   if (!widget) { return; }
+  if (widget == m_dialog.get()) { m_dialog->unminimize(); }
   widget->show();
   widget->raise();
   if (auto* window = widget->windowHandle()) {
@@ -692,8 +753,9 @@ void PresenterApplication::selectPreviewArea()
 
   // The preferences dialog may cover the preview; it is shown again afterwards.
   m_spotlight->setSpotActive(false);
-  const bool dialogWasVisible = m_dialog->isVisible();
-  m_dialog->hide();
+  // Minimized they are out of the way already, and stay so.
+  const bool dialogWasVisible = m_dialog->isVisible() && !m_dialog->minimized();
+  if (!m_dialog->minimized()) { m_dialog->hide(); }
   m_restoreDialog = dialogWasVisible;
 
   for (const auto screen : screens())
@@ -837,8 +899,14 @@ void PresenterApplication::clearHighlighter()
 
 // -------------------------------------------------------------------------------------------------
 // The windows take the pointer only while the highlighter is on.
+// When a window starts or stops taking input, KWin moves the resting pointer only with its next
+// movement: until then the cursor stays wrong and clicks go to the window it was on. A tiny
+// movement of the pointer there and back settles that, without creating the windows anew.
 void PresenterApplication::setHighlighterWindowsActive(bool active)
 {
+  const bool changed = !m_highlighterWindows.isEmpty()
+    && m_highlighterWindows.first()->property("active").toBool() != active;
+  if (changed) { QTimer::singleShot(60, this, [this]() { m_spotlight->nudgePointer(); }); }
   for (const auto window : m_highlighterWindows) {
     window->setProperty("active", active);
     window->setProperty("exitButton", m_highlighting && m_highlighterExitButton);
@@ -1284,6 +1352,54 @@ void PresenterApplication::runKWinScript(const QString& name, const QString& cod
 }
 
 // -------------------------------------------------------------------------------------------------
+// In presentation mode a KWin script tells whether the pointer is over the slide preview.
+void PresenterApplication::updatePointerWatch(bool stop)
+{
+  const auto area = !stop && m_settings->mirrorEnabled()
+                    && m_spotlight->anySpotlightDeviceConnected()
+                    ? m_settings->mirrorSourceRect() : QRect();
+  if (area.isEmpty() && m_watchedArea.isEmpty()) { return; }
+  if (area == m_watchedArea) { return; }
+  m_watchedArea = area;
+  m_spotlight->setPointerOverPreview(std::nullopt);
+  if (area.isEmpty()) {
+    kwinScripting(QStringLiteral("unloadScript"),
+                  {QStringLiteral("swiftpoint-presenter-pointerwatch")});
+    return;
+  }
+
+  // The script only calls when the pointer enters or leaves the area.
+  runKWinScript(QStringLiteral("pointerwatch"), QStringLiteral(
+    "// Of process %1.\n"
+    "const area = {x: ") + QString::number(area.x()) + QStringLiteral(", y: ")
+    + QString::number(area.y()) + QStringLiteral(", width: ") + QString::number(area.width())
+    + QStringLiteral(", height: ") + QString::number(area.height()) + QStringLiteral("};\n"
+    "let last = null;\n"
+    "function check() {\n"
+    "    const p = workspace.cursorPos;\n"
+    "    const over = p.x >= area.x && p.x < area.x + area.width\n"
+    "        && p.y >= area.y && p.y < area.y + area.height;\n"
+    "    if (over === last) return;\n"
+    "    last = over;\n"
+    // Only call a running instance: the call would otherwise start the application again.
+    "    callDBus('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',\n"
+    "             'NameHasOwner', 'org.swiftpoint.Presenter', running => {\n"
+    "        if (running) callDBus('org.swiftpoint.Presenter',\n"
+    "            '/org/swiftpoint/Presenter/Control', 'org.swiftpoint.Presenter',\n"
+    "            'ReportPointerOverPreview', over);\n"
+    "    });\n"
+    "}\n"
+    "workspace.cursorPosChanged.connect(check);\n"
+    "check();\n"));
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::reportPointerOverPreview(bool over)
+{
+  if (!m_watchedArea.isEmpty()) { m_spotlight->setPointerOverPreview(over); }
+}
+
+// -------------------------------------------------------------------------------------------------
 // After a note: activate the window that was active before. Our overlay would stay the active one.
 void PresenterApplication::refocusAfterNote()
 {
@@ -1303,6 +1419,7 @@ void PresenterApplication::refocusAfterNote()
 void PresenterApplication::showPreferencesNow()
 {
   if (!std::exchange(m_preferencesPending, false)) { return; }
+  m_dialog->unminimize();
   m_dialog->show();
   QTimer::singleShot(2000, this, []() {
     kwinScripting(QStringLiteral("unloadScript"), {keepFocusScript});
@@ -1341,29 +1458,32 @@ void PresenterApplication::updateAutoOverlay()
 {
   const bool wanted = m_presenting
     || (m_settings->mirrorEnablesOverlay() && m_settings->mirrorEnabled());
-  if (wanted && !m_autoOverlayWanted && m_settings->overlayDisabled()) {
-    m_settings->setOverlayDisabled(false);
+  const bool newlyWanted = wanted && !m_autoOverlayWanted;
+  m_autoOverlayWanted = wanted; // before the changes below, see overlayDisabledChanged
+  if (newlyWanted && m_settings->overlayDisabled() && !m_noAutoOverlay) {
+    // Not stored: it is not the user's choice, however the application ends.
+    m_settings->setOverlayDisabled(false, false);
     m_overlayEnabledByPresentation = true; // after the change, which clears it
   }
   else if (!wanted && m_overlayEnabledByPresentation) {
     m_overlayEnabledByPresentation = false;
     m_settings->setOverlayDisabled(true);
   }
-  m_autoOverlayWanted = wanted;
 }
 
 // -------------------------------------------------------------------------------------------------
 void PresenterApplication::updatePointerArea()
 {
-  // In presentation mode spot and pointer stay in the preview area. With the automatic mode only
+  // In presentation mode spot, highlighter and pointer stay in the preview area. With the automatic mode only
   // while one of the presentation applications is in the foreground, otherwise always. Never while
   // the preferences (or one of their dialogs) have the focus; the overlay is not a widget.
   QRect area;
   if (m_settings->mirrorEnabled() && m_settings->mirrorKeepInside() && !activeWindow()
       && (!m_settings->mirrorAutoEnabled()
           || (m_autoPresentation && m_autoPresentation->appInForeground()))
-      && !m_settings->overlayDisabled() && m_areaSelectors.isEmpty()
-      && !highlighterEnabled() && !m_highlighter->noting())
+      // The highlighter works without the overlay.
+      && (!m_settings->overlayDisabled() || highlighterEnabled() || m_highlighter->noting())
+      && m_areaSelectors.isEmpty())
   {
     // Only if the area is on a screen at all, otherwise the pointer could never reach it.
     const auto currentScreens = screens();
@@ -1378,6 +1498,24 @@ void PresenterApplication::updatePointerArea()
   m_pointerArea = area;
   qCInfo(PRESENTER_MAIN_LOG).noquote() << "Pointer limited to:" << area;
   emit pointerAreaChanged();
+}
+
+// -------------------------------------------------------------------------------------------------
+void PresenterApplication::dropBrokenStream(QWindow* window, QObject* stream)
+{
+  const auto screencast = qobject_cast<KWinScreencastStream*>(stream);
+  if (!screencast) { return; }
+  // A screenshot takes its place, the next time a new stream is tried.
+  const auto drop = [this, window, screencast]() {
+    if (window->property("desktopStream").value<QObject*>() != screencast) { return; }
+    window->setProperty("desktopStream", QVariant::fromValue<QObject*>(nullptr));
+    screencast->deleteLater();
+    if (window->screen()) {
+      window->setProperty("desktopPixmap", m_linuxDesktop->grabScreen(window->screen()));
+    }
+  };
+  connect(screencast, &KWinScreencastStream::errorChanged, this, drop);
+  connect(screencast, &KWinScreencastStream::closed, this, drop);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1576,17 +1714,13 @@ void PresenterApplication::applyCommand(const QString& command)
   }
   else if (cmdKey == "spot")
   {
-    if (cmdValue.isEmpty()) {
-      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received empty command value for command spot");
-    } else if (cmdValue.toLower() == "toggle") {
-      m_spotlight->setSpotActive(!m_spotlight->spotActive());
-    }
-    else {
-      const bool active = (cmdValue.toLower() == "on"
-                            || cmdValue == "1"
-                            || cmdValue.toLower() == "true");
-      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command spot = %1").arg(active);
-      m_spotlight->setSpotActive(active);
+    const auto active = switchValue(cmdValue, m_spotlight->spotActive());
+    if (!active) {
+      // A typo must not switch anything.
+      qCWarning(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received invalid value '%1' for command 'spot'").arg(cmdValue);
+    } else {
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command spot = %1").arg(*active);
+      m_spotlight->setSpotActive(*active);
     }
   }
   else if (cmdKey == "highlighter")
@@ -1595,16 +1729,28 @@ void PresenterApplication::applyCommand(const QString& command)
     qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command highlighter = %1").arg(value);
     if (value == "note") { startTextNote(); }
     else if (value == "clear") { clearHighlighter(); }
-    else if (!value.isEmpty()) {
-      setHighlighterEnabled(value == "toggle" ? !highlighterEnabled()
-                            : value == "on" || value == "1" || value == "true");
+    else if (const auto enable = switchValue(value, highlighterEnabled())) {
+      setHighlighterEnabled(*enable);
+    }
+    else {
+      qCWarning(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received invalid value '%1' for command 'highlighter'").arg(cmdValue);
     }
   }
   else if (cmdKey == "settings" || cmdKey == "preferences")
   {
-    const bool show = !(cmdValue.toLower() == "hide" || cmdValue == "0");
-    qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command settings = %1").arg(show);
-    showPreferences(show);
+    // Without a value they are shown.
+    const auto value = cmdValue.toLower();
+    std::optional<bool> show;
+    if (value.isEmpty() || value == "show") { show = true; }
+    else if (value == "hide") { show = false; }
+    // Minimized they count as not shown: with --minimize-only that is how they are hidden.
+    else { show = switchValue(value, m_dialog->isVisible() && !m_dialog->minimized()); }
+    if (!show) {
+      qCWarning(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received invalid value '%1' for command 'settings'").arg(cmdValue);
+    } else {
+      qCDebug(PRESENTER_COMMAND_LOG).noquote() << QStringLiteral("Received command settings = %1").arg(*show);
+      showPreferences(*show);
+    }
   }
   else if (cmdKey == "preset")
   {

@@ -87,8 +87,9 @@ namespace {
   }
 
   // Points of the template to compare: a regular grid plus the points with the most detail,
-  // so that slides which are mostly one color can still be located.
-  std::vector<Sample> samples(const QImage& t)
+  // so that slides which are mostly one color can still be located. The number of detail points
+  // is returned in detailCount.
+  std::vector<Sample> samples(const QImage& t, size_t* detailCount = nullptr)
   {
     std::vector<Sample> result;
     const int stepX = std::max(1, t.width() / 24), stepY = std::max(1, t.height() / 16);
@@ -107,6 +108,7 @@ namespace {
         if (gradient > 16) { detail.push_back({gradient, {x, y, line[x]}}); }
       }
     }
+    if (detailCount) { *detailCount = detail.size(); }
     constexpr size_t maxDetail = 300;
     const size_t step = std::max<size_t>(1, detail.size() / maxDetail);
     for (size_t i = 0; i < detail.size(); i += step) { result.push_back(detail[i].second); }
@@ -216,7 +218,10 @@ namespace {
     const double aspect = static_cast<double>(slide.width()) / slide.height();
 
     // A slide without any content (e.g. completely black) cannot be located.
-    if (samples(gray(slide, 160, std::max(1, int(std::lround(160 / aspect))))).size() < 24 * 16 + 20) {
+    constexpr size_t minDetail = 20;
+    size_t detail = 0;
+    samples(gray(slide, 160, std::max(1, int(std::lround(160 / aspect)))), &detail);
+    if (detail < minDetail) {
       return result;
     }
 

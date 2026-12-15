@@ -143,6 +143,12 @@
     <entry name="MirrorAutoDetectArea" key="mirrorAutoDetectArea" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="PreviewKeysWhilePresenting" key="previewKeysWhilePresenting" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="WheelWhilePresenting" key="wheelWhilePresenting" type="Bool">
+      <default>false</default>
+    </entry>
     <entry name="MirrorEnablesOverlay" key="mirrorEnablesOverlay" type="Bool">
       <default>false</default>
     </entry>

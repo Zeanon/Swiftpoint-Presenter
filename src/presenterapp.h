@@ -66,6 +66,7 @@ public:
   void startTextNote();
   void applyCommands(const QStringList& commands);
   void reportActiveWindow(const QString& windowClass, bool fullScreen);
+  void reportPointerOverPreview(bool over); // from the KWin script
 
 signals:
   /// Preview frame, detection result or recently used applications changed.
@@ -114,6 +115,7 @@ private:
   void removeHighlighterWindows();
   void setHighlighterWindowsActive(bool active);
   void updateOverlayWindow(QWindow* window, QScreen* screen);
+  void dropBrokenStream(QWindow* window, QObject* stream);
   void setupScreenOverlays();
   quint64 currentSpotScreen() const;
   void setCurrentSpotScreen(quint64 screen);
@@ -171,6 +173,9 @@ private:
   quint64 m_currentSpotScreen = 0;
   QPointF m_currentCursorPos;
   void updateAutoOverlay();
+  bool m_noAutoOverlay = false;          // --disable-overlay
+  void updatePointerWatch(bool stop = false);
+  QRect m_watchedArea; // the preview area the KWin script of updatePointerWatch() watches
   bool m_presenting = false;             // a presentation runs, see AutoPresentation
   bool m_autoOverlayWanted = false;      // by presentation mode or a running presentation
   bool m_overlayEnabledByPresentation = false; // switched on automatically

@@ -41,6 +41,7 @@ QVariant Highlighter::data(const QModelIndex& index, int role) const
     case BackgroundRole: return stroke.background;
     case BorderRole: return stroke.border;
     case BorderWidthRole: return stroke.borderWidth;
+    case SizeScaleRole: return stroke.sizeScale;
     default: return {};
   }
 }
@@ -49,15 +50,17 @@ QVariant Highlighter::data(const QModelIndex& index, int role) const
 QHash<int, QByteArray> Highlighter::roleNames() const
 {
   return {{PointsRole, "points"}, {ColorRole, "strokeColor"}, {WidthRole, "strokeWidth"}, {TextRole, "note"},
-          {BackgroundRole, "boxColor"}, {BorderRole, "lineColor"}, {BorderWidthRole, "lineWidth"}};
+          {BackgroundRole, "boxColor"}, {BorderRole, "lineColor"}, {BorderWidthRole, "lineWidth"},
+          {SizeScaleRole, "sizeScale"}};
 }
 
 // -------------------------------------------------------------------------------------------------
-void Highlighter::begin(const QPointF& pos, const QColor& color, int width)
+void Highlighter::begin(const QPointF& pos, const QColor& color, int width, double sizeScale)
 {
   beginInsertRows({}, m_strokes.size(), m_strokes.size());
   // A line needs two points: a click leaves a dot.
   m_strokes.push_back({{pos, pos + QPointF(0.5, 0.0)}, color, width});
+  m_strokes.last().sizeScale = sizeScale;
   endInsertRows();
   m_drawing = true;
 }
@@ -79,7 +82,7 @@ void Highlighter::erase(const QPointF& pos, double radius)
   for (int row = m_strokes.size() - 1; row >= 0; --row)
   {
     const auto& stroke = m_strokes[row];
-    const double reach = radius + stroke.width / 2.0;
+    const double reach = radius + stroke.width * stroke.sizeScale / 2.0;
     bool hit = false;
     if (!stroke.text.isEmpty()) {
       auto font = QGuiApplication::font();
@@ -93,7 +96,7 @@ void Highlighter::erase(const QPointF& pos, double radius)
         const double padding = 2 * (qRound(stroke.width * 0.4) + wider);
         size += QSizeF(padding, padding);
       }
-      hit = QRectF(stroke.points.first(), size).adjusted(-radius, -radius, radius, radius).contains(pos);
+      hit = QRectF(stroke.points.first(), size * stroke.sizeScale).adjusted(-radius, -radius, radius, radius).contains(pos);
     }
     for (int i = 1; i < stroke.points.size() && !hit; ++i) {
       hit = distance(pos, stroke.points[i - 1], stroke.points[i]) <= reach;
@@ -197,12 +200,14 @@ void Highlighter::startNote(const QString& draft)
 
 // -------------------------------------------------------------------------------------------------
 void Highlighter::placeNote(const QPointF& pos, const QColor& color, int fontSize,
-                            const QColor& background, const QColor& border, int borderWidth)
+                            const QColor& background, const QColor& border, int borderWidth,
+                            double sizeScale)
 {
   if (!m_noting) { return; }
   if (!m_draft.trimmed().isEmpty()) {
     beginInsertRows({}, m_strokes.size(), m_strokes.size());
     m_strokes.push_back({{pos}, color, fontSize, m_draft, background, border, borderWidth});
+    m_strokes.last().sizeScale = sizeScale;
     endInsertRows();
   }
   cancelNote();

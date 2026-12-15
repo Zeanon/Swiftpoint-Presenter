@@ -80,6 +80,7 @@ public slots:
   void ReportWindows(const QString& windows); // as above
   void ReportWindowMoved(const QString& windowClass, const QString& previousGeometry); // as above
   void KeepFocusReady(); // from the KWin script of PresenterApplication::showPreferencesBehind
+  void ReportPointerOverPreview(bool over); // from the KWin script of updatePointerWatch()
   void SetPresentationSetting(const QString& key, const QDBusVariant& value);
   void SelectPreviewArea();
   void DetectPreviewArea();

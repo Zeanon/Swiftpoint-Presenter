@@ -16,6 +16,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QFrame>
 #include <QLabel>
 #include <QLayout>
 #include <QPainter>
@@ -228,6 +229,14 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     { DeviceButton::Back, i18n("Back button") },
   };
 
+  // Separates the groups of settings.
+  const auto addDivider = [form, dw]() {
+    const auto line = new QFrame(dw);
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Sunken);
+    form->addRow(line);
+  };
+
   std::vector<std::pair<DeviceButton, QComboBox*>> combos;
   for (const auto& row : rows)
   {
@@ -242,9 +251,27 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     });
   }
 
+  addDivider();
   // What a short press sends while the pointer is over the slide preview (presentation mode)
   std::vector<std::pair<DeviceButton, QComboBox*>> previewCombos;
   form->addRow(new QLabel(i18n("Over the slide preview a short press does:"), dw));
+  const auto presentingCb = new QCheckBox(i18n("Also while a presentation runs, wherever the pointer is"), dw);
+  presentingCb->setObjectName(QStringLiteral("previewKeysWhilePresentingCheckBox"));
+  presentingCb->setToolTip(i18n("The settings below then apply to all devices in the whole "
+                                "presentation, not only over the slide preview. Needs the "
+                                "presentation to be detected: an application of the "
+                                "presentation mode with its condition met. Note: the buttons "
+                                "then also act that way in other windows, e.g. these "
+                                "preferences, as long as the presentation is the last "
+                                "window in use."));
+  presentingCb->setChecked(settings->previewKeysWhilePresenting());
+  form->addRow(presentingCb);
+  connect(presentingCb, &QCheckBox::toggled, settings, &Settings::setPreviewKeysWhilePresenting);
+  connect(settings, &Settings::previewKeysWhilePresentingChanged, presentingCb, [presentingCb](bool on) {
+    const QSignalBlocker blocker(presentingCb);
+    presentingCb->setChecked(on);
+  });
+
   const ButtonRow previewRows[] = {
     { DeviceButton::Front, i18n("Front button") },
     { DeviceButton::Middle, i18n("Middle button") },
@@ -265,8 +292,23 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     });
   }
 
+  addDivider();
   std::vector<std::pair<bool, QComboBox*>> wheelCombos;
   form->addRow(new QLabel(i18n("In presentation mode the scroll wheel sends:"), dw));
+  const auto wheelPresentingCb = new QCheckBox(i18n("Also while a presentation runs, outside the presentation mode"), dw);
+  wheelPresentingCb->setObjectName(QStringLiteral("wheelWhilePresentingCheckBox"));
+  wheelPresentingCb->setToolTip(i18n("The scroll wheel then sends these keys in the whole "
+                                     "presentation of all devices, e.g. with one screen, where "
+                                     "there is no presentation mode. Needs the presentation to "
+                                     "be detected."));
+  wheelPresentingCb->setChecked(settings->wheelWhilePresenting());
+  form->addRow(wheelPresentingCb);
+  connect(wheelPresentingCb, &QCheckBox::toggled, settings, &Settings::setWheelWhilePresenting);
+  connect(settings, &Settings::wheelWhilePresentingChanged, wheelPresentingCb, [wheelPresentingCb](bool on) {
+    const QSignalBlocker blocker(wheelPresentingCb);
+    wheelPresentingCb->setChecked(on);
+  });
+
   for (const bool up : {true, false})
   {
     const auto cb = new NoWheelComboBox(dw);
@@ -280,6 +322,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     });
   }
 
+  addDivider();
   const auto keepCb = new QCheckBox(i18n("Keep the overlay visible until a button is pressed"), dw);
   keepCb->setObjectName(QStringLiteral("deviceKeepOverlayCheckBox"));
   keepCb->setToolTip(i18n("The overlay stays when the pointer stops and when a button is released. "
@@ -287,7 +330,14 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
                           "on the overlay."));
   form->addRow(keepCb);
 
-  const auto swallowCb = new QCheckBox(i18n("The press that ends the overlay does nothing else"), dw);
+  const auto endCb = new QCheckBox(i18n("A short press of a button ends the highlighter"), dw);
+  endCb->setObjectName(QStringLiteral("deviceEndHighlighterCheckBox"));
+  endCb->setToolTip(i18n("Briefly pressing one of the three buttons switches the highlighter off. "
+                         "Holding the middle or back button still draws and erases. The front "
+                         "button is a left click, so dragging with it does not draw anymore."));
+  form->addRow(endCb);
+
+  const auto swallowCb = new QCheckBox(i18n("The press that ends overlay or highlighter does nothing else"), dw);
   swallowCb->setObjectName(QStringLiteral("deviceSwallowEndingPressCheckBox"));
   swallowCb->setToolTip(i18n("Without this the press also reaches the presentation, for example "
                              "to change the slide. Also applies to clicks while the ProPoint "
@@ -307,8 +357,13 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   form->addRow(i18n("Default preset timeout"), timeoutSb);
   connect(keepCb, &QCheckBox::toggled, this, [this, settings, timeoutSb, swallowCb](bool keep) {
     timeoutSb->setEnabled(!keep);
-    swallowCb->setEnabled(keep);
+    swallowCb->setEnabled(keep || settings->deviceEndHighlighterOnPress(currentDeviceId()));
     settings->setDeviceKeepOverlay(currentDeviceId(), keep);
+    updateDefaultsButton(settings);
+  });
+  connect(endCb, &QCheckBox::toggled, this, [this, settings, keepCb, swallowCb](bool end) {
+    swallowCb->setEnabled(end || keepCb->isChecked());
+    settings->setDeviceEndHighlighterOnPress(currentDeviceId(), end);
     updateDefaultsButton(settings);
   });
   connect(timeoutSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
@@ -323,6 +378,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
   speedSb->setSuffix(QStringLiteral(" %"));
   speedSb->setToolTip(i18n("Speed of the cursor while the overlay is enabled. "
                            "100 % leaves the movement unchanged."));
+  addDivider();
   form->addRow(i18n("Cursor speed"), speedSb);
   connect(speedSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
   [this, settings](int percent) {
@@ -330,7 +386,7 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     updateDefaultsButton(settings);
   });
 
-  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos, swallowCb, wheelCombos]() {
+  const auto refill = [this, settings, combos, keepCb, timeoutSb, speedSb, previewCombos, endCb, swallowCb, wheelCombos]() {
     for (const auto& c : combos)
     {
       const QSignalBlocker blocker(c.second);
@@ -351,9 +407,11 @@ QWidget* DevicesWidget::createDevicesWidget(Settings* settings)
     const QSignalBlocker keepBlocker(keepCb);
     keepCb->setChecked(settings->deviceKeepOverlay(currentDeviceId()));
     timeoutSb->setEnabled(!keepCb->isChecked());
+    const QSignalBlocker endBlocker(endCb);
+    endCb->setChecked(settings->deviceEndHighlighterOnPress(currentDeviceId()));
     const QSignalBlocker swallowBlocker(swallowCb);
     swallowCb->setChecked(settings->deviceSwallowEndingPress(currentDeviceId()));
-    swallowCb->setEnabled(keepCb->isChecked());
+    swallowCb->setEnabled(keepCb->isChecked() || endCb->isChecked());
     const QSignalBlocker blocker(timeoutSb);
     timeoutSb->setValue(settings->deviceMovePresetTimeout(currentDeviceId()));
     const QSignalBlocker speedBlocker(speedSb);

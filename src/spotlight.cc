@@ -10,6 +10,8 @@
 #include "virtualdevice.h"
 
 #include <QElapsedTimer>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QSocketNotifier>
 #include <QTimer>
 #include <QVarLengthArray>
@@ -31,7 +33,7 @@ namespace {
   QString currentPreset;          // last loaded preset (empty if unknown)
   DeviceId lastMovingDevice;      // device that last activated the spot
   bool heldButtonPreset = false;  // middle/back button held (Ctrl+P / Ctrl+L seen, no Ctrl+A yet)
-  QElapsedTimer tappedAt;         // last time a short press ended a kept overlay
+  QElapsedTimer tappedAt;         // last time a short press ended overlay or highlighter
   QElapsedTimer heldReleased;     // valid while the kept overlay of a released button is shown
   uint16_t frontReplacedBy = 0;   // key sent instead of a held front or back button,
   uint16_t backReplacedBy = 0;    // so that its release is replaced too
@@ -195,6 +197,26 @@ void Spotlight::setSpotActive(bool active)
 }
 
 // -------------------------------------------------------------------------------------------------
+void Spotlight::nudgePointer()
+{
+  if (!m_virtualMouseDevice) { return; }
+  input_event events[4] = {};
+  // At the right edge of the area or of the screen the first step would be cut off: start to
+  // the left there.
+  // Screens next to each other have no edge between them: only where no screen follows.
+  const bool atEdge = m_pointerKnown
+    && ((!m_pointerArea.isEmpty() && m_pointerPosition.x() >= m_pointerArea.right())
+        || (QGuiApplication::screenAt(m_pointerPosition)
+            && !QGuiApplication::screenAt(m_pointerPosition + QPoint(1, 0))));
+  const int first = atEdge ? -1 : 1;
+  events[0].type = EV_REL; events[0].code = REL_X; events[0].value = first;
+  events[1].type = EV_SYN; events[1].code = SYN_REPORT;
+  events[2].type = EV_REL; events[2].code = REL_X; events[2].value = -first;
+  events[3].type = EV_SYN; events[3].code = SYN_REPORT;
+  m_virtualMouseDevice->emitEvents(events, 4);
+}
+
+// -------------------------------------------------------------------------------------------------
 void Spotlight::setErasing(bool pressed)
 {
   if (erasing == pressed) { return; }
@@ -212,6 +234,8 @@ void Spotlight::setErasing(bool pressed)
 // -------------------------------------------------------------------------------------------------
 void Spotlight::setHighlighting(bool highlighting, bool selectingArea)
 {
+  // Nothing new, e.g. after a press ended the highlighter: the state of that press has to stay.
+  if (m_highlighting == highlighting && m_selectingArea == (highlighting && selectingArea)) { return; }
   m_highlighting = highlighting;
   m_selectingArea = highlighting && selectingArea;
   heldButtonPreset = false;
@@ -335,6 +359,8 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
       heldButtonPreset = false;
       setErasing(false); // nor release a held button
       dropHeldRelease = false;
+      buttonHeld = false;
+      tappedKey = 0;
       swallowedKey = 0; // its release will not come, the one of the next press must pass
       frontReplacedBy = backReplacedBy = 0;
     }
@@ -420,8 +446,17 @@ void Spotlight::replaceWheel(SubEventConnection& connection)
 // -------------------------------------------------------------------------------------------------
 bool Spotlight::pointerOverPreview() const
 {
-  return m_settings->mirrorEnabled() && m_pointerKnown
-         && m_settings->mirrorSourceRect().contains(m_pointerPosition);
+  if (!m_settings->mirrorEnabled()) { return false; }
+  if (m_overPreview) { return *m_overPreview; }
+  // Without KWin's report: the position last seen by our windows.
+  return m_pointerKnown && m_settings->mirrorSourceRect().contains(m_pointerPosition);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Spotlight::previewKeysActive() const
+{
+  return (m_presentationRunning && m_settings->previewKeysWhilePresenting())
+    || pointerOverPreview();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -460,7 +495,11 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
       const auto& deviceId = connection.deviceId();
 
       // In presentation mode the scroll wheel can send keys instead of scrolling.
-      if (m_settings->mirrorEnabled()) { replaceWheel(connection); }
+      // Not while the highlighter is on: the wheel then sets the thickness of the lines.
+      if (!m_highlighting && (m_settings->mirrorEnabled()
+          || (m_presentationRunning && m_settings->wheelWhilePresenting()))) {
+        replaceWheel(connection);
+      }
       if (buf.pos() == 0) { continue; }
 
       const auto &first_ev = buf[0];
@@ -582,7 +621,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         QString tapAction;
         uint16_t tapKey = 0;
         // Not for the left button press of the held middle button, which draws.
-        if (!buttonHeld && pointerOverPreview())
+        if (!buttonHeld && previewKeysActive())
         {
           struct TapKey { uint16_t key; DeviceButton button; };
           static constexpr TapKey tapKeys[] = {
@@ -610,6 +649,19 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
           if (toggle) { emit toggleHighlighterRequested(); }
           buf.reset();
           continue;
+        }
+
+        // Optionally a short press also ends the highlighter, then it is handled like one that
+        // ends a kept overlay. Not while a text note is typed or an area is selected.
+        const bool endsHighlighter = m_highlighting && !m_typingNote && !m_selectingArea
+          && !buttonHeld && m_settings->deviceEndHighlighterOnPress(deviceId)
+          && (hasKey(buf.data(), buf.pos(), BTN_LEFT) || hasKey(buf.data(), buf.pos(), BTN_RIGHT)
+              || hasKey(buf.data(), buf.pos(), KEY_UP));
+        if (endsHighlighter)
+        {
+          setHighlighting(false); // right away, the release may already be waiting
+          tappedAt.start(); // the movement of the hand must not bring up the overlay
+          emit endHighlighterRequested();
         }
 
         if (m_highlighting)
@@ -700,7 +752,7 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         std::vector<input_event> pageKey;
         if (!consumed)
         {
-          const bool overPreview = pointerOverPreview();
+          const bool overPreview = previewKeysActive();
           const auto replacement = [this, &deviceId](DeviceButton button) {
             return keyCode(m_settings->devicePreviewKey(deviceId, button));
           };
@@ -738,15 +790,19 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
         }
 
         // A short press of one of the three buttons ends a kept overlay. Unless it is swallowed,
-        // the press still reaches the presentation: clicks only once the overlay window, which
-        // would get them, is gone.
+        // the press still reaches the presentation: clicks only once the overlay or highlighter
+        // window, which would get them, is gone.
         const bool click = hasKey(buf.data(), buf.pos(), BTN_LEFT)
                            || hasKey(buf.data(), buf.pos(), BTN_RIGHT);
-        if (!consumed && keepOverlay && overlayShown()
-            && (click || hasKey(buf.data(), buf.pos(), KEY_UP)))
+        const bool endsOverlay = !consumed && keepOverlay && overlayShown()
+                                 && (click || hasKey(buf.data(), buf.pos(), KEY_UP));
+        if (endsOverlay)
         {
           tappedAt.start();
           setSpotActive(false);
+        }
+        if (endsOverlay || endsHighlighter)
+        {
           if (m_settings->deviceSwallowEndingPress(deviceId)
               || tapAction == QLatin1String(preview_key::none))
           {

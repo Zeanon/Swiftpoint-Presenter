@@ -348,6 +348,11 @@ void PresenterControl::KeepFocusReady()
   m_application->showPreferencesNow();
 }
 
+void PresenterControl::ReportPointerOverPreview(bool over)
+{
+  m_application->reportPointerOverPreview(over);
+}
+
 QVariantMap PresenterControl::presentationSettings() const
 {
   // The first entry resets the presentation screen.

@@ -8,6 +8,7 @@
 #include "presenter_settings_debug.h"
 
 #include <algorithm>
+#include <QTimer>
 #include <array>
 #include <cmath>
 #include <utility>
@@ -111,6 +112,7 @@ namespace {
     constexpr char wheelUpKey[] = "wheelUpKey";
     constexpr char wheelDownKey[] = "wheelDownKey";
     constexpr char swallowEndingPress[] = "swallowEndingPress";
+    constexpr char endHighlighterOnPress[] = "endHighlighterOnPress";
     constexpr char cursorSpeed[] = "cursorSpeed";
 
     namespace defaultValue {
@@ -143,6 +145,7 @@ namespace {
       constexpr int movePresetTimeout = 250;
       constexpr bool keepOverlay = true;
       constexpr bool swallowEndingPress = true;
+      constexpr bool endHighlighterOnPress = false;
       constexpr int cursorSpeed = 100;
     } // end namespace defaultValue
 
@@ -300,7 +303,10 @@ Settings::Settings(const QString& configFile, QObject* parent)
 }
 
 // -------------------------------------------------------------------------------------------------
-Settings::~Settings() = default;
+Settings::~Settings()
+{
+  if (m_widthSaveTimer && m_widthSaveTimer->isActive()) { save(); }
+}
 
 // -------------------------------------------------------------------------------------------------
 QVariant Settings::readValue(const QString& path, const QVariant& defaultValue) const
@@ -353,6 +359,8 @@ void Settings::save()
 // -------------------------------------------------------------------------------------------------
 void Settings::sync()
 {
+  // A line width from the scroll wheel that is not saved yet must not be lost.
+  if (m_widthSaveTimer && m_widthSaveTimer->isActive()) { m_widthSaveTimer->stop(); save(); }
   if (!m_config->config()->sync()) {
     qCWarning(PRESENTER_SETTINGS_LOG).noquote() << QStringLiteral("Could not save settings to '%1'.").arg(configFileName());
   }
@@ -383,6 +391,8 @@ void Settings::init()
   m_mirrorKeepInside = m_config->mirrorKeepInside();
   m_mirrorAutoDetectArea = m_config->mirrorAutoDetectArea();
   m_mirrorEnablesOverlay = m_config->mirrorEnablesOverlay();
+  m_previewKeysWhilePresenting = m_config->previewKeysWhilePresenting();
+  m_wheelWhilePresenting = m_config->wheelWhilePresenting();
   m_mirrorAutoOverlay = m_config->mirrorAutoOverlay();
   m_overlayToggleNotification = m_config->overlayToggleNotification();
   m_deviceNotification = m_config->deviceNotification();
@@ -1228,13 +1238,27 @@ void Settings::setMultiScreenOverlayEnabled(bool enabled)
 }
 
 // -------------------------------------------------------------------------------------------------
-void Settings::setOverlayDisabled(bool disabled)
+void Settings::setOverlayDisabled(bool disabled, bool store)
 {
   if (m_overlayDisabled == disabled) { return; }
   m_overlayDisabled = disabled;
-  m_config->setOverlayDisabled(m_overlayDisabled);
-  save();
+  if (store) {
+    m_config->setOverlayDisabled(m_overlayDisabled);
+    save();
+  }
   emit overlayDisabledChanged(m_overlayDisabled);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::overlayDismissed() const
+{
+  return readValue(QStringLiteral("overlayDismissed"), false).toBool();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setOverlayDismissed(bool dismissed)
+{
+  if (dismissed != overlayDismissed()) { writeValue(QStringLiteral("overlayDismissed"), dismissed); }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1394,6 +1418,25 @@ void Settings::setHighlighterColor(const QColor& color)
 }
 
 // -------------------------------------------------------------------------------------------------
+void Settings::changeHighlighterWidth(int steps)
+{
+  const auto width = std::clamp(highlighterWidth() + steps * 2, 2, 60);
+  // At a limit nothing changes, but the width is shown all the same.
+  if (highlighterWidth() == width) { emit highlighterWidthStepped(); return; }
+  m_config->setHighlighterWidth(width);
+  emit highlighterChanged();
+  emit highlighterWidthStepped();
+  // Saved once the wheel rests, not with every step.
+  if (!m_widthSaveTimer) {
+    m_widthSaveTimer = new QTimer(this);
+    m_widthSaveTimer->setSingleShot(true);
+    m_widthSaveTimer->setInterval(500);
+    connect(m_widthSaveTimer, &QTimer::timeout, this, &Settings::save);
+  }
+  m_widthSaveTimer->start();
+}
+
+// -------------------------------------------------------------------------------------------------
 void Settings::setHighlighterWidth(int width)
 {
   if (highlighterWidth() == width) { return; }
@@ -1493,6 +1536,26 @@ void Settings::setMirrorAutoDetectArea(bool detect)
   m_config->setMirrorAutoDetectArea(m_mirrorAutoDetectArea);
   save();
   emit mirrorAutoDetectAreaChanged(m_mirrorAutoDetectArea);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setPreviewKeysWhilePresenting(bool enable)
+{
+  if (m_previewKeysWhilePresenting == enable) { return; }
+  m_previewKeysWhilePresenting = enable;
+  m_config->setPreviewKeysWhilePresenting(m_previewKeysWhilePresenting);
+  save();
+  emit previewKeysWhilePresentingChanged(m_previewKeysWhilePresenting);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setWheelWhilePresenting(bool enable)
+{
+  if (m_wheelWhilePresenting == enable) { return; }
+  m_wheelWhilePresenting = enable;
+  m_config->setWheelWhilePresenting(m_wheelWhilePresenting);
+  save();
+  emit wheelWhilePresentingChanged(m_wheelWhilePresenting);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1614,6 +1677,7 @@ bool Settings::deviceIsDefault(const DeviceId& dId) const
   }
   return deviceKeepOverlay(dId) == ::settings::defaultValue::keepOverlay
     && deviceSwallowEndingPress(dId) == ::settings::defaultValue::swallowEndingPress
+    && deviceEndHighlighterOnPress(dId) == ::settings::defaultValue::endHighlighterOnPress
     && deviceMovePresetTimeout(dId) == ::settings::defaultValue::movePresetTimeout
     && deviceCursorSpeed(dId) == ::settings::defaultValue::cursorSpeed;
 }
@@ -1630,6 +1694,7 @@ void Settings::setDeviceDefaults(const DeviceId& dId)
     setDeviceWheelKey(dId, up, QString::fromLatin1(preview_key::unchanged));
   }
   setDeviceSwallowEndingPress(dId, ::settings::defaultValue::swallowEndingPress);
+  setDeviceEndHighlighterOnPress(dId, ::settings::defaultValue::endHighlighterOnPress);
   setDeviceMovePresetTimeout(dId, ::settings::defaultValue::movePresetTimeout);
   setDeviceCursorSpeed(dId, ::settings::defaultValue::cursorSpeed);
 }
@@ -1719,6 +1784,19 @@ bool Settings::deviceSwallowEndingPress(const DeviceId& dId) const
 {
   return readValue(settingsKey(dId, ::settings::swallowEndingPress),
                    ::settings::defaultValue::swallowEndingPress).toBool();
+}
+
+// -------------------------------------------------------------------------------------------------
+void Settings::setDeviceEndHighlighterOnPress(const DeviceId& dId, bool end)
+{
+  writeValue(settingsKey(dId, ::settings::endHighlighterOnPress), end);
+}
+
+// -------------------------------------------------------------------------------------------------
+bool Settings::deviceEndHighlighterOnPress(const DeviceId& dId) const
+{
+  return readValue(settingsKey(dId, ::settings::endHighlighterOnPress),
+                   ::settings::defaultValue::endHighlighterOnPress).toBool();
 }
 
 // -------------------------------------------------------------------------------------------------

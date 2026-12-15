@@ -23,7 +23,7 @@ class Highlighter : public QAbstractListModel
 
 public:
   /// A text note has the role Text, its position as only point and its font size as width.
-  enum Roles { PointsRole = Qt::UserRole + 1, ColorRole, WidthRole, TextRole, BackgroundRole, BorderRole, BorderWidthRole };
+  enum Roles { PointsRole = Qt::UserRole + 1, ColorRole, WidthRole, TextRole, BackgroundRole, BorderRole, BorderWidthRole, SizeScaleRole };
 
   using QAbstractListModel::QAbstractListModel;
 
@@ -31,8 +31,8 @@ public:
   QVariant data(const QModelIndex& index, int role) const override;
   QHash<int, QByteArray> roleNames() const override;
 
-  /// Starts a stroke at the position.
-  Q_INVOKABLE void begin(const QPointF& pos, const QColor& color, int width);
+  /// Starts a stroke at the position. It is shown with its width times the scale.
+  Q_INVOKABLE void begin(const QPointF& pos, const QColor& color, int width, double sizeScale = 1.0);
   /// Continues the stroke that was started.
   Q_INVOKABLE void extend(const QPointF& pos);
   Q_INVOKABLE void end() { m_drawing = false; }
@@ -56,7 +56,8 @@ public:
   /// Places the typed text with its top left corner at the position. Without text nothing is added.
   /// With a background or border color that is not transparent the text gets a box.
   Q_INVOKABLE void placeNote(const QPointF& pos, const QColor& color, int fontSize,
-                             const QColor& background, const QColor& border, int borderWidth);
+                             const QColor& background, const QColor& border, int borderWidth,
+                             double sizeScale = 1.0);
   Q_INVOKABLE void cancelNote();
 
 signals:
@@ -65,7 +66,7 @@ signals:
   void pointerChanged();
 
 private:
-  struct Stroke { QList<QPointF> points; QColor color; int width; QString text = {}; QColor background = {}; QColor border = {}; int borderWidth = 0; };
+  struct Stroke { QList<QPointF> points; QColor color; int width; QString text = {}; QColor background = {}; QColor border = {}; int borderWidth = 0; double sizeScale = 1.0; };
   QList<Stroke> m_strokes;
   struct SetAside { QString screenName; QString identity; bool twin; QList<Stroke> strokes; };
   QList<SetAside> m_setAside; // of removed screens, relative to their top left

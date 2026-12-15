@@ -4,6 +4,7 @@
         <file>areaselect.qml</file>
         <file>areaframe.qml</file>
         <file>highlighter.qml</file>
+        <file>HighlighterLayer.qml</file>
         <file>activewindow.js</file>
         <file>spotshapes/Circle.qml</file>
         <file>spotshapes/Square.qml</file>

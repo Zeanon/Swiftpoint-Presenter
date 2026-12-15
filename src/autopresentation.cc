@@ -60,8 +60,12 @@ AutoPresentation::AutoPresentation(Settings* settings, Spotlight* spotlight, QOb
   , m_settings(settings)
   , m_spotlight(spotlight)
 {
+  // Switching the automatic mode off and on starts over, also with a mode switched off by hand.
+  connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, [this]() { m_dismissed = false; });
   connect(m_settings, &Settings::mirrorAutoEnabledChanged, this, &AutoPresentation::updateDetection);
   connect(m_settings, &Settings::mirrorAutoOverlayChanged, this, &AutoPresentation::updateDetection);
+  connect(m_settings, &Settings::previewKeysWhilePresentingChanged, this, &AutoPresentation::updateDetection);
+  connect(m_settings, &Settings::wheelWhilePresentingChanged, this, &AutoPresentation::updateDetection);
   connect(m_spotlight, &Spotlight::anySpotlightDeviceConnectedChanged,
           this, &AutoPresentation::updateDetection);
   connect(m_settings, &Settings::mirrorAutoAppsChanged, this, &AutoPresentation::apply);
@@ -127,6 +131,7 @@ AutoPresentation::~AutoPresentation()
 {
   unloadScript();
   if (m_enabledByUs) { m_settings->setMirrorEnabled(false); }
+  m_spotlight->setPresentationRunning(false);
   if (m_presenting) { emit presentingChanged(false); }
 }
 
@@ -134,6 +139,7 @@ AutoPresentation::~AutoPresentation()
 bool AutoPresentation::detectionEnabled() const
 {
   return (m_settings->mirrorAutoEnabled() || m_settings->mirrorAutoOverlay()
+          || m_settings->previewKeysWhilePresenting() || m_settings->wheelWhilePresenting()
           || (m_settings->mirrorEnabled() && m_settings->mirrorAutoDetectArea()))
     && m_spotlight->anySpotlightDeviceConnected();
 }
@@ -334,7 +340,10 @@ void AutoPresentation::apply()
     && met;
 
   // A mode switched off by hand may be switched on again once the match has ended.
-  if (!match) { m_dismissed = false; }
+  // Without a known window it has not ended: e.g. while the presenter is disconnected, or with
+  // the focus on the shell right after that.
+  const bool unknown = shell && m_appClass.isEmpty(); // no window at all counts as shell
+  if (!match && !unknown) { m_dismissed = false; }
 
   m_applying = true;
   if (match && !m_dismissed && !m_settings->mirrorEnabled()) {
@@ -352,7 +361,9 @@ void AutoPresentation::apply()
   if (newMatch) { emit matched(windowClass); }
 
   // The overlay also without the presentation mode, e.g. with one or duplicated screens.
-  const bool presenting = detectionEnabled() && m_settings->mirrorAutoOverlay() && met;
+  const bool running = detectionEnabled() && met;
+  m_spotlight->setPresentationRunning(running);
+  const bool presenting = running && m_settings->mirrorAutoOverlay();
   if (presenting != m_presenting) {
     m_presenting = presenting;
     emit presentingChanged(presenting);

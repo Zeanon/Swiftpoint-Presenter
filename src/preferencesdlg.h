@@ -67,6 +67,11 @@ public:
   void showDetectionResult(bool found);
   void clearDetectionResult();
   void setPreviewFrameShown(bool shown);
+  /// Wayland does not tell whether a window is minimized, so this is remembered here.
+  void minimize();
+  bool minimized() const { return m_minimized; }
+  /// Before showing it: a minimized window only comes back as a new one.
+  void unminimize();
   DevicesWidget* devicesWidget() const { return m_deviceswidget; }
   void setRecentWindowClasses(std::function<QStringList()> provider)
   { m_recentWindowClasses = std::move(provider); }
@@ -123,5 +128,6 @@ private:
   DevicesWidget* m_deviceswidget = nullptr;
   KShortcutsEditor* m_shortcutsEditor = nullptr;
   bool m_active = false;
+  bool m_minimized = false; // by minimize()
   Mode m_dialogMode = Mode::ClosableDialog;
 };

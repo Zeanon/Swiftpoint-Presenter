@@ -10,6 +10,7 @@ Window {
     id: mainWindow
     property var screenId: -1
     property string screenName
+    readonly property point screenOrigin: screen ? Qt.point(screen.virtualX, screen.virtualY) : Qt.point(0, 0)
     readonly property bool spotOnCurrentWindow: PresenterApp.currentSpotScreen === screenId
     // Presentation mode: this window shows the spot at the position that corresponds to the
     // pointer position in the preview area (e.g. the slide in the presenter view).
@@ -183,6 +184,60 @@ Window {
             maskEnabled: true
             maskSource: rotationItem.spotMask
             maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 // antialiased edge
+            enabled: false
+        }
+
+        // What the highlighter has drawn: the screen stream leaves out the windows of the
+        // application, so the magnifier would not show it. Drawn again, magnified like the screen.
+        QtObject {
+            id: strokeHost
+            readonly property point screenOrigin: mainWindow.screenOrigin
+            readonly property rect preview: Settings.mirrorSourceRect
+            readonly property real width: mainWindow.width
+            readonly property real height: mainWindow.height
+            readonly property bool mirrored: Settings.mirrorEnabled
+                && mainWindow.screenName === Settings.mirrorTargetScreen
+                && preview.width > 0 && preview.height > 0
+            readonly property real mirrorScale: mirrored
+                ? Math.min(width / preview.width, height / preview.height) : 1.0
+            // Not used: the note that is being typed is not shown here.
+            readonly property point notePos: Qt.point(0, 0)
+            function sizeScale(pos) { return 1.0 }
+        }
+        Item {
+            id: strokeScene
+            enabled: false // drawn only through the texture below
+            anchors.fill: centerRect
+            clip: true
+            Item {
+                anchors.fill: parent
+                rotation: -rotationItem.rotation // upright like the desktop
+            Item {
+                x: centerRect.width / 2 - ma.posX * Settings.zoomFactor
+                y: centerRect.height / 2 - ma.posY * Settings.zoomFactor
+                width: mainWindow.width; height: mainWindow.height
+                scale: Settings.zoomFactor
+                transformOrigin: Item.TopLeft
+                HighlighterLayer { host: strokeHost; drafts: false; opacity: Settings.highlighterOpacity }
+                HighlighterLayer { host: strokeHost; drafts: false; notes: true; opacity: Settings.highlighterTextOpacity }
+            }
+            }
+        }
+        ShaderEffectSource {
+            id: strokeTexture
+            anchors.fill: centerRect
+            visible: false
+            sourceItem: strokeScene
+            hideSource: true
+            live: Settings.zoomEnabled && (mainWindow.spotOnCurrentWindow || mainWindow.mirrored)
+        }
+        MultiEffect {
+            visible: Settings.zoomEnabled && (mainWindow.spotOnCurrentWindow || mainWindow.mirrored)
+            anchors.fill: centerRect
+            source: strokeTexture
+            maskEnabled: true
+            maskSource: rotationItem.spotMask
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
             enabled: false
         }
 

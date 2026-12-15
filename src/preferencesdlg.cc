@@ -18,6 +18,7 @@
 #include <KPageWidgetModel>
 #include <KShortcutsEditor>
 
+#include <utility>
 #include <QCheckBox>
 #include <QHBoxLayout>
 #include <QMenu>
@@ -484,9 +485,10 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
     box->setKeyboardTracking(false); // not with every digit that is typed
     box->setToolTip(i18n("Preview area in desktop coordinates. It is set as soon as width and "
                          "height are not zero."));
-    // Only as wide as screen coordinates need it (five characters and the arrows).
+    // Wide enough for screen coordinates with a sign (also on a second screen to the left or
+    // above), with some room around them, and the arrows.
     box->setFixedWidth(box->fontMetrics().horizontalAdvance(areaPrefixes[i]
-                       + QStringLiteral("00000")) + 28);
+                       + QStringLiteral("-00000")) + 48);
     areaRow->addWidget(box);
     areaBoxes[i] = box;
   }
@@ -590,7 +592,7 @@ QWidget* PreferencesDialog::createPresentationPage(Settings* settings)
   connect(settings, &Settings::mirrorAutoDetectAreaChanged, autoDetectCb, &QCheckBox::setChecked);
   layout->addWidget(autoDetectCb);
 
-  const auto keepInsideCb = new QCheckBox(i18n("Keep spot and pointer inside the preview area"), page);
+  const auto keepInsideCb = new QCheckBox(i18n("Keep spot, highlighter and pointer inside the preview area"), page);
   keepInsideCb->setChecked(settings->mirrorKeepInside());
   keepInsideCb->setToolTip(i18n("The presenter cannot leave the preview area while presentation mode "
                                 "is on. With the automatic mode below this applies only while one "
@@ -891,7 +893,10 @@ QWidget* PreferencesDialog::createPresetSelector(Settings* settings)
   connect(deleteBtn, &QPushButton::clicked, this, [this, settings]()
   {
     if (m_presetCombo->currentIndex() < 0) { return; }
-    settings->removePreset(m_presetCombo->currentText());
+    const auto name = m_presetCombo->currentText();
+    // Otherwise the combo box moves on to a neighbor, which would load that preset.
+    resetPresetCombo();
+    settings->removePreset(name);
   });
 
   connect(settings, &Settings::presetLoaded, this,
@@ -1428,7 +1433,7 @@ void PreferencesDialog::accept()
   if (m_dialogMode == Mode::MinimizeOnlyDialog) {
     updateSettings();
     updateButtons();
-    showMinimized();
+    minimize();
     return;
   }
   KConfigDialog::accept();
@@ -1439,7 +1444,7 @@ void PreferencesDialog::reject()
 {
   restoreAppliedSettings();
   if (m_dialogMode == Mode::MinimizeOnlyDialog) {
-    showMinimized();
+    minimize();
     return;
   }
   KConfigDialog::reject();
@@ -1466,12 +1471,28 @@ void PreferencesDialog::setDialogActive(bool active)
 bool PreferencesDialog::event(QEvent* e)
 {
   if (e->type() == QEvent::WindowActivate) {
+    m_minimized = false; // e.g. restored from the task bar
     setDialogActive(true);
   }
   else if (e->type() == QEvent::WindowDeactivate) {
     setDialogActive(false);
   }
   return KConfigDialog::event(e);
+}
+
+// -------------------------------------------------------------------------------------------------
+void PreferencesDialog::minimize()
+{
+  m_minimized = true;
+  showMinimized();
+}
+
+// -------------------------------------------------------------------------------------------------
+void PreferencesDialog::unminimize()
+{
+  if (!std::exchange(m_minimized, false)) { return; }
+  hide();
+  setWindowState(windowState() & ~Qt::WindowMinimized);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1491,7 +1512,7 @@ void PreferencesDialog::keyPressEvent(QKeyEvent* e)
   // Esc must not close the dialog; without a tray icon it minimizes it.
   if (e->key() == Qt::Key_Escape)
   {
-    if (m_dialogMode == Mode::MinimizeOnlyDialog) { showMinimized(); }
+    if (m_dialogMode == Mode::MinimizeOnlyDialog) { minimize(); }
     return;
   }
   // Enter must not press the default button (OK) and close the dialog.

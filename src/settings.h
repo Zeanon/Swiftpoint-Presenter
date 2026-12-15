@@ -115,6 +115,8 @@ namespace auto_app {
   }
 }
 
+class QTimer;
+
 class Settings : public QObject
 {
   Q_OBJECT
@@ -208,13 +210,19 @@ public:
   bool multiScreenOverlayEnabled() const { return m_multiScreenOverlayEnabled; }
   void setMultiScreenOverlayEnabled(bool enabled);
   bool overlayDisabled() const { return m_overlayDisabled; }
-  void setOverlayDisabled(bool disabled); // persisted, restored on the next start
+  /// Stored settings are restored on the next start. Not stored: switched automatically.
+  void setOverlayDisabled(bool disabled, bool store = true);
+  /// The overlay was switched off by hand while the presentation mode wanted it.
+  bool overlayDismissed() const;
+  void setOverlayDismissed(bool dismissed);
   /// Presentation mode: the spot over the preview area (global coordinates, e.g. the slide in
   /// the presenter view) is shown at the matching position on the target screen.
   QColor highlighterColor() const;
   void setHighlighterColor(const QColor& color);
   int highlighterWidth() const;
   void setHighlighterWidth(int width);
+  /// Wider or narrower by steps, within the limits (scroll wheel while the highlighter is on).
+  Q_INVOKABLE void changeHighlighterWidth(int steps);
   double highlighterOpacity() const;
   void setHighlighterOpacity(double opacity);
   int highlighterTextSize() const;
@@ -248,6 +256,13 @@ public:
   void setMirrorKeepInside(bool keepInside);
   bool mirrorAutoDetectArea() const { return m_mirrorAutoDetectArea; }
   void setMirrorAutoDetectArea(bool detect);
+  /// The short presses set for the slide preview also work while a presentation runs, wherever
+  /// the pointer is.
+  bool previewKeysWhilePresenting() const { return m_previewKeysWhilePresenting; }
+  void setPreviewKeysWhilePresenting(bool enable);
+  /// The same for the scroll wheel keys.
+  bool wheelWhilePresenting() const { return m_wheelWhilePresenting; }
+  void setWheelWhilePresenting(bool enable);
   // Switch the overlay on when presentation mode is switched on
   bool mirrorEnablesOverlay() const { return m_mirrorEnablesOverlay; }
   void setMirrorEnablesOverlay(bool enable);
@@ -387,6 +402,9 @@ public:
   bool deviceKeepOverlay(const DeviceId& dId) const;
   void setDeviceSwallowEndingPress(const DeviceId& dId, bool swallow);
   bool deviceSwallowEndingPress(const DeviceId& dId) const;
+  /// A short press of one of the three buttons switches the highlighter off.
+  void setDeviceEndHighlighterOnPress(const DeviceId& dId, bool end);
+  bool deviceEndHighlighterOnPress(const DeviceId& dId) const;
   void setDeviceMovePresetTimeout(const DeviceId& dId, int timeoutMs);
   int deviceMovePresetTimeout(const DeviceId& dId) const;
 
@@ -421,6 +439,8 @@ signals:
   void multiScreenOverlayEnabledChanged(bool enabled);
   void overlayDisabledChanged(bool disabled);
   void highlighterChanged();
+  /// The line width was changed in steps (scroll wheel): the highlighter shows the new width.
+  void highlighterWidthStepped();
   void mirrorEnabledChanged(bool enabled);
   void mirrorSourceRectChanged(const QRect& rect);
   void mirrorTargetScreenChanged(const QString& screenName);
@@ -429,6 +449,8 @@ signals:
   void mirrorKeepInsideChanged(bool keepInside);
   void mirrorAutoDetectAreaChanged(bool detect);
   void mirrorEnablesOverlayChanged(bool enable);
+  void previewKeysWhilePresentingChanged(bool enable);
+  void wheelWhilePresentingChanged(bool enable);
   void mirrorAutoOverlayChanged(bool enable);
   void overlayToggleNotificationChanged(bool enabled);
   void deviceNotificationChanged(bool enabled);
@@ -437,6 +459,7 @@ signals:
 
 private:
   std::unique_ptr<PresenterConfig> m_config;
+  QTimer* m_widthSaveTimer = nullptr; // saves the line width once the wheel rests
 
   PresetModel* m_presetModel = nullptr;
   std::map<QString, QQmlPropertyMap*> m_shapeSettings;
@@ -473,6 +496,8 @@ private:
   bool m_mirrorKeepInside = true;
   bool m_mirrorAutoDetectArea = true;
   bool m_mirrorEnablesOverlay = false;
+  bool m_previewKeysWhilePresenting = false;
+  bool m_wheelWhilePresenting = false;
   bool m_mirrorAutoOverlay = false;
   QStringList m_mirrorAutoApps;
   bool m_overlayToggleNotification = true;

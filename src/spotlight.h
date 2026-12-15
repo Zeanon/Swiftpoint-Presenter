@@ -8,6 +8,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "asynchronous.h"
@@ -42,6 +43,8 @@ public:
   bool overlayShown() const;
   /// While the highlighter is on the buttons draw and erase instead of working with the spot.
   void setHighlighting(bool highlighting, bool selectingArea = false);
+  /// Moves the pointer by one step and back, so that the compositor updates what is below it.
+  void nudgePointer();
   /// While a text note is typed the buttons must not switch the highlighter.
   void setTypingNote(bool typing) { m_typingNote = typing; }
 
@@ -49,6 +52,11 @@ public:
   void setPointerArea(const QRect& area) { m_pointerArea = area; }
   /// Current global pointer position, as far as the overlay knows it.
   void setPointerPosition(const QPoint& pos) { m_pointerPosition = pos; m_pointerKnown = true; }
+  /// Whether the pointer is over the slide preview, as reported by KWin: it also knows about
+  /// other mice and about movements without a window of ours. Nothing while KWin does not report.
+  void setPointerOverPreview(std::optional<bool> over) { m_overPreview = over; }
+  /// One of the configured applications runs a presentation, see AutoPresentation.
+  void setPresentationRunning(bool running) { m_presentationRunning = running; }
 
   struct ConnectedDeviceInfo {
     DeviceId id;
@@ -70,11 +78,14 @@ signals:
   void spotActiveChanged(bool isActive);
   void slideNavigationPressed();
   void toggleHighlighterRequested();
+  void endHighlighterRequested();
   /// The overlay windows must disappear right away: a click is about to be passed on.
   void overlayRemovalRequested();
 
 private:
   bool pointerOverPreview() const;
+  /// The settings for the slide preview apply: the pointer is over it, or a presentation runs.
+  bool previewKeysActive() const;
   enum class ConnectionResult { CouldNotOpen, NotASpotlightDevice, Connected };
   ConnectionResult connectSpotlightDevice(const QString& devicePath, bool verbose = false);
 
@@ -102,6 +113,8 @@ private:
   QRect m_pointerArea;
   QPoint m_pointerPosition;
   bool m_pointerKnown = false;
+  bool m_presentationRunning = false;
+  std::optional<bool> m_overPreview; // see setPointerOverPreview()
   std::shared_ptr<VirtualDevice> m_virtualMouseDevice;
   std::shared_ptr<VirtualDevice> m_virtualKeyDevice;
   Settings* m_settings = nullptr;
