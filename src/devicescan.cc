@@ -226,6 +226,9 @@ namespace DeviceScan {
 
           if (subDevice.deviceFile.isEmpty()) { continue; }
           subDevice.phys = readStringFromDeviceFile(QDir(inputIt.filePath()).filePath("phys"));
+          subDevice.inputName = readStringFromDeviceFile(QDir(inputIt.filePath()).filePath("name"));
+          subDevice.inputBus = static_cast<uint16_t>(
+            readStringFromDeviceFile(QDir(inputIt.filePath()).filePath("id/bustype")).toUInt(nullptr, 16));
           ++eventSubDeviceCount;
 
           // Check if device supports relative events

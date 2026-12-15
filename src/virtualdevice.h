@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <linux/input.h>
 #include <vector>
 
 /// Device that can act as virtual keyboard or mouse
@@ -34,6 +35,7 @@ public:
                                                uint16_t virtualVendorId = 0xfeed,
                                                uint16_t virtualProductId = 0xc0de,
                                                uint16_t virtualVersionId = 1,
+                                               uint16_t busType = BUS_USB,
                                                const char* location = "/dev/uinput");
 
   VirtualDevice(Token, int fd, const char* name, const char* sysfs_name);

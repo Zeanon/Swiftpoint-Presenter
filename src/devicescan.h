@@ -27,6 +27,8 @@ namespace DeviceScan
     QString deviceFile;
     QString phys;
     Type type = Type::Unknown;
+    QString inputName;      // name of the input device, as the compositor sees it
+    uint16_t inputBus = 0;  // its bus type (BUS_USB, BUS_BLUETOOTH, ...)
     bool hasRelativeEvents = false;
     bool deviceReadable = false;
     bool deviceWritable = false;

@@ -134,13 +134,9 @@ Spotlight::Spotlight(QObject* parent, Options options, Settings* settings)
     if (m_settings->presetModel()->hasPreset(defaultPreset)) { m_settings->loadPreset(defaultPreset); }
   });
 
-  if (m_options.enableUInput) {
-    m_virtualMouseDevice = VirtualDevice::create(
-      VirtualDevice::Type::Mouse, "Swiftpoint_Presenter_virtual_mouse");
-    m_virtualKeyDevice = VirtualDevice::create(
-      VirtualDevice::Type::Keyboard, "Swiftpoint_Presenter_virtual_keyboard");
-  }
-  else {
+  // The virtual devices are created with the first presenter, named like it (see
+  // createVirtualDevices()).
+  if (!m_options.enableUInput) {
     qCInfo(PRESENTER_DEVICE_LOG).noquote() << QStringLiteral("Virtual device initialization was skipped.");
   }
 
@@ -278,12 +274,61 @@ std::vector<Spotlight::ConnectedDeviceInfo> Spotlight::connectedDevices() const
 }
 
 // -------------------------------------------------------------------------------------------------
+// The virtual devices carry name, vendor, product and bus of the presenter's pointer device:
+// the compositor then applies the settings made for that mouse (speed, acceleration, ...) to
+// them, as the presenter itself is grabbed and no longer seen by it.
+bool Spotlight::createVirtualDevices(const DeviceScan::Device& dev)
+{
+  if (!m_options.enableUInput || m_virtualMouseDevice) { return false; }
+
+  QString name = dev.name;
+  uint16_t bus = dev.id.busType == BusType::Bluetooth ? BUS_BLUETOOTH : BUS_USB;
+  for (const auto& sub : dev.subDevices) {
+    if (sub.type == DeviceScan::SubDevice::Type::Event && sub.hasRelativeEvents
+        && !sub.inputName.isEmpty()) {
+      name = sub.inputName;
+      if (sub.inputBus != 0) { bus = sub.inputBus; }
+      break;
+    }
+  }
+  if (name.isEmpty()) { name = QStringLiteral("Swiftpoint_Presenter_virtual_mouse"); }
+
+  const auto mouseName = name.toUtf8();
+  const auto keyName = (name + QStringLiteral(" Keyboard")).toUtf8();
+  m_virtualMouseDevice = VirtualDevice::create(VirtualDevice::Type::Mouse, mouseName.constData(),
+                                               dev.id.vendorId, dev.id.productId, 1, bus);
+  m_virtualKeyDevice = VirtualDevice::create(VirtualDevice::Type::Keyboard, keyName.constData(),
+                                             dev.id.vendorId, dev.id.productId, 1, bus);
+  return m_virtualMouseDevice != nullptr;
+}
+
+// -------------------------------------------------------------------------------------------------
+// Without a presenter the virtual devices go away, they would only show up as a second mouse
+// with the name of the presenter.
+void Spotlight::removeVirtualDevicesIfIdle()
+{
+  if (!m_deviceConnections.empty() || m_connectionPending) { return; }
+  m_virtualMouseDevice.reset();
+  m_virtualKeyDevice.reset();
+}
+
+// -------------------------------------------------------------------------------------------------
 int Spotlight::connectDevices()
 {
   const auto scanResult = DeviceScan::getDevices(m_options.additionalDevices);
 
   for (const auto& dev : scanResult.devices)
   {
+    // Only for a device that is new: a failure is not tried (and logged) again with every scan.
+    const auto known = m_deviceConnections.find(dev.id);
+    if ((known == m_deviceConnections.end() || !known->second) && createVirtualDevices(dev))
+    {
+      // The compositor needs a moment to know the new devices; events sent before are lost, and
+      // the presenter is grabbed with the connection. So connect a little later.
+      m_connectionPending = true;
+      QTimer::singleShot(200, this, [this]() { m_connectionPending = false; connectDevices(); });
+      continue;
+    }
     auto& dc = m_deviceConnections[dev.id];
     if (!dc) {
       dc = std::make_shared<DeviceConnection>(
@@ -332,6 +377,7 @@ int Spotlight::connectDevices()
       m_deviceConnections.erase(dev.id);
     }
   }
+  removeVirtualDevicesIfIdle();
   return m_deviceConnections.size();
 }
 
@@ -368,6 +414,7 @@ void Spotlight::removeDeviceConnection(const QString &devicePath)
       ++dc_it;
     }
   }
+  removeVirtualDevicesIfIdle();
 }
 
 // -------------------------------------------------------------------------------------------------

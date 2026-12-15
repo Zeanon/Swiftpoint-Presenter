@@ -83,6 +83,9 @@ signals:
   void overlayRemovalRequested();
 
 private:
+  bool createVirtualDevices(const DeviceScan::Device& dev); // true: newly created
+  bool m_connectionPending = false; // connecting waits for the new virtual devices
+  void removeVirtualDevicesIfIdle();
   bool pointerOverPreview() const;
   /// The settings for the slide preview apply: the pointer is over it, or a presentation runs.
   bool previewKeysActive() const;

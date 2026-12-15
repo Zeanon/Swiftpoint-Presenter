@@ -45,6 +45,7 @@ std::shared_ptr<VirtualDevice> VirtualDevice::create(Type deviceType,
                                                      uint16_t virtualVendorId,
                                                      uint16_t virtualProductId,
                                                      uint16_t virtualVersionId,
+                                                     uint16_t busType,
                                                      const char* location)
 {
   const QFileInfo fi(location);
@@ -63,7 +64,7 @@ std::shared_ptr<VirtualDevice> VirtualDevice::create(Type deviceType,
 
   struct uinput_user_dev uinp {};
   snprintf(uinp.name, sizeof(uinp.name), "%s", name);
-  uinp.id.bustype = BUS_USB;
+  uinp.id.bustype = busType;
   uinp.id.vendor = virtualVendorId;
   uinp.id.product = virtualProductId;
   uinp.id.version = virtualVersionId;
