@@ -51,7 +51,9 @@ public:
   /// Area the pointer is kept in while moving the device (empty: no limit).
   void setPointerArea(const QRect& area) { m_pointerArea = area; }
   /// Current global pointer position, as far as the overlay knows it.
-  void setPointerPosition(const QPoint& pos) { m_pointerPosition = pos; m_pointerKnown = true; }
+  /// If the pointer is outside the area right after a movement of the presenter (the compositor
+  /// accelerates the movement, so it can be larger than what was limited), it is moved back.
+  void setPointerPosition(const QPoint& pos);
   /// Whether the pointer is over the slide preview, as reported by KWin: it also knows about
   /// other mice and about movements without a window of ours. Nothing while KWin does not report.
   void setPointerOverPreview(std::optional<bool> over) { m_overPreview = over; }

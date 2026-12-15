@@ -33,6 +33,9 @@ namespace {
   QString currentPreset;          // last loaded preset (empty if unknown)
   DeviceId lastMovingDevice;      // device that last activated the spot
   bool heldButtonPreset = false;  // middle/back button held (Ctrl+P / Ctrl+L seen, no Ctrl+A yet)
+  QElapsedTimer lastPresenterMove; // last movement of a presenter, see setPointerPosition()
+  QElapsedTimer lastCorrection;    // last time the pointer was moved back into the area
+  bool movedFromInside = false;    // the pointer was in the area when that movement began
   QElapsedTimer tappedAt;         // last time a short press ended overlay or highlighter
   QElapsedTimer heldReleased;     // valid while the kept overlay of a released button is shown
   uint16_t frontReplacedBy = 0;   // key sent instead of a held front or back button,
@@ -190,6 +193,57 @@ void Spotlight::setSpotActive(bool active)
     heldReleased.invalidate();
   }
   emit spotActiveChanged(m_spotActive);
+}
+
+// -------------------------------------------------------------------------------------------------
+void Spotlight::setPointerPosition(const QPoint& pos)
+{
+  const bool wasKnown = m_pointerKnown;
+  m_pointerPosition = pos;
+  m_pointerKnown = true;
+
+  // Only shortly after a movement of the presenter: another mouse may leave the area.
+  constexpr qint64 correctionMs = 250;
+  // Seen inside during the movement, or not seen at all before: it started from inside.
+  if (!m_pointerArea.isEmpty() && lastPresenterMove.isValid()
+      && lastPresenterMove.elapsed() <= correctionMs
+      && (m_pointerArea.contains(pos) || !wasKnown)) { movedFromInside = true; }
+  if (!m_virtualMouseDevice || m_pointerArea.isEmpty() || !lastPresenterMove.isValid()
+      || lastPresenterMove.elapsed() > correctionMs
+      || !movedFromInside) { return; } // a pointer that was outside before stays where it is
+  // Once per position: wait for the real one after a correction.
+  constexpr qint64 correctionPauseMs = 30;
+  if (lastCorrection.isValid() && lastCorrection.elapsed() < correctionPauseMs) { return; }
+
+  // Slightly less than needed: the compositor may enlarge the movement, the next position
+  // then makes up for the rest. Not further than an overshoot of a fast movement can be.
+  constexpr int maxCorrection = 200;
+  const auto part = [maxCorrection](int d) { return std::clamp(d - d / 5, -maxCorrection, maxCorrection); };
+  const int dx = part(std::clamp(pos.x(), m_pointerArea.left(), m_pointerArea.right()) - pos.x());
+  const int dy = part(std::clamp(pos.y(), m_pointerArea.top(), m_pointerArea.bottom()) - pos.y());
+  if (dx == 0 && dy == 0) { return; }
+  lastCorrection.start();
+
+  // In small steps: the acceleration of the compositor would enlarge one big step.
+  constexpr int maxStep = 12;
+  std::vector<input_event> events;
+  const auto add = [&events](uint16_t code, int value) {
+    input_event e = {};
+    e.type = EV_REL; e.code = code; e.value = value;
+    events.push_back(e);
+  };
+  for (int rx = dx, ry = dy; rx != 0 || ry != 0; ) {
+    const int sx = std::clamp(rx, -maxStep, maxStep);
+    const int sy = std::clamp(ry, -maxStep, maxStep);
+    if (sx != 0) { add(REL_X, sx); }
+    if (sy != 0) { add(REL_Y, sy); }
+    input_event syn = {};
+    syn.type = EV_SYN; syn.code = SYN_REPORT;
+    events.push_back(syn);
+    rx -= sx; ry -= sy;
+  }
+  m_pointerPosition += QPoint(dx, dy);
+  m_virtualMouseDevice->emitEvents(events);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -554,7 +608,14 @@ void Spotlight::onEventDataAvailable(int fd, SubEventConnection& connection)
                                     && (first_ev.code == REL_X || first_ev.code == REL_Y);
 
       if (isMouseMoveEvent)
-      { // Movement activates the spotlight.
+      {
+        // A movement after a pause begins where the pointer is now.
+        if (!lastPresenterMove.isValid() || lastPresenterMove.elapsed() > 250) {
+          movedFromInside = !m_pointerArea.isEmpty() && m_pointerKnown
+                            && m_pointerArea.contains(m_pointerPosition);
+        }
+        lastPresenterMove.start();
+        // Movement activates the spotlight.
         // Right after a short press ended the overlay, a movement of the hand must not bring
         // it back.
         constexpr qint64 tapQuietMs = 400;
